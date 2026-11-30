@@ -196,6 +196,11 @@ export default function ServiceListingsPage() {
     (category.name || '').toLowerCase().includes(k)
   );
 
+  const isStudio = ['studio', 'podcast', 'jam room', 'photography', 'recording'].some(k =>
+    (category.category || '').toLowerCase().includes(k) ||
+    (category.name || '').toLowerCase().includes(k)
+  );
+
   const passes: any[] = category.metadata?.classPasses || [
     {
       id: 'pass-5-classes',
@@ -273,7 +278,7 @@ export default function ServiceListingsPage() {
           <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
             <span className="capitalize">{displayName}</span>
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#ff6325]/10 text-[#ff6325] font-bold">
-              {listings.length} {isHomeService ? (listings.length === 1 ? 'Service' : 'Services') : `Bookable ${listings.length === 1 ? 'Batch' : 'Batches'}`}
+              {listings.length} {isHomeService ? (listings.length === 1 ? 'Service' : 'Services') : isStudio ? (listings.length === 1 ? 'Studio Floor' : 'Studio Floors') : `Bookable ${listings.length === 1 ? 'Batch' : 'Batches'}`}
             </span>
           </h1>
         </div>
@@ -288,7 +293,7 @@ export default function ServiceListingsPage() {
             <Building2 size={14} className="text-[#ff6325]" />
             <span>Venue Profile</span>
           </button>
-          {(isFitnessOrYoga || isDoctorClinic || (category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (
+          {(isFitnessOrYoga || isDoctorClinic || isStudio || (category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (
             <button
               type="button"
               onClick={() => setManageSlotsOpen(true)}
@@ -338,14 +343,35 @@ export default function ServiceListingsPage() {
                     whatsIncluded: '',
                     description: ''
                   } as any);
+                } else if (isStudio) {
+                  setEditingTreatment({
+                    id: `studio-${Date.now()}`,
+                    name: '',
+                    price: 1200,
+                    active: true,
+                    duration: 60,
+                    salonCategory: 'PHOTOGRAPHY',
+                    genderTarget: 'ALL',
+                    serviceMode: 'IN_SALON',
+                    studioType: 'PHOTOGRAPHY',
+                    minHours: 2,
+                    floorSize: '1200 sq.ft',
+                    maxCapacity: 10,
+                    cleaningFee: 0,
+                    includedGear: '',
+                    studioRules: '',
+                    addonGearName: '',
+                    addonGearPrice: 0,
+                    description: ''
+                  } as any);
                 } else {
                   router.push(`/workspace/my-services/${serviceId}/listing/new`);
                 }
               }}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#ff6325] to-[#e04e13] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
-              title={isDoctorClinic ? 'Add a new Doctor' : isHomeService ? 'Add a new Service' : `Add a new batch under ${displayName}`}
+              title={isDoctorClinic ? 'Add a new Doctor' : isHomeService ? 'Add a new Service' : isStudio ? 'Add a new Studio Floor' : `Add a new batch under ${displayName}`}
             >
-              <Plus size={15} /> {isDoctorClinic ? 'Add Doctor' : isHomeService ? 'Add Service' : 'Add Batch'}
+              <Plus size={15} /> {isDoctorClinic ? 'Add Doctor' : isHomeService ? 'Add Service' : isStudio ? 'Add Studio Floor' : 'Add Batch'}
             </button>
           )}
           {activeTab === 'PASSES' && (
@@ -383,7 +409,7 @@ export default function ServiceListingsPage() {
       </div>
 
       {/* Quick Salon / Spa Menu Builder (Single-Screen Multi-Service Adder) */}
-      {activeTab === 'LISTINGS' && !isHomeService && ((category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (() => {
+      {activeTab === 'LISTINGS' && !isHomeService && !isStudio && ((category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (() => {
         const lowerTitle = `${category.category || ''} ${category.name || ''}`.toLowerCase();
         const hasSpa = lowerTitle.includes('spa');
         const hasSalon = lowerTitle.includes('salon');
@@ -922,6 +948,28 @@ export default function ServiceListingsPage() {
                       description: list.description || '',
                       active: list.active !== false
                     } as any);
+                  } else if (isStudio) {
+                    setEditingTreatment({
+                      id: list.id,
+                      name: list.name || '',
+                      salonCategory: (list.metadata as any)?.studioType || 'PHOTOGRAPHY',
+                      genderTarget: 'ALL',
+                      serviceMode: 'IN_SALON',
+                      studioType: (list.metadata as any)?.studioType || 'PHOTOGRAPHY',
+                      minHours: Number((list.metadata as any)?.minHours) || 2,
+                      floorSize: (list.metadata as any)?.floorSize || '1200 sq.ft',
+                      maxCapacity: Number((list.metadata as any)?.maxCapacity) || 10,
+                      cleaningFee: Number((list.metadata as any)?.cleaningFee) || 0,
+                      includedGear: (list.metadata as any)?.includedGear || '',
+                      studioRules: (list.metadata as any)?.studioRules || '',
+                      addonGearName: (list.metadata as any)?.addonGearName || '',
+                      addonGearPrice: Number((list.metadata as any)?.addonGearPrice) || 0,
+                      studioAddons: Array.isArray((list.metadata as any)?.addons) ? (list.metadata as any).addons : ((list.metadata as any)?.addonGearName ? [{ name: (list.metadata as any).addonGearName, price: Number((list.metadata as any).addonGearPrice) || 0, billingMode: 'FLAT' }] : []),
+                      duration: Number(list.duration) || 60,
+                      price: Number(list.price) || 1200,
+                      description: list.description || '',
+                      active: list.active !== false
+                    } as any);
                   } else {
                     router.push(`/workspace/my-services/${serviceId}/listing/${list.id}`);
                   }
@@ -962,7 +1010,7 @@ export default function ServiceListingsPage() {
                           >
                             ₹{Number(list.price).toLocaleString('en-IN')}
                             <span className="text-[10px] font-semibold ml-1 opacity-90">
-                              {list.priceUnit || (list.metadata as any)?.priceUnit || (isTurfListing ? '/hr' : isHomeService ? '/visit' : '/night')}
+                              {list.priceUnit || (list.metadata as any)?.priceUnit || (isTurfListing || isStudio ? '/hr' : isHomeService ? '/visit' : '/night')}
                             </span>
                           </span>
                           {(list.discountPercentage || (list.metadata as any)?.discountPercentage) ? (
@@ -1021,7 +1069,28 @@ export default function ServiceListingsPage() {
                     </p>
 
                     <div className="mt-2.5 flex flex-wrap gap-1">
-                      {isHomeService ? (
+                      {isStudio ? (
+                        <>
+                          <span className="px-2 py-0.5 bg-[#0a3161]/10 text-[#0a3161] dark:text-sky-400 text-[10px] font-bold rounded">
+                            {(list.metadata as any)?.studioType === 'DANCE' ? 'Dance Floor' : (list.metadata as any)?.studioType === 'MULTIPURPOSE' ? 'Multipurpose' : 'Photography'}
+                          </span>
+                          {(list.metadata as any)?.minHours && (
+                            <span className="px-2 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold rounded">
+                              Min {(list.metadata as any).minHours}h
+                            </span>
+                          )}
+                          {(list.metadata as any)?.floorSize && (
+                            <span className="px-2 py-0.5 bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-bold rounded">
+                              {(list.metadata as any).floorSize}
+                            </span>
+                          )}
+                          {(list.metadata as any)?.maxCapacity && (
+                            <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold rounded">
+                              Max {(list.metadata as any).maxCapacity} Crew
+                            </span>
+                          )}
+                        </>
+                      ) : isHomeService ? (
                         <>
                           {(list.metadata as any)?.priceType === 'STARTING_FROM' && (
                             <span className="px-2 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold rounded">Starting From</span>
@@ -1079,7 +1148,7 @@ export default function ServiceListingsPage() {
                     )}
 
                     <span className="font-bold text-slate-500 dark:text-slate-400 group-hover:text-[#ff6325] transition-colors text-xs flex items-center gap-1 ml-auto">
-                      {isHomeService ? 'Edit Service' : 'Edit Unit'} &rarr;
+                      {isHomeService ? 'Edit Service' : isStudio ? 'Edit Floor' : 'Edit Unit'} &rarr;
                     </span>
                   </div>
                 </div>
@@ -1092,9 +1161,9 @@ export default function ServiceListingsPage() {
               <div className="h-12 w-12 bg-white dark:bg-[#162033] rounded-2xl flex items-center justify-center mb-3 text-[#ff6325] shadow-sm border border-slate-200 dark:border-white/10">
                 <ImageIcon size={24} />
               </div>
-              <h3 className="text-base font-black text-slate-900 dark:text-white mb-1">{isHomeService ? 'No Services Yet' : 'No Batches Yet'}</h3>
+              <h3 className="text-base font-black text-slate-900 dark:text-white mb-1">{isHomeService ? 'No Services Yet' : isStudio ? 'No Studio Floors Yet' : 'No Batches Yet'}</h3>
               <p className="text-slate-400 max-w-sm text-xs mb-4">
-                Click below to add the first {isHomeService ? 'service' : 'daily batch'} for <strong className="text-slate-700 dark:text-white capitalize">{displayName}</strong>.
+                Click below to add the first {isHomeService ? 'service' : isStudio ? 'studio floor' : 'daily batch'} for <strong className="text-slate-700 dark:text-white capitalize">{displayName}</strong>.
               </p>
               <button
                 onClick={() => {
@@ -1114,13 +1183,34 @@ export default function ServiceListingsPage() {
                       whatsIncluded: '',
                       description: ''
                     } as any);
+                  } else if (isStudio) {
+                    setEditingTreatment({
+                      id: `studio-${Date.now()}`,
+                      name: '',
+                      price: 1200,
+                      active: true,
+                      duration: 60,
+                      salonCategory: 'PHOTOGRAPHY',
+                      genderTarget: 'ALL',
+                      serviceMode: 'IN_SALON',
+                      studioType: 'PHOTOGRAPHY',
+                      minHours: 2,
+                      floorSize: '1200 sq.ft',
+                      maxCapacity: 10,
+                      cleaningFee: 0,
+                      includedGear: '',
+                      studioRules: '',
+                      addonGearName: '',
+                      addonGearPrice: 0,
+                      description: ''
+                    } as any);
                   } else {
                     router.push(`/workspace/my-services/${serviceId}/listing/new`);
                   }
                 }}
                 className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#ff6325] to-[#e04e13] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
               >
-                {isHomeService ? '+ Add First Service' : '+ Add First Batch'}
+                {isHomeService ? '+ Add First Service' : isStudio ? '+ Add First Floor' : '+ Add First Batch'}
               </button>
             </div>
           )}
@@ -1462,10 +1552,10 @@ export default function ServiceListingsPage() {
       {/* Quick Edit Salon & Spa Treatment Modal */}
       {editingTreatment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className={`bg-white dark:bg-[#0f1624] w-full ${isHomeService ? 'max-w-xl' : 'max-w-lg'} rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-white/10 flex flex-col max-h-[90vh] gap-4`}>
+          <div className={`bg-white dark:bg-[#0f1624] w-full ${(isHomeService || isStudio) ? 'max-w-xl' : 'max-w-lg'} rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-white/10 flex flex-col max-h-[90vh] gap-4`}>
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3 shrink-0">
               <h3 className="text-base font-black text-slate-900 dark:text-white">
-                {isDoctorClinic ? 'Doctor / Consultation Details' : isHomeService ? `${displayName} Details` : 'Edit Salon / Spa Service'}
+                {isDoctorClinic ? 'Doctor / Consultation Details' : isHomeService ? `${displayName} Details` : isStudio ? `${displayName} Floor Details` : 'Edit Salon / Spa Service'}
               </h3>
               <button
                 type="button"
@@ -1478,18 +1568,46 @@ export default function ServiceListingsPage() {
 
             <div className="space-y-3 overflow-y-auto pr-1 flex-1">
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isDoctorClinic ? 'Doctor Name' : isHomeService ? 'Service Title' : 'Treatment Name'}</label>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isDoctorClinic ? 'Doctor Name' : isHomeService ? 'Service Title' : isStudio ? 'Studio / Floor Name' : 'Treatment Name'}</label>
                 <input
                   type="text"
-                  placeholder={isDoctorClinic ? 'e.g. Dr. Rajesh Kumar (Senior Consultant)' : isHomeService ? (displayName.toLowerCase().includes('plumb') ? 'e.g. Tap Leak Repair / Drain Unclogging' : displayName.toLowerCase().includes('clean') ? 'e.g. 2BHK Deep Cleaning / Kitchen Degreasing' : displayName.toLowerCase().includes('tech') ? 'e.g. AC Gas Refill / RO Filter Service' : 'e.g. MCB & Wiring Check / Fan Installation') : 'e.g. Haircut & Styling'}
+                  placeholder={isDoctorClinic ? 'e.g. Dr. Rajesh Kumar (Senior Consultant)' : isHomeService ? (displayName.toLowerCase().includes('plumb') ? 'e.g. Tap Leak Repair / Drain Unclogging' : displayName.toLowerCase().includes('clean') ? 'e.g. 2BHK Deep Cleaning / Kitchen Degreasing' : displayName.toLowerCase().includes('tech') ? 'e.g. AC Gas Refill / RO Filter Service' : 'e.g. MCB & Wiring Check / Fan Installation') : isStudio ? 'e.g. Cyclorama Floor A / Main Dance Floor' : 'e.g. Haircut & Styling'}
                   value={editingTreatment.name}
                   onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, name: e.target.value }) : null)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
                 />
               </div>
 
-              <div className={`grid grid-cols-1 ${(isDoctorClinic || isHomeService) ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3`}>
-                {isHomeService ? (
+              <div className={`grid grid-cols-1 ${(isDoctorClinic || isHomeService || isStudio) ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3`}>
+                {isStudio ? (
+                  <>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Studio Type</label>
+                      <select
+                        value={(editingTreatment as any).studioType || 'PHOTOGRAPHY'}
+                        onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, studioType: e.target.value } as any) : null)}
+                        className="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                      >
+                        <option value="PHOTOGRAPHY">Photography Floor</option>
+                        <option value="DANCE">Dance / Rehearsal Floor</option>
+                        <option value="MULTIPURPOSE">Multipurpose Creative Floor</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Min Booking Hours</label>
+                      <select
+                        value={(editingTreatment as any).minHours || 2}
+                        onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, minHours: Number(e.target.value) } as any) : null)}
+                        className="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                      >
+                        <option value={1}>1 Hour Minimum</option>
+                        <option value={2}>2 Hours Minimum</option>
+                        <option value={3}>3 Hours Minimum</option>
+                        <option value={4}>4 Hours (Half-Day)</option>
+                      </select>
+                    </div>
+                  </>
+                ) : isHomeService ? (
                   <>
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Price Type</label>
@@ -1542,7 +1660,7 @@ export default function ServiceListingsPage() {
                   )}
                 </div>
                 )}
-                {!isDoctorClinic && !isHomeService && (
+                {!isDoctorClinic && !isHomeService && !isStudio && (
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Gender</label>
                   <select
@@ -1556,7 +1674,7 @@ export default function ServiceListingsPage() {
                   </select>
                 </div>
                 )}
-                {!isHomeService && (
+                {!isHomeService && !isStudio && (
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isDoctorClinic ? 'Consultation Mode' : 'Service Mode'}</label>
                   <select
@@ -1583,6 +1701,34 @@ export default function ServiceListingsPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-3">
+                {isStudio ? (
+                  <>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Floor Size (Sq.ft)</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 1200 sq.ft"
+                        value={(editingTreatment as any).floorSize || ''}
+                        onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, floorSize: e.target.value } as any) : null)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Max Crew / Dancers</label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="e.g. 10"
+                        value={(editingTreatment as any).maxCapacity || ''}
+                        onChange={(e) => {
+                          const val = e.target.value.replace(/[^0-9]/g, '');
+                          setEditingTreatment(prev => prev ? ({ ...prev, maxCapacity: val ? Number(val) : 0 } as any) : null);
+                        }}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                      />
+                    </div>
+                  </>
+                ) : (
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Duration (Mins)</label>
                   <input
@@ -1597,8 +1743,9 @@ export default function ServiceListingsPage() {
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
                   />
                 </div>
+                )}
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isDoctorClinic ? 'Consultation Fee (₹)' : 'Price (₹)'}</label>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isDoctorClinic ? 'Consultation Fee (₹)' : isStudio ? 'Hourly Rate (₹/hr)' : 'Price (₹)'}</label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -1611,7 +1758,200 @@ export default function ServiceListingsPage() {
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
                   />
                 </div>
+                {isStudio && (
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Cleaning / Setup Fee (₹ Optional)</label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="e.g. 0 or 300"
+                      value={(editingTreatment as any).cleaningFee ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/[^0-9]/g, '');
+                        setEditingTreatment(prev => prev ? ({ ...prev, cleaningFee: val ? Number(val) : 0 } as any) : null);
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                    />
+                  </div>
+                )}
               </div>
+
+              {isStudio && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Included Gear / Floor Features</label>
+                      <textarea
+                        rows={2}
+                        placeholder={(editingTreatment as any).studioType === 'DANCE' ? 'e.g. Sprung wooden floor, full mirrors, Bluetooth PA sound, AC' : 'e.g. White cyclorama wall, 2x Godox strobes, C-stands, makeup room'}
+                        value={(editingTreatment as any).includedGear || ''}
+                        onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, includedGear: e.target.value } as any) : null)}
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Studio Rules (Footwear / Buffer)</label>
+                      <textarea
+                        rows={2}
+                        placeholder={(editingTreatment as any).studioType === 'DANCE' ? 'e.g. Non-marking shoes or barefoot only, 10-min wrap-up buffer' : 'e.g. Shoe covers on cyc wall, no outside catering, overtime 1.5x'}
+                        value={(editingTreatment as any).studioRules || ''}
+                        onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, studioRules: e.target.value } as any) : null)}
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                      />
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[11px] font-black text-slate-800 dark:text-white uppercase tracking-wider block">
+                          Optional Studio Add-ons
+                        </span>
+                        <span className="text-[10px] text-slate-400 block">
+                          Add extra gear or crew passes (Flat, Per Hour, or Per Person)
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setEditingTreatment((prev: any) => prev ? ({
+                          ...prev,
+                          studioAddons: [...(Array.isArray(prev.studioAddons) ? prev.studioAddons : []), { name: '', price: 300, billingMode: 'FLAT', stockType: 'REUSABLE', maxStock: 5, currentStock: 5 }]
+                        }) : null)}
+                        className="px-3 py-1.5 rounded-xl bg-[#ff6325] hover:bg-[#e04e13] text-white text-[10px] font-black flex items-center gap-1 cursor-pointer shrink-0"
+                      >
+                        <Plus size={12} /> Add Add-on
+                      </button>
+                    </div>
+                    {Array.isArray((editingTreatment as any).studioAddons) && (editingTreatment as any).studioAddons.map((ad: any, idx: number) => (
+                      <div key={idx} className="bg-white dark:bg-[#0f1624] p-2.5 rounded-xl border border-slate-200/70 dark:border-white/10 space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                          <input
+                            type="text"
+                            placeholder={(editingTreatment as any).studioType === 'DANCE' ? 'e.g. DJ / PA Pro Sound Rig' : 'e.g. Godox Strobe Kit / Extra Crew'}
+                            value={ad.name || ''}
+                            onChange={(e) => setEditingTreatment((prev: any) => {
+                              if (!prev) return null;
+                              const next = [...(prev.studioAddons || [])];
+                              next[idx] = { ...next[idx], name: e.target.value };
+                              return { ...prev, studioAddons: next };
+                            })}
+                            className="sm:col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                          <select
+                            value={ad.billingMode || 'FLAT'}
+                            onChange={(e) => setEditingTreatment((prev: any) => {
+                              if (!prev) return null;
+                              const next = [...(prev.studioAddons || [])];
+                              next[idx] = { ...next[idx], billingMode: e.target.value };
+                              return { ...prev, studioAddons: next };
+                            })}
+                            className="sm:col-span-4 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          >
+                            <option value="FLAT">Flat (Session)</option>
+                            <option value="PER_HOUR">Per Hour</option>
+                            <option value="PER_PERSON">Per Person</option>
+                          </select>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="₹"
+                            value={ad.price ?? ''}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/[^0-9]/g, '');
+                              setEditingTreatment((prev: any) => {
+                                if (!prev) return null;
+                                const next = [...(prev.studioAddons || [])];
+                                next[idx] = { ...next[idx], price: val ? Number(val) : 0 };
+                                return { ...prev, studioAddons: next };
+                              });
+                            }}
+                            className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setEditingTreatment((prev: any) => {
+                              if (!prev) return null;
+                              const next = (prev.studioAddons || []).filter((_: any, i: number) => i !== idx);
+                              return { ...prev, studioAddons: next };
+                            })}
+                            className="sm:col-span-1 h-7 w-7 mx-auto rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                            title="Remove add-on"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+
+                        {/* Stock Mode & Limited Qty Control (Matching Hotel Add-ons) */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-white/5 text-[10px]">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-slate-400 uppercase">Stock:</span>
+                            <div className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                              {([
+                                { id: 'REUSABLE', label: '🔄 Reusable (Slot Lock)' },
+                                { id: 'CONSUMABLE', label: '📦 Consumable (Stock)' },
+                                { id: 'UNLIMITED', label: '♾️ Unlimited' },
+                              ] as const).map((mode) => (
+                                <button
+                                  key={mode.id}
+                                  type="button"
+                                  onClick={() => setEditingTreatment((prev: any) => {
+                                    if (!prev) return null;
+                                    const next = [...(prev.studioAddons || [])];
+                                    next[idx] = { ...next[idx], stockType: mode.id };
+                                    return { ...prev, studioAddons: next };
+                                  })}
+                                  className={`px-2 py-0.5 rounded-md font-bold cursor-pointer ${
+                                    (ad.stockType || 'REUSABLE') === mode.id
+                                      ? 'bg-white dark:bg-[#162033] text-[#ff6325] shadow-2xs'
+                                      : 'text-slate-500'
+                                  }`}
+                                >
+                                  {mode.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          {(ad.stockType || 'REUSABLE') !== 'UNLIMITED' && (
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-slate-400 uppercase">Max Qty:</span>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={ad.maxStock ?? 5}
+                                onChange={(e) => {
+                                  const val = e.target.value.replace(/[^0-9]/g, '');
+                                  const num = val ? Number(val) : 0;
+                                  setEditingTreatment((prev: any) => {
+                                    if (!prev) return null;
+                                    const next = [...(prev.studioAddons || [])];
+                                    next[idx] = { ...next[idx], maxStock: num, currentStock: num };
+                                    return { ...prev, studioAddons: next };
+                                  });
+                                }}
+                                className="w-12 px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-center font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                              />
+                              {(ad.stockType || 'REUSABLE') === 'CONSUMABLE' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingTreatment((prev: any) => {
+                                    if (!prev) return null;
+                                    const next = [...(prev.studioAddons || [])];
+                                    next[idx] = { ...next[idx], currentStock: next[idx].maxStock ?? 5, refilledAt: Date.now() };
+                                    return { ...prev, studioAddons: next };
+                                  })}
+                                  className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold hover:bg-emerald-500/25 cursor-pointer"
+                                  title="Reset consumable stock back to Max Qty"
+                                >
+                                  🔄 Refill
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {isHomeService && (
                 <div className="grid grid-cols-1 gap-3">
@@ -1794,6 +2134,19 @@ export default function ServiceListingsPage() {
                     expressAvailable: Boolean((editingTreatment as any).expressAvailable),
                     expressFee: Number((editingTreatment as any).expressFee ?? 149),
                     expressAreas: (editingTreatment as any).expressAreas || '',
+                    studioType: (editingTreatment as any).studioType || 'PHOTOGRAPHY',
+                    minHours: Number((editingTreatment as any).minHours ?? 2),
+                    floorSize: (editingTreatment as any).floorSize || '',
+                    maxCapacity: Number((editingTreatment as any).maxCapacity ?? 10),
+                    cleaningFee: Number((editingTreatment as any).cleaningFee ?? 0),
+                    includedGear: (editingTreatment as any).includedGear || '',
+                    studioRules: (editingTreatment as any).studioRules || '',
+                    addonGearName: (editingTreatment as any).addonGearName || '',
+                    addonGearPrice: Number((editingTreatment as any).addonGearPrice ?? 0),
+                    addons: Array.isArray((editingTreatment as any).studioAddons)
+                      ? (editingTreatment as any).studioAddons.filter((a: any) => a.name && a.name.trim())
+                      : [],
+                    studioAddons: Array.isArray((editingTreatment as any).studioAddons) ? (editingTreatment as any).studioAddons : [],
                   };
                   const updatedListings = exists
                     ? listings.map(l =>

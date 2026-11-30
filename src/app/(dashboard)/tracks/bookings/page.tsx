@@ -576,7 +576,7 @@ export default function BookingsPage() {
                 <div className="flex flex-wrap items-center gap-4 mt-2 text-xs font-semibold text-text-secondary">
                   <span className="flex items-center gap-1"><User size={14} className="text-text-muted" /> Booker: {selectedBooking.customerName}</span>
                   <span>•</span>
-                  <span className="flex items-center gap-1"><Phone size={14} className="text-text-muted" /> {selectedBooking.customerPhone || (selectedBooking.metadata as any)?.homeService?.contactPhone || 'Not provided'}</span>
+                  <span className="flex items-center gap-1"><Phone size={14} className="text-text-muted" /> {selectedBooking.customerPhone || (selectedBooking.metadata as any)?.homeService?.contactPhone || (selectedBooking.metadata as any)?.studioBooking?.contactPhone || 'Not provided'}</span>
                   {archetypeConfig.hasHealthVitals && (
                     <>
                       <span>•</span>
@@ -1690,6 +1690,52 @@ export default function BookingsPage() {
                         ✓ Inside Gym
                       </span>
                     )}
+                  </div>
+                </div>
+                );
+              })()}
+
+              {/* 7-A. STUDIO FLOOR BOOKING DETAILS */}
+              {(selectedBooking.metadata as any)?.studioBooking && (() => {
+                const st = (selectedBooking.metadata as any).studioBooking;
+                return (
+                <div className="p-5 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-sm font-black text-[#0a3161] dark:text-sky-400 block">
+                        📸 Studio Floor Lease Details
+                      </span>
+                      <span className="text-xs font-bold text-text-primary">
+                        {st.floorName} ({st.studioType === 'DANCE' ? 'Dance Floor' : st.studioType === 'MULTIPURPOSE' ? 'Multipurpose' : 'Photography Floor'})
+                      </span>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-black text-[10px]">
+                      {st.date} • {st.startTime} ({st.hours}h)
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand">
+                      <span className="text-[10px] font-bold text-text-muted uppercase block">Crew &amp; Rate</span>
+                      <p className="font-bold text-text-primary mt-0.5">
+                        👥 {st.crewSize} people • ₹{st.hourlyRate}/hr × {st.hours}h
+                      </p>
+                      {st.addonGear?.name && (
+                        <p className="text-[11px] text-[#ff6325] font-bold mt-0.5">
+                          + Add-on: {st.addonGear.name} (₹{st.addonGear.price})
+                        </p>
+                      )}
+                    </div>
+                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand">
+                      <span className="text-[10px] font-bold text-text-muted uppercase block">Contact &amp; Purpose</span>
+                      <p className="font-bold text-text-primary mt-0.5">
+                        {selectedBooking.customerName || 'Client'} • 📞 {st.contactPhone}
+                      </p>
+                      {st.shootPurpose && (
+                        <p className="text-[11px] text-text-secondary mt-0.5">
+                          {st.shootPurpose}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
                 );

@@ -111,8 +111,9 @@ export default function CustomersPage() {
     merchantBookings.forEach((b) => {
       const docMeta = (b as any).metadata?.doctor;
       const hsMeta = (b as any).metadata?.homeService;
+      const stMeta = (b as any).metadata?.studioBooking;
       const effectiveName = docMeta?.patientName || b.customerName || 'Guest Customer';
-      const effectivePhone = hsMeta?.contactPhone || docMeta?.patientPhone || b.customerPhone || '';
+      const effectivePhone = hsMeta?.contactPhone || stMeta?.contactPhone || docMeta?.patientPhone || b.customerPhone || '';
       // Group uniquely by Customer Phone or Normalized Email or Name
       const rawPhone = effectivePhone.replace(/\D/g, '');
       const key = rawPhone ? `p_${rawPhone.slice(-10)}` : (b.customerEmail ? `e_${b.customerEmail.toLowerCase().trim()}` : `n_${effectiveName.toLowerCase().trim()}`);
