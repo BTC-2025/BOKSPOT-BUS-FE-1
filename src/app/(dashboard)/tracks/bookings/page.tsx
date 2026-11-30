@@ -1698,6 +1698,14 @@ export default function BookingsPage() {
               {/* 7-A. STUDIO FLOOR BOOKING DETAILS */}
               {(selectedBooking.metadata as any)?.studioBooking && (() => {
                 const st = (selectedBooking.metadata as any).studioBooking;
+                const modeLabel =
+                  st.bookingMode === 'FULL_DAY'
+                    ? 'Full-Day Buyout (8h)'
+                    : st.bookingMode === 'PER_PHOTO'
+                      ? `Per-Photo (${st.photoCount || 10} Photos)`
+                      : st.bookingMode === 'UNLIMITED_PHOTOS'
+                        ? `Unlimited Photos (${st.hours}h)`
+                        : `Hourly Lease (${st.hours}h)`;
                 return (
                 <div className="p-5 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1709,16 +1717,26 @@ export default function BookingsPage() {
                         {st.floorName} ({st.studioType === 'DANCE' ? 'Dance Floor' : st.studioType === 'MULTIPURPOSE' ? 'Multipurpose' : 'Photography Floor'})
                       </span>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-black text-[10px]">
-                      {st.date} • {st.startTime} ({st.hours}h)
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#ff6325]/15 text-[#ff6325] font-black text-[10px]">
+                        {modeLabel}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-black text-[10px]">
+                        {st.date} • {st.startTime}
+                      </span>
+                    </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand">
                       <span className="text-[10px] font-bold text-text-muted uppercase block">Crew &amp; Rate</span>
                       <p className="font-bold text-text-primary mt-0.5">
-                        👥 {st.crewSize} people • ₹{st.hourlyRate}/hr × {st.hours}h
+                        👥 {st.crewSize} people • {st.bookingMode === 'HOURLY' || !st.bookingMode ? `₹${st.hourlyRate}/hr × ${st.hours}h` : modeLabel}
                       </p>
+                      {Number(st.extraCrewFee || 0) > 0 && (
+                        <p className="text-[11px] text-amber-600 dark:text-amber-400 font-bold mt-0.5">
+                          + Extra Dancer / Crew Fee: ₹{Number(st.extraCrewFee).toLocaleString()}
+                        </p>
+                      )}
                       {st.addonGear?.name && (
                         <p className="text-[11px] text-[#ff6325] font-bold mt-0.5">
                           + Add-on: {st.addonGear.name} (₹{st.addonGear.price})

@@ -1089,6 +1089,21 @@ export default function ServiceListingsPage() {
                               Max {(list.metadata as any).maxCapacity} Crew
                             </span>
                           )}
+                          {Number((list.metadata as any)?.fullDayRate || 0) > 0 && (
+                            <span className="px-2 py-0.5 bg-purple-500/10 text-purple-600 dark:text-purple-400 text-[10px] font-bold rounded">
+                              Full Day ₹{Number((list.metadata as any).fullDayRate).toLocaleString()}
+                            </span>
+                          )}
+                          {Number((list.metadata as any)?.perPhotoRate || 0) > 0 && (
+                            <span className="px-2 py-0.5 bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[10px] font-bold rounded">
+                              ₹{(list.metadata as any).perPhotoRate}/photo
+                            </span>
+                          )}
+                          {Number((list.metadata as any)?.unlimitedPhotoPrice || 0) > 0 && (
+                            <span className="px-2 py-0.5 bg-[#ff6325]/10 text-[#ff6325] text-[10px] font-bold rounded">
+                              Unlimited Photos ₹{Number((list.metadata as any).unlimitedPhotoPrice).toLocaleString()}
+                            </span>
+                          )}
                         </>
                       ) : isHomeService ? (
                         <>
@@ -1778,6 +1793,106 @@ export default function ServiceListingsPage() {
 
               {isStudio && (
                 <div className="space-y-3">
+                  {/* Optional Full-Day, Photo Packages & Extra Dancer Tiered Pricing */}
+                  <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                        Optional Package &amp; Tiered Pricing
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-medium">Leave 0 / blank if Hourly only</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Full-Day / Workshop (₹ / 8h)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder="e.g. 7500"
+                          value={(editingTreatment as any).fullDayRate || ''}
+                          onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, fullDayRate: Math.max(0, Number(e.target.value) || 0) } as any) : null)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                        />
+                      </div>
+
+                      {((editingTreatment as any).studioType === 'DANCE' || (editingTreatment as any).studioType === 'MULTIPURPOSE') && (
+                        <>
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Base Dancers Included</label>
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="e.g. 6"
+                              value={(editingTreatment as any).baseIncludedCrew || ''}
+                              onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, baseIncludedCrew: Math.max(0, Number(e.target.value) || 0) } as any) : null)}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Extra Dancer Fee (₹/hr)</label>
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="e.g. 150"
+                              value={(editingTreatment as any).extraCrewFeePerHr || ''}
+                              onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, extraCrewFeePerHr: Math.max(0, Number(e.target.value) || 0) } as any) : null)}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                            />
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {((editingTreatment as any).studioType !== 'DANCE') && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 border-t border-slate-200/70 dark:border-white/10">
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Per-Photo Rate (₹)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="e.g. 200"
+                            value={(editingTreatment as any).perPhotoRate || ''}
+                            onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, perPhotoRate: Math.max(0, Number(e.target.value) || 0) } as any) : null)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Min Photos</label>
+                          <input
+                            type="number"
+                            min={1}
+                            placeholder="e.g. 10"
+                            value={(editingTreatment as any).minPhotos || ''}
+                            onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, minPhotos: Math.max(1, Number(e.target.value) || 10) } as any) : null)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Unlimited Photos (₹)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="e.g. 5999"
+                            value={(editingTreatment as any).unlimitedPhotoPrice || ''}
+                            onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, unlimitedPhotoPrice: Math.max(0, Number(e.target.value) || 0) } as any) : null)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Pkg Duration (hrs)</label>
+                          <input
+                            type="number"
+                            min={1}
+                            placeholder="e.g. 2"
+                            value={(editingTreatment as any).unlimitedPhotoHours || ''}
+                            onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, unlimitedPhotoHours: Math.max(1, Number(e.target.value) || 2) } as any) : null)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Included Gear / Floor Features</label>
@@ -2139,6 +2254,13 @@ export default function ServiceListingsPage() {
                     floorSize: (editingTreatment as any).floorSize || '',
                     maxCapacity: Number((editingTreatment as any).maxCapacity ?? 10),
                     cleaningFee: Number((editingTreatment as any).cleaningFee ?? 0),
+                    fullDayRate: Number((editingTreatment as any).fullDayRate ?? 0),
+                    perPhotoRate: Number((editingTreatment as any).perPhotoRate ?? 0),
+                    minPhotos: Number((editingTreatment as any).minPhotos ?? 10),
+                    unlimitedPhotoPrice: Number((editingTreatment as any).unlimitedPhotoPrice ?? 0),
+                    unlimitedPhotoHours: Number((editingTreatment as any).unlimitedPhotoHours ?? 2),
+                    baseIncludedCrew: Number((editingTreatment as any).baseIncludedCrew ?? 0),
+                    extraCrewFeePerHr: Number((editingTreatment as any).extraCrewFeePerHr ?? 0),
                     includedGear: (editingTreatment as any).includedGear || '',
                     studioRules: (editingTreatment as any).studioRules || '',
                     addonGearName: (editingTreatment as any).addonGearName || '',
@@ -2198,7 +2320,7 @@ export default function ServiceListingsPage() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <span>🕒 Manage Salon &amp; Spa Slots</span>
+                  <span>🕒 Manage {isStudio ? `${displayName} Slots` : isDoctorClinic ? 'Doctor & Clinic Slots' : 'Salon & Spa Slots'}</span>
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Set operating hours, interval, breakfast/lunch breaks, and block slots for 1 or multiple days at once.
@@ -2296,18 +2418,29 @@ export default function ServiceListingsPage() {
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Interval</label>
                 <select
-                  value={salonSlotInterval}
+                  value={isStudio && salonSlotInterval < 60 ? 60 : salonSlotInterval}
                   onChange={(e) => setSalonSlotInterval(Number(e.target.value))}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
                 >
-                  <option value={15}>15 mins</option>
-                  <option value={30}>30 mins</option>
-                  <option value={45}>45 mins</option>
-                  <option value={60}>60 mins</option>
+                  {isStudio ? (
+                    <>
+                      <option value={60}>1 hr (60 mins)</option>
+                      <option value={120}>2 hrs (120 mins)</option>
+                      <option value={180}>3 hrs (180 mins)</option>
+                      <option value={240}>4 hrs (240 mins)</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value={15}>15 mins</option>
+                      <option value={30}>30 mins</option>
+                      <option value={45}>45 mins</option>
+                      <option value={60}>60 mins</option>
+                    </>
+                  )}
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isFitnessOrYoga ? 'Batch Capacity' : isDoctorClinic ? 'Consultation Rooms' : 'Chairs / Rooms'}</label>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isFitnessOrYoga ? 'Batch Capacity' : isDoctorClinic ? 'Consultation Rooms' : isStudio ? 'Studio Floors' : 'Chairs / Rooms'}</label>
                 <input
                   type="number"
                   min={1}
@@ -2381,7 +2514,7 @@ export default function ServiceListingsPage() {
             </div>
 
             {/* 3b. Doorstep Convenience Fee & Min Order (Salon & Spa only) */}
-            {!isFitnessOrYoga && !isDoctorClinic && (
+            {!isFitnessOrYoga && !isDoctorClinic && !isStudio && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 dark:bg-white/5 p-3.5 rounded-2xl border border-slate-200/70 dark:border-white/10">
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Doorstep Convenience Fee (₹)</label>
@@ -2501,7 +2634,7 @@ export default function ServiceListingsPage() {
                   const schedulePayload = {
                     openTime: salonOpenTime,
                     closeTime: salonCloseTime,
-                    slotInterval: salonSlotInterval,
+                    slotInterval: isStudio && salonSlotInterval < 60 ? 60 : salonSlotInterval,
                     capacity: salonCapacity,
                     breakfastBreak,
                     lunchBreak,

@@ -2837,11 +2837,31 @@ export const useVendorStore = create<VendorStoreState>()(
             specialInstructions: String(source.specialInstructions || '')
           };
           
-          const res = await fetch(`${baseUrl}/services/${updated.id}`, {
+          let res = await fetch(`${baseUrl}/services/${updated.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           });
+          if (res.status === 404) {
+            const listRes = await fetch(`${baseUrl}/services`).catch(() => null);
+            if (listRes?.ok) {
+              const listBody = await listRes.json().catch(() => null);
+              const rows: any[] = listBody?.data || listBody || [];
+              const mId = get().currentMerchant?.id || updated.merchantId;
+              const matched = rows.find((r: any) =>
+                (r.merchantId === mId || r.merchant?.id === mId) &&
+                ((r.name || '').toLowerCase() === (updated.name || '').toLowerCase() ||
+                 (r.metadata?.originalCategory || '').toLowerCase() === (updated.category || '').toLowerCase())
+              );
+              if (matched?.id) {
+                res = await fetch(`${baseUrl}/services/${matched.id}`, {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload)
+                });
+              }
+            }
+          }
           if (!res.ok) {
             console.error('Backend rejected updateService:', await res.text());
           }
