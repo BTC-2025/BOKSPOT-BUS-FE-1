@@ -327,7 +327,13 @@ export default function ListingEditorPage() {
       Boolean(category.metadata?.isFitness)
     );
 
-  const isAccommodation = !isDining && !isSalonCategory && !isFitnessCategory && !isYogaCategory && (isHotel || isResortVilla || isCamping || isPgOrHostel ||
+  const isWorkspaceCategory = ['coworking', 'co-working', 'meeting room', 'meeting-room', 'conference', 'training'].some(k =>
+    (categoryDisplayName || '').toLowerCase().includes(k) ||
+    (category.category || '').toLowerCase().includes(k) ||
+    (currentMerchant?.category || '').toLowerCase().includes(k)
+  );
+
+  const isAccommodation = !isDining && !isSalonCategory && !isFitnessCategory && !isYogaCategory && !isWorkspaceCategory && (isHotel || isResortVilla || isCamping || isPgOrHostel ||
     (categoryDisplayName || '').toLowerCase().includes('suite') ||
     (categoryDisplayName || '').toLowerCase().includes('stay') ||
     (currentMerchant?.archetype?.toUpperCase() === 'ACCOMMODATION') ||
@@ -335,7 +341,7 @@ export default function ListingEditorPage() {
 
   const archetype: Archetype =
     isDining ? 'DINING' :
-      isTurfCategory ? 'RENTAL' :
+      (isTurfCategory || isWorkspaceCategory) ? 'RENTAL' :
         isAccommodation ? 'ACCOMMODATION' :
           (isSalonCategory || isFitnessCategory || isYogaCategory) ? 'APPOINTMENT' :
             getArchetypeFromCategory(category?.name) ||
@@ -573,7 +579,9 @@ export default function ListingEditorPage() {
                     value={serviceName}
                     onChange={(e) => setServiceName(e.target.value)}
                     placeholder={
-                      isDining
+                      isWorkspaceCategory
+                        ? "e.g. Open Hot Desk Zone, 10-Seater Glass Boardroom, 50-Seater Conference Hall"
+                        : isDining
                         ? "e.g. Cozy Couple Table (2 Seater), Prime Family Booth (4 Seater), Royal PDR"
                         : isTurfCategory
                         ? "e.g. 7-a-side Main Astro Turf A, 5s Cage Pitch B, Box Cricket Arena"
@@ -592,8 +600,199 @@ export default function ListingEditorPage() {
                   />
                 </div>
 
-                {/* If Restaurant / Dining: Dedicated Table Setup & Reservation Fee UI */}
-                {isDining ? (
+                {/* If Co-working / Office / Meeting Room: Dedicated Full-Page Workspace Setup */}
+                {isWorkspaceCategory ? (
+                  <div className="md:col-span-2 space-y-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Space / Room Type <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          value={metadata.workspaceType || 'HOT_DESK'}
+                          onChange={(e) => {
+                            const wt = e.target.value;
+                            const autoMode = (wt === 'HOT_DESK' || wt === 'DEDICATED_DESK') ? 'SEAT_PASS' : 'ROOM_LEASE';
+                            setMetadata({ ...metadata, workspaceType: wt, workspaceMode: autoMode });
+                          }}
+                          className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-semibold text-sm focus:border-[#ff6325] outline-none"
+                        >
+                          <option value="HOT_DESK">Hot Desk (Day Pass)</option>
+                          <option value="DEDICATED_DESK">Dedicated / Quiet Desk</option>
+                          <option value="PRIVATE_CABIN">Private Day Cabin</option>
+                          <option value="MEETING_ROOM">Meeting Room / Boardroom</option>
+                          <option value="CONFERENCE_HALL">Conference Hall</option>
+                          <option value="TRAINING_ROOM">Training / Classroom</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Booking Model <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          value={metadata.workspaceMode || 'SEAT_PASS'}
+                          onChange={(e) => setMetadata({ ...metadata, workspaceMode: e.target.value })}
+                          className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-semibold text-sm focus:border-[#ff6325] outline-none"
+                        >
+                          <option value="SEAT_PASS">Seat / Day Pass (Daily Inventory)</option>
+                          <option value="ROOM_LEASE">Exclusive Room Lease (Hourly / Day)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Zone / Floor Size
+                        </label>
+                        <input
+                          type="text"
+                          value={metadata.floorSize || ''}
+                          onChange={(e) => setMetadata({ ...metadata, floorSize: e.target.value })}
+                          placeholder="e.g. 3rd Floor • 800 sq.ft"
+                          className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-semibold text-sm focus:border-[#ff6325] outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          {metadata.workspaceMode === 'SEAT_PASS' ? 'Total Seats / Day' : 'Max Seating Capacity'} <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={metadata.maxCapacity ?? (metadata.workspaceMode === 'SEAT_PASS' ? 25 : 10)}
+                          onChange={(e) => setMetadata({ ...metadata, maxCapacity: Math.max(1, Number(e.target.value) || 1) })}
+                          className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-black text-sm focus:border-[#ff6325] outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          {metadata.workspaceMode === 'SEAT_PASS' ? 'Day Pass Price / Seat (₹)' : 'Hourly Rate (₹ / hr)'} <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={basePrice}
+                          onChange={(e) => setBasePrice(e.target.value)}
+                          placeholder={metadata.workspaceMode === 'SEAT_PASS' ? '599' : '1200'}
+                          className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-black text-sm focus:border-[#ff6325] outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {metadata.workspaceMode === 'SEAT_PASS' ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase">Weekly / 5-Day Pass (₹ Optional)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={metadata.weeklyRate || ''}
+                            onChange={(e) => setMetadata({ ...metadata, weeklyRate: Math.max(0, Number(e.target.value) || 0) })}
+                            placeholder="e.g. 2499"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase">Monthly Flexi Pass (₹ Optional)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={metadata.monthlyRate || ''}
+                            onChange={(e) => setMetadata({ ...metadata, monthlyRate: Math.max(0, Number(e.target.value) || 0) })}
+                            placeholder="e.g. 6999"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase">Access Hours Note</label>
+                          <input
+                            type="text"
+                            value={metadata.layouts || ''}
+                            onChange={(e) => setMetadata({ ...metadata, layouts: e.target.value })}
+                            placeholder="09:00 AM – 08:00 PM • Mon-Sat"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase">Min Hours</label>
+                          <select
+                            value={metadata.minHours || 1}
+                            onChange={(e) => setMetadata({ ...metadata, minHours: Number(e.target.value) || 1 })}
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          >
+                            <option value={1}>1 Hour</option>
+                            <option value={2}>2 Hours</option>
+                            <option value={4}>4 Hours</option>
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase">Half-Day (₹ / 4h)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={metadata.halfDayRate || ''}
+                            onChange={(e) => setMetadata({ ...metadata, halfDayRate: Math.max(0, Number(e.target.value) || 0) })}
+                            placeholder="e.g. 3200"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase">Full-Day (₹ / 8h)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={metadata.fullDayRate || ''}
+                            onChange={(e) => setMetadata({ ...metadata, fullDayRate: Math.max(0, Number(e.target.value) || 0) })}
+                            placeholder="e.g. 5800"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase">Layouts (Comma)</label>
+                          <input
+                            type="text"
+                            value={metadata.layouts || ''}
+                            onChange={(e) => setMetadata({ ...metadata, layouts: e.target.value })}
+                            placeholder="Boardroom, Theatre"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Included Amenities &amp; AV Tech
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={metadata.includedGear || ''}
+                          onChange={(e) => setMetadata({ ...metadata, includedGear: e.target.value })}
+                          placeholder="e.g. 1 Gbps Wi-Fi, 4K TV / Projector, Whiteboard, Unlimited Tea & Coffee"
+                          className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white text-sm font-medium focus:border-[#ff6325] outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Workspace Rules &amp; Check-in Policy
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={metadata.studioRules || ''}
+                          onChange={(e) => setMetadata({ ...metadata, studioRules: e.target.value })}
+                          placeholder="e.g. Valid Govt ID at reception, silent zone in hot desk area"
+                          className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white text-sm font-medium focus:border-[#ff6325] outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : isDining ? (
                   <div className="md:col-span-2 space-y-5">
                     {/* Seating Zone & Table Capacity Grid */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

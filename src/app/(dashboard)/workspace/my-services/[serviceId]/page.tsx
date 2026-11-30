@@ -201,6 +201,11 @@ export default function ServiceListingsPage() {
     (category.name || '').toLowerCase().includes(k)
   );
 
+  const isWorkspace = !isStudio && ['coworking', 'co-working', 'meeting room', 'meeting-room', 'conference', 'training'].some(k =>
+    (category.category || '').toLowerCase().includes(k) ||
+    (category.name || '').toLowerCase().includes(k)
+  );
+
   const passes: any[] = category.metadata?.classPasses || [
     {
       id: 'pass-5-classes',
@@ -278,7 +283,7 @@ export default function ServiceListingsPage() {
           <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
             <span className="capitalize">{displayName}</span>
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#ff6325]/10 text-[#ff6325] font-bold">
-              {listings.length} {isHomeService ? (listings.length === 1 ? 'Service' : 'Services') : isStudio ? (listings.length === 1 ? 'Studio Floor' : 'Studio Floors') : `Bookable ${listings.length === 1 ? 'Batch' : 'Batches'}`}
+              {listings.length} {isHomeService ? (listings.length === 1 ? 'Service' : 'Services') : isStudio ? (listings.length === 1 ? 'Studio Floor' : 'Studio Floors') : isWorkspace ? (listings.length === 1 ? 'Space / Room' : 'Spaces & Rooms') : `Bookable ${listings.length === 1 ? 'Batch' : 'Batches'}`}
             </span>
           </h1>
         </div>
@@ -293,7 +298,7 @@ export default function ServiceListingsPage() {
             <Building2 size={14} className="text-[#ff6325]" />
             <span>Venue Profile</span>
           </button>
-          {(isFitnessOrYoga || isDoctorClinic || isStudio || (category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (
+          {(isFitnessOrYoga || isDoctorClinic || isStudio || isWorkspace || (category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (
             <button
               type="button"
               onClick={() => setManageSlotsOpen(true)}
@@ -311,7 +316,7 @@ export default function ServiceListingsPage() {
             >
               <Plus size={15} /> Add Pass
             </button>
-          ) : activeTab === 'LISTINGS' && !isFitnessOrYoga && !((category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (
+          ) : activeTab === 'LISTINGS' && !isFitnessOrYoga && (isWorkspace || isStudio || !((category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa'))) && (
             <button
               type="button"
               onClick={() => {
@@ -369,9 +374,9 @@ export default function ServiceListingsPage() {
                 }
               }}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#ff6325] to-[#e04e13] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
-              title={isDoctorClinic ? 'Add a new Doctor' : isHomeService ? 'Add a new Service' : isStudio ? 'Add a new Studio Floor' : `Add a new batch under ${displayName}`}
+              title={isDoctorClinic ? 'Add a new Doctor' : isHomeService ? 'Add a new Service' : isStudio ? 'Add a new Studio Floor' : isWorkspace ? 'Add a new Space or Room' : `Add a new batch under ${displayName}`}
             >
-              <Plus size={15} /> {isDoctorClinic ? 'Add Doctor' : isHomeService ? 'Add Service' : isStudio ? 'Add Studio Floor' : 'Add Batch'}
+              <Plus size={15} /> {isDoctorClinic ? 'Add Doctor' : isHomeService ? 'Add Service' : isStudio ? 'Add Studio Floor' : isWorkspace ? 'Add Space / Room' : 'Add Batch'}
             </button>
           )}
           {activeTab === 'PASSES' && (
@@ -409,7 +414,7 @@ export default function ServiceListingsPage() {
       </div>
 
       {/* Quick Salon / Spa Menu Builder (Single-Screen Multi-Service Adder) */}
-      {activeTab === 'LISTINGS' && !isHomeService && !isStudio && ((category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (() => {
+      {activeTab === 'LISTINGS' && !isHomeService && !isStudio && !isWorkspace && ((category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (() => {
         const lowerTitle = `${category.category || ''} ${category.name || ''}`.toLowerCase();
         const hasSpa = lowerTitle.includes('spa');
         const hasSalon = lowerTitle.includes('salon');
@@ -741,7 +746,7 @@ export default function ServiceListingsPage() {
       )}
 
       {/* 2. TAB A: LISTINGS / BATCHES GRID (Clean Menu/Pass List for Salon, Spa, Gym & Yoga) */}
-      {activeTab === 'LISTINGS' && (isFitnessOrYoga || isDoctorClinic || (category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) ? (
+      {activeTab === 'LISTINGS' && !isWorkspace && !isStudio && (isFitnessOrYoga || isDoctorClinic || (category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) ? (
         <div className="space-y-4">
           {/* Dynamic Salon & Spa Category Filter Pills from Vendor's Listings */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -1105,6 +1110,39 @@ export default function ServiceListingsPage() {
                             </span>
                           )}
                         </>
+                      ) : isWorkspace ? (
+                        <>
+                          <span className="px-2 py-0.5 bg-[#0a3161]/10 text-[#0a3161] dark:text-sky-400 text-[10px] font-bold rounded">
+                            {({
+                              HOT_DESK: 'Hot Desk',
+                              DEDICATED_DESK: 'Dedicated Desk',
+                              PRIVATE_CABIN: 'Private Cabin',
+                              MEETING_ROOM: 'Meeting Room',
+                              CONFERENCE_HALL: 'Conference Hall',
+                              TRAINING_ROOM: 'Training Room',
+                            } as Record<string, string>)[(list.metadata as any)?.workspaceType || 'HOT_DESK'] || 'Workspace'}
+                          </span>
+                          <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold rounded">
+                            {(list.metadata as any)?.workspaceMode === 'SEAT_PASS'
+                              ? `${(list.metadata as any)?.maxCapacity || 25} Seats / Day`
+                              : `Max ${(list.metadata as any)?.maxCapacity || 10} Seats`}
+                          </span>
+                          {Number((list.metadata as any)?.halfDayRate || 0) > 0 && (
+                            <span className="px-2 py-0.5 bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[10px] font-bold rounded">
+                              Half-Day ₹{Number((list.metadata as any).halfDayRate).toLocaleString()}
+                            </span>
+                          )}
+                          {Number((list.metadata as any)?.fullDayRate || 0) > 0 && (
+                            <span className="px-2 py-0.5 bg-purple-500/10 text-purple-600 dark:text-purple-400 text-[10px] font-bold rounded">
+                              Full-Day ₹{Number((list.metadata as any).fullDayRate).toLocaleString()}
+                            </span>
+                          )}
+                          {Number((list.metadata as any)?.monthlyRate || 0) > 0 && (
+                            <span className="px-2 py-0.5 bg-[#ff6325]/10 text-[#ff6325] text-[10px] font-bold rounded">
+                              Monthly ₹{Number((list.metadata as any).monthlyRate).toLocaleString()}
+                            </span>
+                          )}
+                        </>
                       ) : isHomeService ? (
                         <>
                           {(list.metadata as any)?.priceType === 'STARTING_FROM' && (
@@ -1163,7 +1201,7 @@ export default function ServiceListingsPage() {
                     )}
 
                     <span className="font-bold text-slate-500 dark:text-slate-400 group-hover:text-[#ff6325] transition-colors text-xs flex items-center gap-1 ml-auto">
-                      {isHomeService ? 'Edit Service' : isStudio ? 'Edit Floor' : 'Edit Unit'} &rarr;
+                      {isHomeService ? 'Edit Service' : isStudio ? 'Edit Floor' : isWorkspace ? 'Edit Space' : 'Edit Unit'} &rarr;
                     </span>
                   </div>
                 </div>
@@ -1176,9 +1214,9 @@ export default function ServiceListingsPage() {
               <div className="h-12 w-12 bg-white dark:bg-[#162033] rounded-2xl flex items-center justify-center mb-3 text-[#ff6325] shadow-sm border border-slate-200 dark:border-white/10">
                 <ImageIcon size={24} />
               </div>
-              <h3 className="text-base font-black text-slate-900 dark:text-white mb-1">{isHomeService ? 'No Services Yet' : isStudio ? 'No Studio Floors Yet' : 'No Batches Yet'}</h3>
+              <h3 className="text-base font-black text-slate-900 dark:text-white mb-1">{isHomeService ? 'No Services Yet' : isStudio ? 'No Studio Floors Yet' : isWorkspace ? 'No Workspaces or Rooms Yet' : 'No Batches Yet'}</h3>
               <p className="text-slate-400 max-w-sm text-xs mb-4">
-                Click below to add the first {isHomeService ? 'service' : isStudio ? 'studio floor' : 'daily batch'} for <strong className="text-slate-700 dark:text-white capitalize">{displayName}</strong>.
+                Click below to add the first {isHomeService ? 'service' : isStudio ? 'studio floor' : isWorkspace ? 'desk pass or meeting room' : 'daily batch'} for <strong className="text-slate-700 dark:text-white capitalize">{displayName}</strong>.
               </p>
               <button
                 onClick={() => {
@@ -1225,7 +1263,7 @@ export default function ServiceListingsPage() {
                 }}
                 className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#ff6325] to-[#e04e13] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
               >
-                {isHomeService ? '+ Add First Service' : isStudio ? '+ Add First Floor' : '+ Add First Batch'}
+                {isHomeService ? '+ Add First Service' : isStudio ? '+ Add First Floor' : isWorkspace ? '+ Add First Space / Room' : '+ Add First Batch'}
               </button>
             </div>
           )}
@@ -1567,10 +1605,10 @@ export default function ServiceListingsPage() {
       {/* Quick Edit Salon & Spa Treatment Modal */}
       {editingTreatment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className={`bg-white dark:bg-[#0f1624] w-full ${(isHomeService || isStudio) ? 'max-w-xl' : 'max-w-lg'} rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-white/10 flex flex-col max-h-[90vh] gap-4`}>
+          <div className={`bg-white dark:bg-[#0f1624] w-full ${(isHomeService || isStudio || isWorkspace) ? 'max-w-xl' : 'max-w-lg'} rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-white/10 flex flex-col max-h-[90vh] gap-4`}>
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3 shrink-0">
               <h3 className="text-base font-black text-slate-900 dark:text-white">
-                {isDoctorClinic ? 'Doctor / Consultation Details' : isHomeService ? `${displayName} Details` : isStudio ? `${displayName} Floor Details` : 'Edit Salon / Spa Service'}
+                {isDoctorClinic ? 'Doctor / Consultation Details' : isHomeService ? `${displayName} Details` : isStudio ? `${displayName} Floor Details` : isWorkspace ? `${displayName} Space / Room Details` : 'Edit Salon / Spa Service'}
               </h3>
               <button
                 type="button"
@@ -1583,17 +1621,17 @@ export default function ServiceListingsPage() {
 
             <div className="space-y-3 overflow-y-auto pr-1 flex-1">
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isDoctorClinic ? 'Doctor Name' : isHomeService ? 'Service Title' : isStudio ? 'Studio / Floor Name' : 'Treatment Name'}</label>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isDoctorClinic ? 'Doctor Name' : isHomeService ? 'Service Title' : isStudio ? 'Studio / Floor Name' : isWorkspace ? 'Space / Room Name' : 'Treatment Name'}</label>
                 <input
                   type="text"
-                  placeholder={isDoctorClinic ? 'e.g. Dr. Rajesh Kumar (Senior Consultant)' : isHomeService ? (displayName.toLowerCase().includes('plumb') ? 'e.g. Tap Leak Repair / Drain Unclogging' : displayName.toLowerCase().includes('clean') ? 'e.g. 2BHK Deep Cleaning / Kitchen Degreasing' : displayName.toLowerCase().includes('tech') ? 'e.g. AC Gas Refill / RO Filter Service' : 'e.g. MCB & Wiring Check / Fan Installation') : isStudio ? 'e.g. Cyclorama Floor A / Main Dance Floor' : 'e.g. Haircut & Styling'}
+                  placeholder={isDoctorClinic ? 'e.g. Dr. Rajesh Kumar (Senior Consultant)' : isHomeService ? (displayName.toLowerCase().includes('plumb') ? 'e.g. Tap Leak Repair / Drain Unclogging' : displayName.toLowerCase().includes('clean') ? 'e.g. 2BHK Deep Cleaning / Kitchen Degreasing' : displayName.toLowerCase().includes('tech') ? 'e.g. AC Gas Refill / RO Filter Service' : 'e.g. MCB & Wiring Check / Fan Installation') : isStudio ? 'e.g. Cyclorama Floor A / Podcast Booth 1' : isWorkspace ? 'e.g. Open Hot Desk Pass / 10-Seater Boardroom' : 'e.g. Haircut & Styling'}
                   value={editingTreatment.name}
                   onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, name: e.target.value }) : null)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
                 />
               </div>
 
-              <div className={`grid grid-cols-1 ${(isDoctorClinic || isHomeService || isStudio) ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3`}>
+              <div className={`grid grid-cols-1 ${(isDoctorClinic || isHomeService || isStudio || isWorkspace) ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3`}>
                 {isStudio ? (
                   <>
                     <div>
@@ -1605,6 +1643,7 @@ export default function ServiceListingsPage() {
                       >
                         <option value="PHOTOGRAPHY">Photography Floor</option>
                         <option value="DANCE">Dance / Rehearsal Floor</option>
+                        <option value="PODCAST">Podcast / Audio Room</option>
                         <option value="MULTIPURPOSE">Multipurpose Creative Floor</option>
                       </select>
                     </div>
@@ -1619,6 +1658,39 @@ export default function ServiceListingsPage() {
                         <option value={2}>2 Hours Minimum</option>
                         <option value={3}>3 Hours Minimum</option>
                         <option value={4}>4 Hours (Half-Day)</option>
+                      </select>
+                    </div>
+                  </>
+                ) : isWorkspace ? (
+                  <>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Space / Room Type</label>
+                      <select
+                        value={(editingTreatment as any).workspaceType || 'HOT_DESK'}
+                        onChange={(e) => {
+                          const wt = e.target.value;
+                          const autoMode = (wt === 'HOT_DESK' || wt === 'DEDICATED_DESK') ? 'SEAT_PASS' : 'ROOM_LEASE';
+                          setEditingTreatment(prev => prev ? ({ ...prev, workspaceType: wt, workspaceMode: autoMode } as any) : null);
+                        }}
+                        className="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                      >
+                        <option value="HOT_DESK">Hot Desk (Day Pass)</option>
+                        <option value="DEDICATED_DESK">Dedicated / Quiet Desk</option>
+                        <option value="PRIVATE_CABIN">Private Day Cabin</option>
+                        <option value="MEETING_ROOM">Meeting Room / Boardroom</option>
+                        <option value="CONFERENCE_HALL">Conference Hall</option>
+                        <option value="TRAINING_ROOM">Training / Classroom</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Booking Model</label>
+                      <select
+                        value={(editingTreatment as any).workspaceMode || 'SEAT_PASS'}
+                        onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, workspaceMode: e.target.value } as any) : null)}
+                        className="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                      >
+                        <option value="SEAT_PASS">Seat / Day Pass (Daily Inventory)</option>
+                        <option value="ROOM_LEASE">Exclusive Room Lease (Hourly / Day)</option>
                       </select>
                     </div>
                   </>
@@ -1675,7 +1747,7 @@ export default function ServiceListingsPage() {
                   )}
                 </div>
                 )}
-                {!isDoctorClinic && !isHomeService && !isStudio && (
+                {!isDoctorClinic && !isHomeService && !isStudio && !isWorkspace && (
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Gender</label>
                   <select
@@ -1689,7 +1761,7 @@ export default function ServiceListingsPage() {
                   </select>
                 </div>
                 )}
-                {!isHomeService && !isStudio && (
+                {!isHomeService && !isStudio && !isWorkspace && (
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isDoctorClinic ? 'Consultation Mode' : 'Service Mode'}</label>
                   <select
@@ -1716,20 +1788,20 @@ export default function ServiceListingsPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                {isStudio ? (
+                {(isStudio || isWorkspace) ? (
                   <>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Floor Size (Sq.ft)</label>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isWorkspace ? 'Zone / Size' : 'Floor Size (Sq.ft)'}</label>
                       <input
                         type="text"
-                        placeholder="e.g. 1200 sq.ft"
+                        placeholder={isWorkspace ? 'e.g. 3rd Floor • 800 sq.ft' : 'e.g. 1200 sq.ft'}
                         value={(editingTreatment as any).floorSize || ''}
                         onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, floorSize: e.target.value } as any) : null)}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Max Crew / Dancers</label>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isWorkspace ? ((editingTreatment as any).workspaceMode === 'SEAT_PASS' ? 'Total Seats / Day' : 'Max Seating Capacity') : 'Max Crew / Dancers'}</label>
                       <input
                         type="text"
                         inputMode="numeric"
@@ -1760,7 +1832,9 @@ export default function ServiceListingsPage() {
                 </div>
                 )}
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isDoctorClinic ? 'Consultation Fee (₹)' : isStudio ? 'Hourly Rate (₹/hr)' : 'Price (₹)'}</label>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                    {isDoctorClinic ? 'Consultation Fee (₹)' : isStudio ? 'Hourly Rate (₹/hr)' : isWorkspace ? ((editingTreatment as any).workspaceMode === 'SEAT_PASS' ? 'Day Pass Price / Seat (₹)' : 'Hourly Rate (₹/hr)') : 'Price (₹)'}
+                  </label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -1790,6 +1864,111 @@ export default function ServiceListingsPage() {
                   </div>
                 )}
               </div>
+
+              {isWorkspace && (
+                <div className="space-y-3">
+                  <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] space-y-3">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 block">
+                      Workspace Package &amp; Layout Options
+                    </span>
+                    {(editingTreatment as any).workspaceMode === 'SEAT_PASS' ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Monthly Flexi Pass (₹ Optional)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="e.g. 6999"
+                            value={(editingTreatment as any).monthlyRate || ''}
+                            onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, monthlyRate: Math.max(0, Number(e.target.value) || 0) } as any) : null)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Access Hours Note</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 09:00 AM – 08:00 PM • Mon-Sat"
+                            value={(editingTreatment as any).layouts || ''}
+                            onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, layouts: e.target.value } as any) : null)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Min Hours</label>
+                          <select
+                            value={(editingTreatment as any).minHours || 1}
+                            onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, minHours: Number(e.target.value) } as any) : null)}
+                            className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          >
+                            <option value={1}>1 Hour</option>
+                            <option value={2}>2 Hours</option>
+                            <option value={4}>4 Hours</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Half-Day (₹ / 4h)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="e.g. 3200"
+                            value={(editingTreatment as any).halfDayRate || ''}
+                            onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, halfDayRate: Math.max(0, Number(e.target.value) || 0) } as any) : null)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Full-Day (₹ / 8h)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="e.g. 5800"
+                            value={(editingTreatment as any).fullDayRate || ''}
+                            onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, fullDayRate: Math.max(0, Number(e.target.value) || 0) } as any) : null)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Layouts (Comma)</label>
+                          <input
+                            type="text"
+                            placeholder="Boardroom, Theatre"
+                            value={(editingTreatment as any).layouts || ''}
+                            onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, layouts: e.target.value } as any) : null)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Included Amenities &amp; AV Tech</label>
+                      <textarea
+                        rows={2}
+                        placeholder="e.g. 1 Gbps Wi-Fi, 4K TV / Projector, Whiteboard, Unlimited Tea & Coffee"
+                        value={(editingTreatment as any).includedGear || ''}
+                        onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, includedGear: e.target.value } as any) : null)}
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Workspace Rules &amp; Check-in Policy</label>
+                      <textarea
+                        rows={2}
+                        placeholder="e.g. Valid Govt ID at reception, silent zone in hot desk area"
+                        value={(editingTreatment as any).studioRules || ''}
+                        onChange={(e) => setEditingTreatment(prev => prev ? ({ ...prev, studioRules: e.target.value } as any) : null)}
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {isStudio && (
                 <div className="space-y-3">
@@ -2261,6 +2440,11 @@ export default function ServiceListingsPage() {
                     unlimitedPhotoHours: Number((editingTreatment as any).unlimitedPhotoHours ?? 2),
                     baseIncludedCrew: Number((editingTreatment as any).baseIncludedCrew ?? 0),
                     extraCrewFeePerHr: Number((editingTreatment as any).extraCrewFeePerHr ?? 0),
+                    workspaceType: (editingTreatment as any).workspaceType || 'HOT_DESK',
+                    workspaceMode: (editingTreatment as any).workspaceMode || 'SEAT_PASS',
+                    halfDayRate: Number((editingTreatment as any).halfDayRate ?? 0),
+                    monthlyRate: Number((editingTreatment as any).monthlyRate ?? 0),
+                    layouts: (editingTreatment as any).layouts || '',
                     includedGear: (editingTreatment as any).includedGear || '',
                     studioRules: (editingTreatment as any).studioRules || '',
                     addonGearName: (editingTreatment as any).addonGearName || '',
@@ -2418,11 +2602,11 @@ export default function ServiceListingsPage() {
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Interval</label>
                 <select
-                  value={isStudio && salonSlotInterval < 60 ? 60 : salonSlotInterval}
+                  value={(isStudio || isWorkspace) && salonSlotInterval < 60 ? 60 : salonSlotInterval}
                   onChange={(e) => setSalonSlotInterval(Number(e.target.value))}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
                 >
-                  {isStudio ? (
+                  {(isStudio || isWorkspace) ? (
                     <>
                       <option value={60}>1 hr (60 mins)</option>
                       <option value={120}>2 hrs (120 mins)</option>
@@ -2514,7 +2698,7 @@ export default function ServiceListingsPage() {
             </div>
 
             {/* 3b. Doorstep Convenience Fee & Min Order (Salon & Spa only) */}
-            {!isFitnessOrYoga && !isDoctorClinic && !isStudio && (
+            {!isFitnessOrYoga && !isDoctorClinic && !isStudio && !isWorkspace && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 dark:bg-white/5 p-3.5 rounded-2xl border border-slate-200/70 dark:border-white/10">
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Doorstep Convenience Fee (₹)</label>

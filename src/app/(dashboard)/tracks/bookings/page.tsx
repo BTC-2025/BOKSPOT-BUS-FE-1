@@ -1759,6 +1759,45 @@ export default function BookingsPage() {
                 );
               })()}
 
+              {/* 7-A2. WORKSPACE & MEETING ROOM LEASE DETAILS */}
+              {(selectedBooking.metadata as any)?.workspaceBooking && (() => {
+                const ws = (selectedBooking.metadata as any).workspaceBooking;
+                return (
+                <div className="p-5 rounded-2xl bg-sky-500/5 border border-sky-500/20 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-sm font-black text-[#0a3161] dark:text-sky-400 block">
+                        🏢 Workspace &amp; Room Lease Details
+                      </span>
+                      <span className="text-xs font-bold text-text-primary">
+                        {ws.unitName} ({ws.workspaceMode === 'SEAT_PASS' ? 'Seat / Day Pass' : 'Room Lease'})
+                      </span>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 font-black text-[10px]">
+                      {ws.date} • {ws.workspaceMode === 'SEAT_PASS' ? (ws.pricingMode === 'MONTHLY' ? 'Monthly Pass' : 'Day Pass') : `${ws.startTime} (${ws.hours}h)`}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand">
+                      <span className="text-[10px] font-bold text-text-muted uppercase block">Seats &amp; Layout</span>
+                      <p className="font-bold text-text-primary mt-0.5">
+                        👥 {ws.seatsCount || 1} Seat(s){ws.selectedLayout ? ` • Layout: ${ws.selectedLayout}` : ''}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand">
+                      <span className="text-[10px] font-bold text-text-muted uppercase block">Contact &amp; Company Notes</span>
+                      <p className="font-bold text-text-primary mt-0.5">
+                        {selectedBooking.customerName || 'Client'} • 📞 {ws.contactPhone}
+                      </p>
+                      {ws.companyNotes && (
+                        <p className="text-[11px] text-text-secondary mt-0.5">{ws.companyNotes}</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                );
+              })()}
+
               {/* 7-B. HOME SERVICE DISPATCH DETAILS */}
               {(selectedBooking.metadata as any)?.homeService && (() => {
                 const hs = (selectedBooking.metadata as any).homeService;

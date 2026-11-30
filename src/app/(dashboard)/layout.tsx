@@ -484,9 +484,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     else {
       const currentArch = (currentMerchant?.archetype || '').toLowerCase();
       const catLower = (currentMerchant?.category || '').toLowerCase();
+      const isStudioCat = catLower.includes('studio') || catLower.includes('podcast') || catLower.includes('jam');
+      const isWorkspaceCat = catLower.includes('cowork') || catLower.includes('co-work') || catLower.includes('meeting') || catLower.includes('conference') || catLower.includes('training');
       const isCamping = currentArch === 'camping' || catLower.includes('camp') || catLower.includes('tent') || catLower.includes('glamp');
       const isHostel = currentArch === 'hostel' || catLower.includes('hostel') || catLower.includes('dorm');
-      const isHotel = currentArch === 'hotel' || currentArch === 'accommodation' || catLower.includes('hotel') || catLower.includes('resort') || catLower.includes('villa') || catLower.includes('homestay') || catLower.includes('room');
+      const isHotel = !isStudioCat && !isWorkspaceCat && (currentArch === 'hotel' || currentArch === 'accommodation' || catLower.includes('hotel') || catLower.includes('resort') || catLower.includes('villa') || catLower.includes('homestay') || catLower.includes('room'));
 
       // Check if Luggage Cloakroom is enabled across any of the 54 categories
       const isLuggageEnabled = (() => {

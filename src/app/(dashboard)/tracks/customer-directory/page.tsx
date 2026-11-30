@@ -24,7 +24,7 @@ interface CustomerRecord {
 
 export default function CustomersPage() {
   const { currentMerchant, bookings } = useVendorStore();
-  const baseConfig = getArchetypeConfig(currentMerchant?.archetype || 'Service');
+  const baseConfig = getArchetypeConfig(currentMerchant?.category || currentMerchant?.archetype || 'Service');
   const archetypeConfig = { ...baseConfig, ...(currentMerchant?.customDictionary || {}) };
   const [searchTerm, setSearchTerm] = useState('');
   const [liveBookings, setLiveBookings] = useState<any[]>([]);
@@ -198,7 +198,12 @@ export default function CustomersPage() {
             <Users size={20} />
           </div>
           <div>
-            <span className="text-[10px] text-text-secondary uppercase font-bold tracking-wider">{'Total ' + (archetypeConfig.customerDirLabel ? archetypeConfig.customerDirLabel.split(' ')[0] + 's' : 'Clients')}</span>
+            <span className="text-[10px] text-text-secondary uppercase font-bold tracking-wider">
+              {(() => {
+                const first = archetypeConfig.customerDirLabel ? archetypeConfig.customerDirLabel.split(' ')[0] : 'Client';
+                return `Total ${first.endsWith('s') ? first : `${first}s`}`;
+              })()}
+            </span>
             <h3 className="text-xl font-black text-text-primary">{totalClients}</h3>
           </div>
         </div>
@@ -251,7 +256,7 @@ export default function CustomersPage() {
                 <th className="py-3 px-5">{(archetypeConfig.customerDirLabel ? archetypeConfig.customerDirLabel.split(' ')[0] : 'Client') + ' Name'}</th>
                 <th className="py-3 px-5">Contact Info</th>
                 <th className="py-3 px-5">{archetypeConfig.customerTierLabel || 'Status'}</th>
-                <th className="py-3 px-5">{archetypeConfig.customerMetricsLabel || 'Stays'}</th>
+                <th className="py-3 px-5">{archetypeConfig.customerMetricsLabel || 'Sessions'}</th>
                 <th className="py-3 px-5">{archetypeConfig.customerSpendLabel || 'Total Spent'}</th>
                 <th className="py-3 px-5">Recent Visit</th>
                 <th className="py-3 px-5">Feedback / Complaint</th>

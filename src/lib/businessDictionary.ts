@@ -694,6 +694,90 @@ export const businessDictionary: Record<string, ArchetypeConfig> = {
     editServiceLabel: 'Edit Package',
     assignStaffLabel: 'Assign Technician',
     deployServiceLabel: 'Publish Service Offering',
+  },
+  Studio: {
+    staffIcon: 'User',
+    bookingTitle: 'Studio Bookings',
+    bookingIcon: Calendar,
+    servicesTitle: 'Studio Floors',
+    servicesIcon: MonitorPlay,
+    staffTitle: 'Studio Crew',
+    kpiTotalBookings: 'Total Sessions',
+    kpiNewBookings: 'Upcoming Shoots',
+    quickActionNew: '+ New Studio Booking',
+    liveWidgetTitle: 'Active Floor Schedule',
+    drawerHeader: 'Studio Lease Details',
+    assignedStaffLabel: 'Floor Manager / Tech',
+    hasHealthVitals: false,
+    hasMatchNotes: false,
+    staffRoleLabel: 'Studio Manager / Engineer',
+    staffRosterLabel: 'Studio Crew Roster',
+    scanLabel: 'Verify Studio Pass',
+    customerDirLabel: 'Creators & Clients',
+    customerDesc: 'Manage photography crews, dancers, podcasters, and repeat studio clients.',
+    customerTierLabel: 'Tier',
+    customerMetricsLabel: 'Sessions',
+    customerSpendLabel: 'Total Spent',
+    customerVolumeLabel: 'Total Revenue',
+    managementLabel: 'Floor & Gear Schedule',
+    settingsLabel: 'Studio Settings',
+    themeClass: 'theme-service',
+    staffOnboardTitle: 'Onboard Studio Crew',
+    staffOnboardDesc: 'Add studio managers, sound engineers, and lighting assistants.',
+    activeStaffLabel: 'Active Studio Team',
+    newShiftLabel: 'New Floor',
+    servicesDesc: 'Manage photography cycloramas, dance floors, podcast booths, and gear add-ons.',
+    servicesEmptyTitle: 'No Studio Floors Defined',
+    servicesEmptyDesc: 'Add your first studio floor or booth to start accepting hourly bookings.',
+    staffEmptyTitle: 'No Studio Crew Found',
+    staffEmptyDesc: 'Onboard floor managers or sound technicians.',
+    priceLabel: 'Hourly Rate',
+    createServiceLabel: 'Add Studio Floor',
+    editServiceLabel: 'Edit Floor',
+    assignStaffLabel: 'Assign Floor Tech',
+    deployServiceLabel: 'Publish Floor',
+  },
+  Workspace: {
+    staffIcon: 'User',
+    bookingTitle: 'Desk & Room Bookings',
+    bookingIcon: Calendar,
+    servicesTitle: 'Spaces & Rooms',
+    servicesIcon: Briefcase,
+    staffTitle: 'Community Team',
+    kpiTotalBookings: 'Total Bookings',
+    kpiNewBookings: 'Active Passes',
+    quickActionNew: '+ New Reservation',
+    liveWidgetTitle: 'Live Desk Occupancy',
+    drawerHeader: 'Workspace Booking Details',
+    assignedStaffLabel: 'Community Manager',
+    hasHealthVitals: false,
+    hasMatchNotes: false,
+    staffRoleLabel: 'Community / Ops Manager',
+    staffRosterLabel: 'Community & Ops Roster',
+    scanLabel: 'Verify Desk Pass',
+    customerDirLabel: 'Members & Teams',
+    customerDesc: 'Manage coworking members, corporate teams, and meeting room clients.',
+    customerTierLabel: 'Plan Status',
+    customerMetricsLabel: 'Bookings',
+    customerSpendLabel: 'Total Spent',
+    customerVolumeLabel: 'Total Revenue',
+    managementLabel: 'Desks & Rooms',
+    settingsLabel: 'Workspace Settings',
+    themeClass: 'theme-service',
+    staffOnboardTitle: 'Onboard Community Staff',
+    staffOnboardDesc: 'Add front-desk receptionists, IT support, and community managers.',
+    activeStaffLabel: 'Active Community Team',
+    newShiftLabel: 'New Space / Room',
+    servicesDesc: 'Manage hot desks, dedicated desks, private cabins, meeting rooms, and conference halls.',
+    servicesEmptyTitle: 'No Spaces or Rooms Defined',
+    servicesEmptyDesc: 'Add hot desks or meeting rooms to start accepting reservations.',
+    staffEmptyTitle: 'No Community Staff Found',
+    staffEmptyDesc: 'Onboard front-desk or operations staff.',
+    priceLabel: 'Rate',
+    createServiceLabel: 'Add Space / Room',
+    editServiceLabel: 'Edit Space',
+    assignStaffLabel: 'Assign Host',
+    deployServiceLabel: 'Publish Workspace',
   }
 };
 
@@ -738,7 +822,7 @@ export const getArchetypeConfig = (archetypeOrCategory?: string): ArchetypeConfi
     'Sports': 'FacilityHourly',
     'CareServices': 'HomeCall',
     'Trade': 'HomeCall',
-    'Workspace': 'PassEntry',
+    'Workspace': 'Workspace',
     'Events': 'PassEntry',
     'Rentals': 'AssetRental',
     'EventSpace': 'FacilityHourly',
@@ -753,6 +837,14 @@ export const getArchetypeConfig = (archetypeOrCategory?: string): ArchetypeConfi
     return businessDictionary[resolved];
   }
 
+  // Studio & Podcast specific check (before Beauty/Service)
+  if (lower.includes('studio') || lower.includes('podcast') || lower.includes('jam room') || lower.includes('photography') || lower.includes('recording')) {
+    return businessDictionary['Studio'];
+  }
+  // Coworking, Meeting Room, Conference & Training specific check (before Beauty so "space" never matches "spa")
+  if (lower.includes('coworking') || lower.includes('co-working') || lower.includes('meeting room') || lower.includes('meeting-room') || lower.includes('conference') || lower.includes('training')) {
+    return businessDictionary['Workspace'];
+  }
   // Fuzzy check for other categories
   if (lower.includes('hotel') || lower.includes('resort') || lower.includes('villa') || lower.includes('homestay') || lower.includes('stay') || lower.includes('accommodation')) {
     return businessDictionary['Accommodation'];
@@ -763,7 +855,7 @@ export const getArchetypeConfig = (archetypeOrCategory?: string): ArchetypeConfi
   if (lower.includes('doctor') || lower.includes('clinic') || lower.includes('health')) {
     return businessDictionary['Healthcare'];
   }
-  if (lower.includes('salon') || lower.includes('spa') || lower.includes('beauty')) {
+  if (/\b(salon|spa|beauty|wellness)\b/i.test(lower)) {
     return businessDictionary['Beauty'];
   }
   if (lower.includes('bike') || lower.includes('car-rent') || lower.includes('equipment-rent') || lower.includes('gear')) {

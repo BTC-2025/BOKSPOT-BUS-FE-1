@@ -82,7 +82,7 @@ export default function WorkspacePage() {
       "Restaurant Table Reservation", "Salon / Spa Appointment", "Gym Floor & Membership Booking", "Yoga Shala & Meditation Batches", "Doctor Appointment"
     ],
     "Workspaces, Studios & Events": [
-      "Co-working Space", "Meeting Room", "Podcast Studio", "Conference Hall", "Studio Booking"
+      "Co-working Space", "Meeting Room", "Podcast Studio", "Conference Hall", "Training Sessions", "Studio Booking"
     ],
     "Cinema & Live Entertainment": [
       "Cinema / Movie Tickets", "Theatre Shows", "Concert Tickets", "Events & Festivals", "Exhibition Entry", "Workshops / Classes"
@@ -141,6 +141,8 @@ export default function WorkspacePage() {
       "Helicopter Booking",
       "Co-working Space",
       "Meeting Room",
+      "Podcast Studio",
+      "Training Sessions",
       "Studio Booking",
       "Banquet Hall",
       "Conference Hall",
@@ -153,7 +155,11 @@ export default function WorkspacePage() {
   const categorySuggestions = useMemo(() => {
     const query = (bookingTypeCategory || '').trim().toLowerCase();
     if (!query) return [];
-    return ALL_PRESET_CATEGORIES.filter(c => c.toLowerCase().includes(query));
+    const normQ = query.replace(/[-\s]+/g, '');
+    return ALL_PRESET_CATEGORIES.filter(c => {
+      const low = c.toLowerCase();
+      return low.includes(query) || low.replace(/[-\s]+/g, '').includes(normQ);
+    });
   }, [bookingTypeCategory, ALL_PRESET_CATEGORIES]);
 
   if (!currentMerchant) {
