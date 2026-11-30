@@ -428,6 +428,11 @@ export default function BookingsPage() {
                   <div>
                     <h3 className={`text-sm font-black text-text-primary transition-colors group-hover:text-[#ff6325]`}>{primaryName}</h3>
                     <p className="text-[10px] font-bold text-text-secondary flex items-center gap-1 mt-0.5"><FileDigit size={12} /> {b.ref}</p>
+                    {(b as any).metadata?.homeService && (
+                      <p className="text-[10px] font-bold text-text-muted mt-0.5 truncate max-w-[220px]">
+                        {[((b as any).metadata.homeService.contactPhone ? `📞 ${(b as any).metadata.homeService.contactPhone}` : null), (b as any).metadata.homeService.addressLine].filter(Boolean).join(' • ')}
+                      </p>
+                    )}
                     {docMeta && (
                       <p className="text-[10px] font-bold text-text-muted mt-0.5 truncate max-w-[220px]">
                         {[docMeta.patientAge ? `${docMeta.patientAge}y` : null, docMeta.patientGender, docMeta.patientVisitType === 'RETURNING' ? 'Returning' : docMeta.patientVisitType === 'NEW' ? 'New' : null].filter(Boolean).join(' • ')}
@@ -466,7 +471,7 @@ export default function BookingsPage() {
                         🍽️ Table
                       </span>
                     )}
-                    <p className="text-xs font-bold text-text-primary line-clamp-1">{b.serviceName}</p>
+                    <p className="text-xs font-bold text-text-primary line-clamp-1">{b.serviceName || (b as any).metadata?.homeService?.serviceTitle || b.category}</p>
                   </div>
                   <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                     <p className="text-[10px] font-semibold text-text-secondary">{b.category || currentMerchant.category}</p>
@@ -571,7 +576,7 @@ export default function BookingsPage() {
                 <div className="flex flex-wrap items-center gap-4 mt-2 text-xs font-semibold text-text-secondary">
                   <span className="flex items-center gap-1"><User size={14} className="text-text-muted" /> Booker: {selectedBooking.customerName}</span>
                   <span>•</span>
-                  <span className="flex items-center gap-1"><Phone size={14} className="text-text-muted" /> {selectedBooking.customerPhone}</span>
+                  <span className="flex items-center gap-1"><Phone size={14} className="text-text-muted" /> {selectedBooking.customerPhone || (selectedBooking.metadata as any)?.homeService?.contactPhone || 'Not provided'}</span>
                   {archetypeConfig.hasHealthVitals && (
                     <>
                       <span>•</span>
@@ -589,7 +594,7 @@ export default function BookingsPage() {
                   onChange={(e) => handleAssignStaff(selectedBooking, e.target.value)}
                   className="bg-bg-secondary hover:bg-bg-tertiary border border-border-brand/70 rounded-lg px-2 py-1 text-xs font-bold text-text-primary outline-none focus:border-[#ff6325] cursor-pointer transition-colors max-w-full"
                 >
-                  <option value="">{(selectedBooking?.metadata as any)?.doctor?.doctorName || 'Unassigned'}</option>
+                  <option value="">{(selectedBooking?.metadata as any)?.homeService?.technicianName || (selectedBooking?.metadata as any)?.doctor?.doctorName || 'Unassigned'}</option>
                   {staffAccounts.map(s => {
                     const role = s.roleTitle || (s as any).role || '';
                     return (
@@ -1183,27 +1188,35 @@ export default function BookingsPage() {
                       <span>Doorstep Visit & Job OTP Signoff</span>
                     </div>
                     <span className="px-2.5 py-0.5 rounded-full bg-teal-500/10 text-teal-400 font-black text-[10px] border border-teal-500/20">
-                      Upfront Fee: ₹199
+                      Booked: ₹{Number(selectedBooking.amount || 0).toLocaleString()}
                     </span>
                   </div>
 
                   <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand text-xs space-y-1">
                     <span className="text-[10px] font-bold text-text-muted uppercase block">Service Address:</span>
                     <p className="text-text-primary font-semibold">
-                      {selectedBooking.metadata?.homeCallBooking?.serviceAddress || selectedBooking.customerAddress || 'Customer Doorstep Location'}
+                      {(selectedBooking.metadata as any)?.homeService?.addressLine || selectedBooking.metadata?.homeCallBooking?.serviceAddress || selectedBooking.customerAddress || 'Customer Doorstep Location'}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2">
                     <input
+                      id="hs-signoff-otp"
                       type="text"
-                      placeholder="Enter 4-Digit Customer Signoff OTP"
+                      placeholder="Enter 4-Digit Customer OTP"
                       maxLength={4}
                       className="flex-1 bg-bg-secondary border border-border-brand rounded-xl px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-[#ff6325]"
                     />
                     <button
                       onClick={() => {
-                        alert('Job confirmed with customer OTP. Final receipt generated.');
+                        const inputEl = document.getElementById('hs-signoff-otp') as HTMLInputElement | null;
+                        const entered = (inputEl?.value || '').trim();
+                        const expectedOtp = String((selectedBooking.ref || 'BK1000').split('').reduce((a: number, c: string) => a + c.charCodeAt(0), 0) % 9000 + 1000);
+                        if (entered !== expectedOtp) {
+                          alert(`Invalid OTP! Please ask the customer for their 4-digit Doorstep OTP.`);
+                          return;
+                        }
+                        alert('OTP Verified! Job marked completed.');
                         completeBooking(selectedBooking.id);
                       }}
                       className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-xs uppercase tracking-wider cursor-pointer"
@@ -1683,42 +1696,59 @@ export default function BookingsPage() {
               })()}
 
               {/* 7-B. HOME SERVICE DISPATCH DETAILS */}
-              {(selectedBooking.metadata as any)?.homeService && (
+              {(selectedBooking.metadata as any)?.homeService && (() => {
+                const hs = (selectedBooking.metadata as any).homeService;
+                return (
                 <div className="p-5 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-black text-[#0a3161] dark:text-amber-400">
-                      🛠️ Home Service Dispatch Details
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-black text-[10px]">
-                      {(selectedBooking.metadata as any).homeService.timeSlot}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-sm font-black text-[#0a3161] dark:text-amber-400 block">
+                        🛠️ Home Service Dispatch Details
+                      </span>
+                      {hs.serviceTitle && (
+                        <span className="text-xs font-bold text-text-primary">
+                          Service: {hs.serviceTitle}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {hs.isExpress && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#ff6325] text-white font-black text-[10px]">
+                          ⚡ EXPRESS 90-MIN
+                        </span>
+                      )}
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-black text-[10px]">
+                        {hs.date ? `${hs.date} • ` : ''}{hs.timeSlot}
+                      </span>
+                    </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand">
                       <span className="text-[10px] font-bold text-text-muted uppercase block">Service Address</span>
                       <p className="font-bold text-text-primary mt-0.5">
-                        {(selectedBooking.metadata as any).homeService.addressLine}
+                        {hs.addressLine}
                       </p>
-                      {(selectedBooking.metadata as any).homeService.landmark && (
+                      {hs.landmark && (
                         <p className="text-[11px] text-text-secondary mt-0.5">
-                          Landmark: {(selectedBooking.metadata as any).homeService.landmark}
+                          Landmark: {hs.landmark}
                         </p>
                       )}
                     </div>
                     <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand">
-                      <span className="text-[10px] font-bold text-text-muted uppercase block">Contact & Issue</span>
+                      <span className="text-[10px] font-bold text-text-muted uppercase block">Customer Contact & Issue</span>
                       <p className="font-bold text-text-primary mt-0.5">
-                        📞 {(selectedBooking.metadata as any).homeService.contactPhone}
+                        {selectedBooking.customerName || 'Customer'} • 📞 {hs.contactPhone}
                       </p>
-                      {(selectedBooking.metadata as any).homeService.issueNotes && (
+                      {hs.issueNotes && (
                         <p className="text-[11px] text-text-secondary mt-0.5">
-                          {(selectedBooking.metadata as any).homeService.issueNotes}
+                          {hs.issueNotes}
                         </p>
                       )}
                     </div>
                   </div>
                 </div>
-              )}
+                );
+              })()}
 
               {/* 8. CLINIC & DOCTOR OPD TOKEN DISPATCH CONSOLE */}
               {(currentMerchant.category?.toLowerCase().includes('doc') || currentMerchant.category?.toLowerCase().includes('clinic') || currentMerchant.category?.toLowerCase().includes('dental') || selectedBooking.category?.toLowerCase().includes('doc') || selectedBooking.metadata?.isDoctor || selectedBooking.metadata?.doctor) && (
@@ -1813,41 +1843,6 @@ export default function BookingsPage() {
                 </div>
               )}
 
-              {/* 5. HOME SERVICE DOORSTEP DISPATCH & OTP */}
-              {(currentMerchant.category?.toLowerCase().includes('electrician') || currentMerchant.category?.toLowerCase().includes('plumber') || currentMerchant.category?.toLowerCase().includes('cleaning') || currentMerchant.category?.toLowerCase().includes('ac') || currentMerchant.category?.toLowerCase().includes('repair') || currentMerchant.category?.toLowerCase().includes('technician') || selectedBooking.metadata?.homeService) && (
-                <div className="p-5 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-amber-400 font-extrabold text-sm">
-                      <Clock size={16} />
-                      <span>Doorstep Job Dispatch & Start OTP</span>
-                    </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 font-black text-[10px] border border-amber-500/20">
-                      Inspection ₹199
-                    </span>
-                  </div>
-
-                  <div className="space-y-2 text-xs">
-                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand flex items-center justify-between">
-                      <span className="text-text-secondary font-medium">Customer Doorstep Start OTP:</span>
-                      <span className="font-mono font-black text-white bg-white/10 px-2 py-0.5 rounded tracking-widest text-sm">4 8 2 1</span>
-                    </div>
-                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand flex items-center justify-between">
-                      <span className="text-text-secondary font-medium">Technician Status:</span>
-                      <span className="font-bold text-amber-400">Assigned & En Route 🛵</span>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      checkInBooking(selectedBooking.id);
-                      alert('Technician arrived & OTP Verified! Job status marked IN_PROGRESS with 30-Day BOKSPOT Warranty active.');
-                    }}
-                    className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
-                  >
-                    Verify Start OTP & Begin Job
-                  </button>
-                </div>
-              )}
             </div>
 
           </div>
