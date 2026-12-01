@@ -88,51 +88,54 @@ export default function DashboardPage() {
 
   const activeBranch = effectiveBranches.find(b => b.id === (activeMerchant?.activeBranchId || effectiveBranches[0].id)) || effectiveBranches[0];
 
-  // Comprehensive check for Sports / Turf across active branch and merchant profile
-  const isTurfBranch = (() => {
-    const bCat = (activeBranch.category || '').toLowerCase();
-    const bName = (activeBranch.name || '').toLowerCase();
-    const bType = (activeBranch.businessType || '').toLowerCase();
-    const mCat = (currentMerchant.category || '').toLowerCase();
-    const mArch = (currentMerchant.archetype || '').toLowerCase();
+  const branchMatchText = [
+    activeBranch.category || '',
+    activeBranch.name || '',
+    activeBranch.businessType || '',
+    currentMerchant.category || '',
+    currentMerchant.merchantName || '',
+  ].join(' ').toLowerCase();
+  const mArchLower = (currentMerchant.archetype || '').toLowerCase();
 
-    const sportsKeywords = ['turf', 'pitch', 'court', 'ground', 'arena', 'football', 'cricket', 'badminton', 'tennis', 'basketball', 'swimming', 'play-arena', 'sport'];
-    return sportsKeywords.some(kw => bCat.includes(kw) || bName.includes(kw) || bType.includes(kw)) ||
-      (mArch === 'sports' || mArch === 'sportsfacility' || mArch === 'facilityhourly' || mArch === 'resourcebooking') ||
-      sportsKeywords.some(kw => mCat.includes(kw));
-  })();
+  const isWorkspaceBranch = /(cowork|co-working|meeting[\s-]?room|conference|training[\s-]?room|office[\s-]?space|hot[\s-]?desk)/i.test(branchMatchText);
+  const isStudioBranch = !isWorkspaceBranch && /(studio|podcast|jam[\s-]?room|photography|recording)/i.test(branchMatchText);
+  const isHealthcareBranch = /(doctor|clinic|dental|hospital|healthcare|opd|medical|physician)/i.test(branchMatchText) || mArchLower === 'healthcare';
+  const isHomeCallBranch = /(electrician|plumber|cleaning|ac-service|ac-repair|technician|appliance|pest|carpenter|painting|babysitting|elder-care|home-service)/i.test(branchMatchText) || mArchLower === 'homecall' || mArchLower === 'home_call' || mArchLower === 'careservices' || mArchLower === 'trade';
+  const isDiningBranch = /(restaurant|dining|cafe|restobar|bistro|fine-dining)/i.test(branchMatchText) || mArchLower === 'dining';
+  const isEventsBranch = /(movie|cinema|theatre|concert|event|exhibition|workshop|darshan|pooja|comedy|nightlife|screening)/i.test(branchMatchText) || mArchLower === 'passentry' || mArchLower === 'pass_entry' || mArchLower === 'events';
+  const isAssetRentalBranch = /(car-rental|bike-rental|sports-bike|cycle-rental|camera-rental|sound-system|event-equip|self-drive)/i.test(branchMatchText) || mArchLower === 'assetrental' || mArchLower === 'asset_rental' || mArchLower === 'rentals';
+  const isHostelBranch = /(hostel|dorm|bunk|\bpg\b)/i.test(branchMatchText) || mArchLower === 'hostel';
+  const isCampingBranch = /(camp|tent|glamp)/i.test(branchMatchText) || mArchLower === 'camping';
 
   const isYogaBranch = (() => {
-    const bCat = (activeBranch.category || '').toLowerCase();
-    const bName = (activeBranch.name || '').toLowerCase();
-    const mCat = (currentMerchant.category || '').toLowerCase();
     const hasYogaService = (services || []).some((s: any) => {
       const sCat = (s.category || '').toLowerCase();
       const sName = (s.name || '').toLowerCase();
       return sCat.includes('yoga') || sCat.includes('meditation') || sCat.includes('shala') ||
              sName.includes('yoga') || sName.includes('meditation') || sName.includes('shala');
     });
-    return hasYogaService || bCat.includes('yoga') || bCat.includes('meditation') || bName.includes('yoga') || bName.includes('shala') || mCat.includes('yoga') || mCat.includes('meditation');
+    return hasYogaService || /(yoga|meditation|shala)/i.test(branchMatchText);
   })();
 
-  const isGymBranch = (() => {
-    const bCat = (activeBranch.category || '').toLowerCase();
-    const bName = (activeBranch.name || '').toLowerCase();
-    const mCat = (currentMerchant.category || '').toLowerCase();
-    return !isYogaBranch && (bCat.includes('gym') || bCat.includes('fitness') || bName.includes('gym') || mCat.includes('gym') || mCat.includes('fitness'));
-  })();
+  const isGymBranch = !isYogaBranch && /(gym|fitness|workout|crossfit)/i.test(branchMatchText);
+
   const isSalonBranch = (() => {
-    const bCat = (activeBranch.category || '').toLowerCase();
-    const bName = (activeBranch.name || '').toLowerCase();
-    const mCat = (currentMerchant.category || '').toLowerCase();
-    const mName = (currentMerchant.merchantName || '').toLowerCase();
+    if (isWorkspaceBranch || isStudioBranch || isHealthcareBranch || isHomeCallBranch || isDiningBranch || isEventsBranch || isAssetRentalBranch) return false;
+    const salonRegex = /\b(salon|spa|beauty|wellness|grooming)\b/i;
     const hasSalonSvc = (services || []).some((s: any) =>
-      (s.category || '').toLowerCase().includes('salon') ||
-      (s.category || '').toLowerCase().includes('spa') ||
-      (s.name || '').toLowerCase().includes('salon') ||
-      (s.name || '').toLowerCase().includes('spa')
+      salonRegex.test(s.category || '') || salonRegex.test(s.name || '')
     );
-    return bCat.includes('salon') || bCat.includes('spa') || bName.includes('salon') || bName.includes('spa') || mCat.includes('salon') || mCat.includes('spa') || mName.includes('salon') || mName.includes('spa') || hasSalonSvc;
+    return salonRegex.test(branchMatchText) || hasSalonSvc;
+  })();
+
+  // Comprehensive check for Sports / Turf across active branch and merchant profile (only when not a specialized non-turf vertical)
+  const isTurfBranch = (() => {
+    if (isWorkspaceBranch || isStudioBranch || isHealthcareBranch || isHomeCallBranch || isDiningBranch || isEventsBranch || isAssetRentalBranch || isHostelBranch || isCampingBranch || isYogaBranch || isGymBranch || isSalonBranch) {
+      return false;
+    }
+    const sportsKeywords = ['turf', 'pitch', 'court', 'ground', 'arena', 'football', 'cricket', 'badminton', 'tennis', 'basketball', 'swimming', 'play-arena', 'sport'];
+    return sportsKeywords.some(kw => branchMatchText.includes(kw)) ||
+      (mArchLower === 'sports' || mArchLower === 'sportsfacility' || mArchLower === 'facilityhourly' || mArchLower === 'resourcebooking');
   })();
 
   // Display Branch Name cleaned of legacy Gym mismatch if this branch hosts Yoga services
@@ -151,6 +154,122 @@ export default function DashboardPage() {
 
   const baseConfig = getArchetypeConfig(isTurfBranch ? 'FacilityHourly' : isYogaBranch ? 'Yoga' : isGymBranch ? 'Gym' : (activeBranchCategory || currentMerchant?.archetype || 'Service'));
   const archetypeConfig = { ...baseConfig, ...(currentMerchant?.customDictionary || {}) };
+
+  const dashLabels = (() => {
+    if (isTurfBranch) return {
+      unitType: 'Pitch', kpiBookings: 'MATCHES', kpiCustomers: 'PLAYERS',
+      queueTitle: 'Live Queue & Incoming Slots', queueCol2: 'Slot & Facility',
+      invTitle: 'Live Slot & Pitch Grid', invSubtitle: 'Pitches & Court Availability',
+      emptyTitle: 'No active pitch or court units yet', emptyDesc: 'Add your court units or pitch slots in My Services', emptyBtn: '+ Add Pitch / Court Unit',
+      walkInDesc: 'Instant offline booking assignment for walk-in players, teams, or pitch checks.',
+      walkInBtn: 'Book Walk-in Slot', scanBtn: 'Scan QR / Verify Ticket', editBtn: 'Edit Pitch & Turf Pricing',
+    };
+    if (isYogaBranch) return {
+      unitType: 'Batch', kpiBookings: 'BATCHES', kpiCustomers: 'PRACTITIONERS',
+      queueTitle: 'Live Queue & Upcoming Batches', queueCol2: 'Batch & Shala',
+      invTitle: 'Shala Floor & Mat Grid', invSubtitle: 'Shala Mat Spots & Batches',
+      emptyTitle: 'No active yoga batches configured yet', emptyDesc: 'Add your daily batches and memberships in My Services', emptyBtn: '+ Add Yoga Batch',
+      walkInDesc: 'Instant offline admission for walk-in practitioners, trial sessions, or shala pass check-ins.',
+      walkInBtn: 'Admit Walk-in Practitioner', scanBtn: 'Scan Turnstile / Pass QR', editBtn: 'Edit Yoga Batches & Passes',
+    };
+    if (isGymBranch) return {
+      unitType: 'Plan', kpiBookings: 'ADMISSIONS', kpiCustomers: 'MEMBERS',
+      queueTitle: 'Live Queue & Member Check-ins', queueCol2: 'Plan & Floor Access',
+      invTitle: 'Live Gym Floor & Locker Grid', invSubtitle: 'Floor & Equipment Capacity',
+      emptyTitle: 'No active gym plans or floor shifts yet', emptyDesc: 'Add your floor shifts and memberships in My Services', emptyBtn: '+ Add Gym Plan',
+      walkInDesc: 'Instant offline admission for walk-in gym members, day passes, or PT trials.',
+      walkInBtn: 'Admit Walk-in Member', scanBtn: 'Scan Turnstile / Pass QR', editBtn: 'Edit Gym Membership Plans',
+    };
+    if (isWorkspaceBranch) return {
+      unitType: 'Space / Room', kpiBookings: 'PASSES & BOOKINGS', kpiCustomers: 'MEMBERS & TEAMS',
+      queueTitle: 'Live Queue & Desk / Room Bookings', queueCol2: 'Space / Meeting Room',
+      invTitle: 'Live Desk & Room Inventory', invSubtitle: 'Hot Desks & Meeting Rooms Availability',
+      emptyTitle: 'No active desks or rooms configured yet', emptyDesc: 'Add your hot desks, cabins, and meeting rooms in My Services', emptyBtn: '+ Add Space / Room',
+      walkInDesc: 'Instant offline booking for walk-in members, day passes, or meeting room check-ins.',
+      walkInBtn: 'Book Walk-in Pass / Room', scanBtn: 'Scan Desk Pass / Room QR', editBtn: 'Edit Spaces & Room Rates',
+    };
+    if (isStudioBranch) return {
+      unitType: 'Studio Floor', kpiBookings: 'STUDIO SESSIONS', kpiCustomers: 'CREATORS & CLIENTS',
+      queueTitle: 'Live Queue & Studio Sessions', queueCol2: 'Studio Floor / Gear',
+      invTitle: 'Live Studio Floor & Gear Grid', invSubtitle: 'Floors, Sound Stages & Podcast Rooms',
+      emptyTitle: 'No active studio floors configured yet', emptyDesc: 'Add your studio floors, podcast rooms, and gear packages in My Services', emptyBtn: '+ Add Studio Floor',
+      walkInDesc: 'Instant offline booking for walk-in creators, shoot schedules, or podcast sessions.',
+      walkInBtn: 'Book Walk-in Session', scanBtn: 'Scan Studio Pass QR', editBtn: 'Edit Studio Floors & Packages',
+    };
+    if (isHealthcareBranch) return {
+      unitType: 'Consultation', kpiBookings: 'APPOINTMENTS', kpiCustomers: 'PATIENTS',
+      queueTitle: 'Live Queue & Patient OPD', queueCol2: 'Consultation & Doctor',
+      invTitle: 'Live OPD & Doctor Slots', invSubtitle: 'Consultations & Clinic Availability',
+      emptyTitle: 'No active doctor shifts or treatments yet', emptyDesc: 'Add your doctors, consultations, and OPD shifts in My Services', emptyBtn: '+ Add Consultation Shift',
+      walkInDesc: 'Instant offline token & OPD registration for walk-in patients or emergency consults.',
+      walkInBtn: 'Register Walk-in Patient', scanBtn: 'Scan Patient Token', editBtn: 'Edit OPD & Consultation Fees',
+    };
+    if (isHomeCallBranch) return {
+      unitType: 'Service', kpiBookings: 'WORK ORDERS', kpiCustomers: 'CLIENTS',
+      queueTitle: 'Live Queue & Work Orders', queueCol2: 'Service & Technician',
+      invTitle: 'Live Service Catalogue', invSubtitle: 'Doorstep Packages & Field Slots',
+      emptyTitle: 'No active doorstep services yet', emptyDesc: 'Add your service packages and technician slots in My Services', emptyBtn: '+ Add Service Package',
+      walkInDesc: 'Instant offline work order dispatch for phone requests or doorstep technician visits.',
+      walkInBtn: 'Create Work Order', scanBtn: 'Verify Job OTP', editBtn: 'Edit Service Rates',
+    };
+    if (isDiningBranch) return {
+      unitType: 'Table / Zone', kpiBookings: 'RESERVATIONS', kpiCustomers: 'DINERS',
+      queueTitle: 'Live Queue & Table Reservations', queueCol2: 'Table & Dining Zone',
+      invTitle: 'Live Table & Floor Map', invSubtitle: 'Indoor, Rooftop & Private Dining',
+      emptyTitle: 'No active dining zones or tables yet', emptyDesc: 'Add your dining zones and table capacities in My Services', emptyBtn: '+ Add Table / Zone',
+      walkInDesc: 'Instant offline table allocation for walk-in diners, waitlist parties, or VIP covers.',
+      walkInBtn: 'Seat Walk-in Diner', scanBtn: 'Verify Table Pass', editBtn: 'Edit Tables & Dining Zones',
+    };
+    if (isEventsBranch) return {
+      unitType: 'Show / Pass', kpiBookings: 'TICKETS ISSUED', kpiCustomers: 'ATTENDEES',
+      queueTitle: 'Live Queue & Event Passes', queueCol2: 'Event / Pass Tier',
+      invTitle: 'Live Shows & Pass Inventory', invSubtitle: 'Sessions, Shows & Gate Capacity',
+      emptyTitle: 'No active shows or event passes yet', emptyDesc: 'Add your shows, workshops, or entry passes in My Services', emptyBtn: '+ Add Show / Pass',
+      walkInDesc: 'Instant box-office ticket issue for walk-in attendees or gate pass verification.',
+      walkInBtn: 'Issue Walk-in Pass', scanBtn: 'Scan Ticket QR / Barcode', editBtn: 'Edit Shows & Pass Tiers',
+    };
+    if (isAssetRentalBranch) return {
+      unitType: 'Vehicle / Gear', kpiBookings: 'RENTAL TRIPS', kpiCustomers: 'RENTERS',
+      queueTitle: 'Live Queue & Asset Dispatches', queueCol2: 'Vehicle / Equipment',
+      invTitle: 'Live Fleet & Gear Depot', invSubtitle: 'Vehicles, Cameras & Gear Availability',
+      emptyTitle: 'No active fleet or gear assets yet', emptyDesc: 'Add your vehicles, cameras, or rental gear in My Services', emptyBtn: '+ Add Fleet Asset',
+      walkInDesc: 'Instant offline key handover and rental agreement dispatch for walk-in renters.',
+      walkInBtn: 'Dispatch Walk-in Rental', scanBtn: 'Scan Vehicle / Gear Tag', editBtn: 'Edit Fleet & Tariff Rates',
+    };
+    if (isHostelBranch) return {
+      unitType: 'Dorm / Bed', kpiBookings: 'HOSTELLERS', kpiCustomers: 'RESIDENTS',
+      queueTitle: 'Live Queue & Dorm Check-ins', queueCol2: 'Bed & Dorm',
+      invTitle: 'Live Dorm & Bed Grid', invSubtitle: 'Dorms, Bunks & Private Beds Availability',
+      emptyTitle: 'No active dorms or bed plans yet', emptyDesc: 'Add your dormitories and bunk tariffs in My Services', emptyBtn: '+ Add Dorm / Bed Type',
+      walkInDesc: 'Instant offline bunk allocation for walk-in travellers, hostellers, or bed check-ins.',
+      walkInBtn: 'Check-in Walk-in Guest', scanBtn: 'Scan Student / Guest Pass', editBtn: 'Edit Dorm & Bed Tariffs',
+    };
+    if (isCampingBranch) return {
+      unitType: 'Tent / Pitch', kpiBookings: 'CAMPERS', kpiCustomers: 'GUESTS',
+      queueTitle: 'Live Queue & Camp Arrivals', queueCol2: 'Tent & Campsite',
+      invTitle: 'Live Tent & Pitch Grid', invSubtitle: 'Tents, Glamping Domes & Campsites',
+      emptyTitle: 'No active tents or campsites yet', emptyDesc: 'Add your tents, domes, and campsite pitches in My Services', emptyBtn: '+ Add Tent / Campsite',
+      walkInDesc: 'Instant offline pitch assignment for walk-in campers, trekkers, or bonfire bookings.',
+      walkInBtn: 'Check-in Walk-in Camper', scanBtn: 'Scan Camper Pass', editBtn: 'Edit Tent & Camp Tariffs',
+    };
+    if (isSalonBranch) return {
+      unitType: 'Treatment', kpiBookings: 'APPOINTMENTS', kpiCustomers: 'CLIENTS',
+      queueTitle: 'Live Queue & Upcoming Appointments', queueCol2: 'Treatment & Stylist',
+      invTitle: 'Live Salon & Spa Menu', invSubtitle: 'Treatments & Therapy Slots',
+      emptyTitle: 'No active salon or spa treatments yet', emptyDesc: 'Add your catalog services or therapy packages in My Services', emptyBtn: '+ Add First Treatment',
+      walkInDesc: 'Instant offline appointment booking for walk-in clients and therapy sessions.',
+      walkInBtn: 'Book Walk-in Client', scanBtn: 'Scan QR / Verify Ticket', editBtn: 'Edit Salon & Spa Menu',
+    };
+    return {
+      unitType: curArch === 'ACCOMMODATION' ? 'Room / Villa' : 'Unit',
+      kpiBookings: 'RESERVATIONS', kpiCustomers: 'GUESTS',
+      queueTitle: 'Live Queue & Upcoming Reservations', queueCol2: 'Suite & Accommodation',
+      invTitle: 'Live Suite & Room Inventory', invSubtitle: 'Suites & Cottages Availability',
+      emptyTitle: 'No active inventory units yet', emptyDesc: 'Add your catalog services or room units in My Services', emptyBtn: '+ Add First Service / Unit',
+      walkInDesc: 'Instant offline reservation for walk-in guests, banquet events, or room check-ins.',
+      walkInBtn: 'Book Walk-in Guest', scanBtn: 'Scan QR / Verify Ticket', editBtn: 'Edit Suite & Villa Tariff',
+    };
+  })();
 
   const isValidForMerchant = (b: any) => {
     const bCategory = (b.category || '').toLowerCase().trim();
@@ -298,7 +417,7 @@ export default function DashboardPage() {
         derivedUnits.push({
           id: listing.id || String(Math.random()),
           name: listing.name,
-          type: isTurfBranch ? 'Pitch' : (curArch === 'ACCOMMODATION' ? 'Room / Villa' : 'Unit'),
+          type: dashLabels.unitType,
           price: listing.price || srv.price || 0,
           category: srv.category || activeBranchCategory
         });
@@ -307,7 +426,7 @@ export default function DashboardPage() {
       derivedUnits.push({
         id: srv.id,
         name: srv.name,
-        type: isTurfBranch ? 'Pitch' : (curArch === 'ACCOMMODATION' ? 'Room / Villa' : 'Unit'),
+        type: dashLabels.unitType,
         price: srv.price || 0,
         category: srv.category || activeBranchCategory
       });
@@ -580,7 +699,7 @@ export default function DashboardPage() {
                   </div>
                   <div>
                     <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 block leading-none">
-                      {isTurfBranch ? 'MATCHES' : isYogaBranch ? 'BATCHES' : isGymBranch ? 'ADMISSIONS' : isSalonBranch ? 'APPOINTMENTS' : 'RESERVATIONS'}
+                      {dashLabels.kpiBookings}
                     </span>
                     <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-1 leading-none">
                       {allMerchantBookings.length}
@@ -621,7 +740,7 @@ export default function DashboardPage() {
                   </div>
                   <div>
                     <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 block leading-none">
-                      {isTurfBranch ? 'PLAYERS' : isYogaBranch ? 'PRACTITIONERS' : isGymBranch ? 'MEMBERS' : isSalonBranch ? 'CLIENTS' : 'GUESTS'}
+                      {dashLabels.kpiCustomers}
                     </span>
                     <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-1 leading-none">
                       {occupancy}
@@ -733,7 +852,7 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 <FileText size={17} className="text-[#ff6325]" />
                 <h2 className="text-base font-black text-[#0a3161] dark:text-white">
-                  {isTurfBranch ? 'Live Queue & Incoming Slots' : isSalonBranch ? 'Live Queue & Upcoming Appointments' : 'Live Queue & Upcoming Reservations'}
+                  {dashLabels.queueTitle}
                 </h2>
                 {liveForMerchant.filter(b => b.status === 'PENDING').length > 0 && (
                   <span className="px-2.5 py-0.5 rounded-full bg-[#ff6325]/15 text-[#ff6325] border border-[#ff6325]/30 text-[10px] font-black animate-pulse">
@@ -752,7 +871,7 @@ export default function DashboardPage() {
                   <tr className="bg-slate-50/70 dark:bg-white/[0.02] border-b border-slate-100 dark:border-white/5">
                     <th className="py-3 px-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Customer</th>
                     <th className="py-3 px-6 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                      {isTurfBranch ? 'Slot & Facility' : 'Suite & Accommodation'}
+                      {dashLabels.queueCol2}
                     </th>
                     <th className="py-3 px-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Schedule</th>
                     <th className="py-3 px-6 text-[10px] font-black uppercase tracking-widest text-slate-400 text-right">Status / Action</th>
@@ -833,10 +952,10 @@ export default function DashboardPage() {
                 </span>
                 <div>
                   <h3 className="text-sm font-black text-[#0a3161] dark:text-white">
-                    {isTurfBranch ? 'Live Slot & Pitch Grid' : isYogaBranch ? 'Shala Floor & Mat Grid' : isGymBranch ? 'Live Gym Floor & Locker Grid' : isSalonBranch ? 'Live Salon & Spa Menu' : 'Live Suite & Room Inventory'}
+                    {dashLabels.invTitle}
                   </h3>
                   <p className="text-[11px] text-slate-400">
-                    {isTurfBranch ? 'Pitches & Court Availability' : isYogaBranch ? 'Shala Mat Spots & Batches' : isGymBranch ? 'Floor & Equipment Capacity' : isSalonBranch ? 'Treatments & Therapy Slots' : 'Suites & Cottages Availability'}
+                    {dashLabels.invSubtitle}
                   </p>
                 </div>
               </div>
@@ -885,13 +1004,13 @@ export default function DashboardPage() {
               )) : (
                 <div className="p-6 text-center rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-dashed border-slate-200 dark:border-white/10">
                   <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                    {isTurfBranch ? 'No active pitch or court units yet' : isYogaBranch ? 'No active yoga batches configured yet' : isGymBranch ? 'No active gym plans or floor shifts yet' : isSalonBranch ? 'No active salon or spa treatments yet' : 'No active inventory units yet'}
+                    {dashLabels.emptyTitle}
                   </p>
                   <p className="text-[11px] text-slate-400 mt-1">
-                    {isTurfBranch ? 'Add your court units or pitch slots in My Services' : isYogaBranch ? 'Add your daily batches and memberships in My Services' : isGymBranch ? 'Add your floor shifts and memberships in My Services' : 'Add your catalog services or room units in My Services'}
+                    {dashLabels.emptyDesc}
                   </p>
                   <button onClick={() => router.push('/workspace/my-services')} className="mt-3 px-3 py-1.5 rounded-xl bg-[#ff6325] hover:bg-[#e04e13] text-white text-[11px] font-bold shadow-sm transition-all cursor-pointer">
-                    {isTurfBranch ? '+ Add Pitch / Court Unit' : isYogaBranch ? '+ Add Yoga Batch' : isGymBranch ? '+ Add Gym Plan' : isSalonBranch ? '+ Add First Treatment' : '+ Add First Service / Unit'}
+                    {dashLabels.emptyBtn}
                   </button>
                 </div>
               )}
@@ -918,13 +1037,7 @@ export default function DashboardPage() {
             </div>
 
             <p className="text-xs text-white/70 mb-5 relative z-10">
-              {isTurfBranch 
-                ? 'Instant offline booking assignment for walk-in players, teams, or pitch checks.' 
-                : isYogaBranch
-                  ? 'Instant offline admission for walk-in practitioners, trial sessions, or shala pass check-ins.'
-                  : isGymBranch
-                    ? 'Instant offline admission for walk-in gym members, day passes, or PT trials.'
-                    : 'Instant offline reservation for walk-in guests, banquet events, or room check-ins.'}
+              {dashLabels.walkInDesc}
             </p>
 
             <div className="space-y-2.5 relative z-10">
@@ -933,7 +1046,7 @@ export default function DashboardPage() {
                 className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-[#ff6325] hover:bg-[#e04e13] text-white font-black text-xs transition-all shadow-lg shadow-[#ff6325]/30 cursor-pointer active:scale-95"
               >
                 <span className="flex items-center gap-2">
-                  <Plus size={15} /> {isTurfBranch ? 'Book Walk-in Slot' : isYogaBranch ? 'Admit Walk-in Practitioner' : isGymBranch ? 'Admit Walk-in Member' : isSalonBranch ? 'Book Walk-in Client' : 'Book Walk-in Guest'}
+                  <Plus size={15} /> {dashLabels.walkInBtn}
                 </span>
                 <ChevronRight size={14} />
               </button>
@@ -943,7 +1056,7 @@ export default function DashboardPage() {
                 className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs transition-all border border-white/15 cursor-pointer active:scale-95"
               >
                 <span className="flex items-center gap-2">
-                  <QrCode size={15} className="text-amber-400" /> {isYogaBranch || isGymBranch ? 'Scan Turnstile / Pass QR' : 'Scan QR / Verify Ticket'}
+                  <QrCode size={15} className="text-amber-400" /> {dashLabels.scanBtn}
                 </span>
                 <ChevronRight size={14} />
               </button>
@@ -952,7 +1065,7 @@ export default function DashboardPage() {
                 onClick={() => router.push('/workspace/my-services')}
                 className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-white/90 font-bold text-xs transition-all border border-white/10 cursor-pointer"
               >
-                <span>{isTurfBranch ? 'Edit Pitch & Turf Pricing' : isYogaBranch ? 'Edit Yoga Batches & Passes' : isGymBranch ? 'Edit Gym Membership Plans' : isSalonBranch ? 'Edit Salon & Spa Menu' : 'Edit Suite & Villa Tariff'}</span>
+                <span>{dashLabels.editBtn}</span>
                 <ChevronRight size={14} />
               </button>
             </div>

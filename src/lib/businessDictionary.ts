@@ -778,6 +778,52 @@ export const businessDictionary: Record<string, ArchetypeConfig> = {
     editServiceLabel: 'Edit Space',
     assignStaffLabel: 'Assign Host',
     deployServiceLabel: 'Publish Workspace',
+  },
+  Dining: {
+    staffIcon: 'User',
+    feature1Label: 'Table & Seating Management',
+    feature1Desc: 'Can assign tables, manage waitlist turns, and update dining floor availability.',
+    feature2Label: 'Guest Covers & VIP Notes',
+    feature2Desc: 'Can view dietary preferences, special occasion notes, and billing summaries.',
+    bookingTitle: 'Table Reservations',
+    bookingIcon: Calendar,
+    servicesTitle: 'Tables & Dining Zones',
+    servicesIcon: Briefcase,
+    staffTitle: 'Floor & Host Team',
+    kpiTotalBookings: 'Total Reservations',
+    kpiNewBookings: 'Covers Today',
+    quickActionNew: '+ New Table Booking',
+    liveWidgetTitle: 'Live Floor & Table Status',
+    drawerHeader: 'Table Reservation Details',
+    assignedStaffLabel: 'Assigned Host / Captain',
+    hasHealthVitals: false,
+    hasMatchNotes: false,
+    staffRoleLabel: 'Floor Host / Captain / Manager',
+    staffRosterLabel: 'Floor & Host Roster',
+    scanLabel: 'Verify Table Pass',
+    customerDirLabel: 'Diners & Guests',
+    customerDesc: 'Manage regular diners, VIP guests, and reservation history.',
+    customerTierLabel: 'Diner Tier',
+    customerMetricsLabel: 'Visits',
+    customerSpendLabel: 'Total Spent',
+    customerVolumeLabel: 'Total Revenue',
+    managementLabel: 'Table & Floor Plan',
+    settingsLabel: 'Restaurant Settings',
+    themeClass: 'theme-service',
+    staffOnboardTitle: 'Onboard Dining Staff',
+    staffOnboardDesc: 'Add floor hosts, stewards, and restaurant managers.',
+    activeStaffLabel: 'Active Floor Team',
+    newShiftLabel: 'New Table / Zone',
+    servicesDesc: 'Manage indoor dining tables, rooftop seating, private dining rooms, and cover capacities.',
+    servicesEmptyTitle: 'No Tables or Zones Defined',
+    servicesEmptyDesc: 'Add dining zones or table configurations to start accepting reservations.',
+    staffEmptyTitle: 'No Floor Staff Found',
+    staffEmptyDesc: 'Onboard hosts and captains to manage table reservations.',
+    priceLabel: 'Cover / Min Spend',
+    createServiceLabel: 'Add Table / Zone',
+    editServiceLabel: 'Edit Table / Zone',
+    assignStaffLabel: 'Assign Host',
+    deployServiceLabel: 'Publish Dining Floor',
   }
 };
 
@@ -816,7 +862,8 @@ export const getArchetypeConfig = (archetypeOrCategory?: string): ArchetypeConfi
     'FACILITY_HOURLY': 'FacilityHourly',
     'ASSET_RENTAL': 'AssetRental',
     'Fitness': 'ResourceBooking',
-    'Dining': 'FacilityHourly',
+    'Dining': 'Dining',
+    'DINING': 'Dining',
     'PersonalCare': 'Beauty',
     'SportsFacility': 'FacilityHourly',
     'Sports': 'FacilityHourly',
@@ -844,6 +891,14 @@ export const getArchetypeConfig = (archetypeOrCategory?: string): ArchetypeConfi
   // Coworking, Meeting Room, Conference & Training specific check (before Beauty so "space" never matches "spa")
   if (lower.includes('coworking') || lower.includes('co-working') || lower.includes('meeting room') || lower.includes('meeting-room') || lower.includes('conference') || lower.includes('training')) {
     return businessDictionary['Workspace'];
+  }
+  // Dining / Restaurant / Cafe specific check
+  if (lower.includes('restaurant') || lower.includes('dining') || lower.includes('cafe') || lower.includes('restobar') || lower.includes('bistro') || lower.includes('club')) {
+    return businessDictionary['Dining'];
+  }
+  // Events / Movies / Darshan / Workshops specific check
+  if (lower.includes('movie') || lower.includes('cinema') || lower.includes('theatre') || lower.includes('concert') || lower.includes('event') || lower.includes('exhibition') || lower.includes('workshop') || lower.includes('darshan') || lower.includes('pooja') || lower.includes('nightlife')) {
+    return businessDictionary['PassEntry'];
   }
   // Fuzzy check for other categories
   if (lower.includes('hotel') || lower.includes('resort') || lower.includes('villa') || lower.includes('homestay') || lower.includes('stay') || lower.includes('accommodation')) {
