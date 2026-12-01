@@ -80,7 +80,12 @@ export const CATEGORY_TO_ARCHETYPE_MAP: Record<string, Archetype> = {
   'photo-studios': 'RENTAL',
   'studio-booking': 'RENTAL',
   'meeting-room': 'RENTAL',
+  'coworking': 'RENTAL',
   'coworking-space': 'RENTAL',
+  'co-working space': 'RENTAL',
+  'conference': 'RENTAL',
+  'conference-hall': 'RENTAL',
+  'podcast': 'RENTAL',
   'podcast-studio': 'RENTAL',
 
   // Appointments (Healthcare, Doctor OPD, Salons & Wellness)
@@ -107,6 +112,7 @@ export const CATEGORY_TO_ARCHETYPE_MAP: Record<string, Archetype> = {
   'training-sessions': 'APPOINTMENT',
 
   // Dining
+  'dining': 'DINING',
   'restaurants': 'DINING',
   'restobars': 'DINING',
   'clubs': 'DINING',
@@ -116,6 +122,7 @@ export const CATEGORY_TO_ARCHETYPE_MAP: Record<string, Archetype> = {
   
   // Accommodation
   'hotels': 'ACCOMMODATION',
+  'pg-hostels': 'ACCOMMODATION',
   'resorts': 'ACCOMMODATION',
   'camping': 'ACCOMMODATION',
   'villas': 'ACCOMMODATION',
@@ -150,11 +157,12 @@ export const getArchetypeFromCategory = (cat?: string): Archetype | null => {
   const normalized = cat.toLowerCase().trim().replace(/\s+/g, '-');
   if (CATEGORY_TO_ARCHETYPE_MAP[normalized]) return CATEGORY_TO_ARCHETYPE_MAP[normalized];
   
-  // Fuzzy checks
+  // Fuzzy checks (workspace/studio/grooming checked before room/spa substrings)
   if (normalized.includes('bus') || normalized.includes('train') || normalized.includes('flight') || normalized.includes('cab')) return 'TRANSPORT';
-  if (normalized.includes('villa') || normalized.includes('hotel') || normalized.includes('resort') || normalized.includes('hostel') || normalized.includes('stay') || normalized.includes('camp') || normalized.includes('accommodation') || normalized.includes('room') || normalized.includes('suite') || normalized.includes('cottage') || normalized.includes('deluxe')) return 'ACCOMMODATION';
-  if (normalized.includes('turf') || normalized.includes('court') || normalized.includes('pool') || normalized.includes('arena') || normalized.includes('ground') || normalized.includes('pitch')) return 'RENTAL';
-  if (normalized.includes('doctor') || normalized.includes('clinic') || normalized.includes('salon') || normalized.includes('spa') || normalized.includes('gym') || normalized.includes('yoga')) return 'APPOINTMENT';
+  if (normalized.includes('cowork') || normalized.includes('co-work') || normalized.includes('meeting-room') || normalized.includes('conference') || normalized.includes('podcast') || normalized.includes('studio')) return 'RENTAL';
+  if (normalized.includes('turf') || normalized.includes('court') || normalized.includes('pool') || normalized.includes('arena') || /\b(ground|pitch)\b/.test(normalized)) return 'RENTAL';
+  if (normalized.includes('doctor') || normalized.includes('clinic') || normalized.includes('salon') || /\b(spa|spas|wellness)\b/.test(normalized) || normalized.includes('gym') || normalized.includes('yoga') || normalized.includes('grooming')) return 'APPOINTMENT';
+  if (normalized.includes('villa') || normalized.includes('hotel') || normalized.includes('resort') || normalized.includes('hostel') || normalized.includes('stay') || normalized.includes('camp') || normalized.includes('accommodation') || /\b(room|rooms|suite|cottage|deluxe)\b/.test(normalized)) return 'ACCOMMODATION';
   if (normalized.includes('restaurant') || normalized.includes('dining') || normalized.includes('cafe')) return 'DINING';
   if (normalized.includes('clean') || normalized.includes('electric') || normalized.includes('plumb') || normalized.includes('repair')) return 'HOME_CALL';
   if (normalized.includes('movie') || normalized.includes('concert') || normalized.includes('darshan') || normalized.includes('event')) return 'PASS_ENTRY';

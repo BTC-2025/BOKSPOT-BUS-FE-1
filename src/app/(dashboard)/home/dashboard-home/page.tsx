@@ -32,25 +32,36 @@ export default function DashboardPage() {
       try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 2500);
-        const res = await fetch(`/api/v1/bookings/sync?t=${Date.now()}`, { 
+        let res = await fetch(`/api/v1/bookings/sync?t=${Date.now()}`, { 
           cache: 'no-store', 
           signal: controller.signal 
         });
         clearTimeout(timeoutId);
+        if (!res.ok) {
+          res = await fetch(`http://localhost:9000/api/v1/bookings/sync?t=${Date.now()}`, { cache: 'no-store' });
+        }
         if (res.ok) {
           const all: any = await res.json();
           const dataArr = all?.data || all;
-          if (!cancelled && Array.isArray(dataArr) && dataArr.length > 0) {
+          if (!cancelled && Array.isArray(dataArr)) {
             setLiveBookings(dataArr);
           }
         }
       } catch {
-        // Silently pass without blocking or freezing UI
+        try {
+          const resDirect = await fetch(`http://localhost:9000/api/v1/bookings/sync?t=${Date.now()}`, { cache: 'no-store' });
+          if (resDirect.ok) {
+            const allDirect: any = await resDirect.json();
+            const dataArrDirect = allDirect?.data || allDirect;
+            if (!cancelled && Array.isArray(dataArrDirect)) {
+              setLiveBookings(dataArrDirect);
+            }
+          }
+        } catch {}
       }
     };
     poll();
-    // Throttled to 30 seconds interval instead of aggressive 3s
-    const id = setInterval(poll, 30000);
+    const id = setInterval(poll, 5000);
     return () => { cancelled = true; clearInterval(id); };
   }, []);
 
@@ -285,14 +296,17 @@ export default function DashboardPage() {
     if (bBranchId && actBranchId && bBranchId !== actBranchId) return false;
     if (bBranchName && actBranchName && !actBranchName.includes(bBranchName) && !bBranchName.includes(actBranchName)) return false;
 
+    if (b.metadata?.workspaceBooking) return !isTurfBranch;
+
     if (isTurfBranch) {
       if (bCategory.includes('room') || bCategory.includes('hotel') || bCategory.includes('resort') || bCategory.includes('suite')) return false;
-      if (/suite|deluxe|villa|cottage|room/i.test(bServiceName)) return false;
+      if (/\b(suite|deluxe|villa|cottage|hotel room)\b/i.test(bServiceName)) return false;
     } else {
       if (bCategory.includes('turf') || bCategory.includes('football') || bCategory.includes('cricket') || bCategory.includes('pitch')) return false;
-      if (/turf|pitch|ground|court/i.test(bServiceName)) return false;
+      if (/\b(turf|pitch|cricket ground|football ground|badminton court|tennis court)\b/i.test(bServiceName)) return false;
     }
-    if (curArch && bArch && curArch !== bArch) return false;
+    if (curArch === 'ACCOMMODATION' && (bArch === 'RENTAL' || bArch === 'FACILITY_HOURLY' || bArch === 'TRANSPORT')) return false;
+    if ((curArch === 'RENTAL' || curArch === 'FACILITY_HOURLY') && (bArch === 'ACCOMMODATION' || bArch === 'TRANSPORT')) return false;
     return true;
   };
 
@@ -330,7 +344,7 @@ export default function DashboardPage() {
 
   const liveForMerchant = (Array.isArray(liveBookings) ? liveBookings : []).filter(b =>
     isMatchingMerchant(b) &&
-    (b.status === 'PENDING' || b.status === 'CONFIRMED' || b.status === 'CHECKED_IN' || b.status === 'CANCELLED' || b.status === 'COMPLETED')
+    (b.status === 'PENDING' || b.status === 'CONFIRMED' || b.status === 'CHECKED_IN' || b.status === 'SPLIT_PENDING' || b.status === 'CANCELLED' || b.status === 'COMPLETED')
   );
 
   const localActive = merchantBookings.filter(b =>
@@ -435,10 +449,12 @@ export default function DashboardPage() {
 
   // Cross-reference with live activeBookings to compute status dynamically
   const dynamicResourceSlots = derivedUnits.map(unit => {
-    const matchingBooking = activeBookings.find(b => 
-      (b.serviceName && b.serviceName.toLowerCase().includes(unit.name.toLowerCase())) ||
-      (unit.name && unit.name.toLowerCase().includes((b.serviceName || '').toLowerCase()))
-    );
+    const uName = (unit.name || '').toLowerCase().trim();
+    const matchingBooking = activeBookings.find(b => {
+      if (unit.id && b.serviceId && b.serviceId === unit.id) return true;
+      const bSvc = (b.serviceName || '').toLowerCase().trim();
+      return Boolean(uName && bSvc && (bSvc.includes(uName) || uName.includes(bSvc)));
+    });
 
     if (matchingBooking) {
       const isOccupied = matchingBooking.status === 'CHECKED_IN';
