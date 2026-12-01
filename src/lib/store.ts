@@ -4,6 +4,52 @@ import axios from 'axios';
 import { getArchetypeFromCategory } from './archetypes';
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9000/api/v1';
 
+const resolveBackendCategoryId = (
+  cats: any[] | undefined,
+  serviceCategory: string,
+  serviceName: string,
+  merchantCategory: string,
+  isProd: boolean
+): string => {
+  const fallbackId = isProd ? 'b06981f6-b12b-4905-be30-d74da4b6906b' : '712cb562-7f6a-4fea-9145-00c6da59ebc3';
+  if (!Array.isArray(cats) || cats.length === 0) return fallbackId;
+
+  const norm = (s: string) => (s || '').toLowerCase().replace(/[-\s_]+/g, '');
+  const svcCat = (serviceCategory || '').toLowerCase();
+  const svcName = (serviceName || '').toLowerCase();
+  const merchCat = (merchantCategory || '').toLowerCase();
+  const combined = `${svcCat} ${svcName} ${merchCat}`;
+
+  const aliasSlug =
+    /(cowork|co-work)/i.test(combined) ? 'coworking' :
+    /meeting[\s-]?room/i.test(combined) ? 'meeting-room' :
+    /conference/i.test(combined) ? 'conference' :
+    /training/i.test(combined) ? 'training' :
+    /podcast/i.test(combined) ? 'podcast' :
+    /studio/i.test(combined) ? 'studio' :
+    /(doctor|clinic)/i.test(combined) ? 'doctor' :
+    /\b(salon|salons|spa|spas|wellness)\b/i.test(combined) ? 'salons' :
+    null;
+
+  if (aliasSlug) {
+    const byAlias = cats.find((c: any) => (c.slug || '').toLowerCase() === aliasSlug || norm(c.name).includes(norm(aliasSlug)));
+    if (byAlias) return byAlias.id;
+  }
+
+  const findMatch = (target: string) => {
+    const tNorm = norm(target);
+    if (!tNorm) return undefined;
+    return cats.find((c: any) => {
+      const cNameNorm = norm(c.name);
+      const cSlugNorm = norm(c.slug);
+      return cNameNorm === tNorm || cSlugNorm === tNorm || cNameNorm.includes(tNorm) || tNorm.includes(cNameNorm) || cSlugNorm.includes(tNorm);
+    });
+  };
+
+  const matchedCat = findMatch(svcCat) || findMatch(svcName) || findMatch(merchCat) || cats.find((c: any) => c.slug === 'general-service');
+  return matchedCat?.id || fallbackId;
+};
+
 export interface MedicalReport {
   id: string;
   name: string;
@@ -2606,47 +2652,18 @@ export const useVendorStore = create<VendorStoreState>()(
           const baseUrl = isProd ? 'https://bokspot-be.onrender.com/api/v1' : 'http://localhost:9000/api/v1';
           // Convert local CatalogService structure to CreateServiceDto
           // Fetch the correct category ID from the backend to handle DB differences (Local vs Prod)
-          let validCategoryId = isProd ? 'b06981f6-b12b-4905-be30-d74da4b6906b' : '712cb562-7f6a-4fea-9145-00c6da59ebc3'; // Prod/Local Fallback
+          let validCategoryId = isProd ? 'b06981f6-b12b-4905-be30-d74da4b6906b' : '712cb562-7f6a-4fea-9145-00c6da59ebc3';
           try {
             const catRes = await fetch(`${baseUrl}/services/categories`);
             if (catRes.ok) {
               const catBody = await catRes.json();
-              const merchantCategory = (get().currentMerchant?.category || '').toLowerCase();
-              const serviceNameLower = (service.name || '').toLowerCase();
-              const serviceCategoryLower = (service.category || '').toLowerCase();
-              
-              // First try to match the chosen service category precisely
-              let matchedCat = catBody.data?.find((c: any) => 
-                c.name.toLowerCase().includes(serviceCategoryLower) || 
-                c.slug.replace(/-/g, ' ').includes(serviceCategoryLower)
+              validCategoryId = resolveBackendCategoryId(
+                catBody.data,
+                service.category || '',
+                service.name || '',
+                get().currentMerchant?.category || '',
+                isProd
               );
-
-              // Second try to match the service name itself to a global category!
-              if (!matchedCat) {
-                matchedCat = catBody.data?.find((c: any) => 
-                  c.name.toLowerCase().includes(serviceNameLower) || 
-                  c.slug.replace(/-/g, ' ').includes(serviceNameLower)
-                );
-              }
-              
-              // Fallback to merchant category if no direct match found
-              if (!matchedCat) {
-                matchedCat = catBody.data?.find((c: any) => 
-                  c.name.toLowerCase() === merchantCategory || 
-                  merchantCategory.includes(c.slug) || 
-                  merchantCategory.includes(c.name.toLowerCase())
-                );
-              }
-              
-              if (!matchedCat && merchantCategory.includes('doctor')) matchedCat = catBody.data?.find((c: any) => c.slug === 'doctor');
-              if (!matchedCat && merchantCategory.includes('spa')) matchedCat = catBody.data?.find((c: any) => c.slug === 'salons');
-              if (!matchedCat) matchedCat = catBody.data?.find((c: any) => c.slug === 'general-service');
-              
-              if (matchedCat) {
-                validCategoryId = matchedCat.id;
-              } else {
-                validCategoryId = 'b06981f6-b12b-4905-be30-d74da4b6906b'; // general-service fallback
-              }
             }
           } catch (err) {
             console.warn('Could not fetch categories, using fallback ID');
@@ -2751,47 +2768,18 @@ export const useVendorStore = create<VendorStoreState>()(
           // Use properties from the first listing if available, as they contain the actual configured details (price, duration, toggles)
           const source = (updated.listings && updated.listings.length > 0) ? updated.listings[0] : updated;
           
-          let validCategoryId = '712cb562-7f6a-4fea-9145-00c6da59ebc3'; // Fallback
+          let validCategoryId = isProd ? 'b06981f6-b12b-4905-be30-d74da4b6906b' : '712cb562-7f6a-4fea-9145-00c6da59ebc3';
           try {
             const catRes = await fetch(`${baseUrl}/services/categories`);
             if (catRes.ok) {
               const catBody = await catRes.json();
-              const merchantCategory = (get().currentMerchant?.category || '').toLowerCase();
-              const serviceNameLower = (updated.name || '').toLowerCase();
-              const serviceCategoryLower = (updated.category || '').toLowerCase();
-              
-              // First try to match the chosen service category precisely
-              let matchedCat = catBody.data?.find((c: any) => 
-                c.name.toLowerCase().includes(serviceCategoryLower) || 
-                c.slug.replace(/-/g, ' ').includes(serviceCategoryLower)
+              validCategoryId = resolveBackendCategoryId(
+                catBody.data,
+                updated.category || '',
+                updated.name || '',
+                get().currentMerchant?.category || '',
+                isProd
               );
-
-              // Second try to match the service name itself to a global category!
-              if (!matchedCat) {
-                matchedCat = catBody.data?.find((c: any) => 
-                  c.name.toLowerCase().includes(serviceNameLower) || 
-                  c.slug.replace(/-/g, ' ').includes(serviceNameLower)
-                );
-              }
-              
-              // Fallback to merchant category if no direct match found
-              if (!matchedCat) {
-                matchedCat = catBody.data?.find((c: any) => 
-                  c.name.toLowerCase() === merchantCategory || 
-                  merchantCategory.includes(c.slug) || 
-                  merchantCategory.includes(c.name.toLowerCase())
-                );
-              }
-              
-              if (!matchedCat && merchantCategory.includes('doctor')) matchedCat = catBody.data?.find((c: any) => c.slug === 'doctor');
-              if (!matchedCat && merchantCategory.includes('spa')) matchedCat = catBody.data?.find((c: any) => c.slug === 'salons');
-              if (!matchedCat) matchedCat = catBody.data?.find((c: any) => c.slug === 'general-service');
-              
-              if (matchedCat) {
-                validCategoryId = matchedCat.id;
-              } else {
-                validCategoryId = 'b06981f6-b12b-4905-be30-d74da4b6906b'; // general-service fallback
-              }
             }
           } catch (err) {
             console.warn('Could not fetch categories, using fallback ID');
@@ -2842,24 +2830,31 @@ export const useVendorStore = create<VendorStoreState>()(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           });
-          if (res.status === 404) {
+          if (res.status === 404 || res.status === 400) {
             const listRes = await fetch(`${baseUrl}/services`).catch(() => null);
+            const mId = get().currentMerchant?.id || updated.merchantId;
+            let matched: any = null;
             if (listRes?.ok) {
               const listBody = await listRes.json().catch(() => null);
-              const rows: any[] = listBody?.data || listBody || [];
-              const mId = get().currentMerchant?.id || updated.merchantId;
-              const matched = rows.find((r: any) =>
+              const rows: any[] = listBody?.data?.data || listBody?.data || listBody || [];
+              matched = Array.isArray(rows) ? rows.find((r: any) =>
                 (r.merchantId === mId || r.merchant?.id === mId) &&
                 ((r.name || '').toLowerCase() === (updated.name || '').toLowerCase() ||
                  (r.metadata?.originalCategory || '').toLowerCase() === (updated.category || '').toLowerCase())
-              );
-              if (matched?.id) {
-                res = await fetch(`${baseUrl}/services/${matched.id}`, {
-                  method: 'PATCH',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(payload)
-                });
-              }
+              ) : null;
+            }
+            if (matched?.id) {
+              res = await fetch(`${baseUrl}/services/${matched.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+              });
+            } else if (mId) {
+              res = await fetch(`${baseUrl}/services/${mId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...payload, serviceType: 'RENTAL' })
+              });
             }
           }
           if (!res.ok) {

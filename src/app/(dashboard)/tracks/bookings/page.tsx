@@ -958,12 +958,12 @@ export default function BookingsPage() {
               })()}
 
               {/* 1-A. SALON, SPA & DOORSTEP GROOMING MANAGEMENT */}
-              {(currentMerchant.category?.toLowerCase().includes('salon') || 
-                currentMerchant.category?.toLowerCase().includes('spa') || 
-                selectedBooking.category?.toLowerCase().includes('salon') ||
-                selectedBooking.category?.toLowerCase().includes('spa') ||
+              {(!selectedBooking.metadata?.workspaceBooking && (
+                /\b(salon|salons|spa|spas)\b/i.test(currentMerchant.category || '') ||
+                /\b(salon|salons|spa|spas)\b/i.test(selectedBooking.category || '') ||
                 selectedBooking.metadata?.appointmentBooking?.treatmentDetails ||
-                selectedBooking.metadata?.appointmentBooking?.serviceMode) && (() => {
+                selectedBooking.metadata?.appointmentBooking?.serviceMode
+              )) && (() => {
                 const appt = selectedBooking.metadata?.appointmentBooking || {};
                 const isHomeVisit = appt.serviceMode === 'HOME_VISIT';
                 const treatments = Array.isArray(appt.treatmentDetails) ? appt.treatmentDetails : [];
@@ -1500,7 +1500,12 @@ export default function BookingsPage() {
               })()}
 
               {/* 6. SALON, SPA & WELLNESS CHAIR DISPATCH & APPOINTMENT CHECK-IN */}
-              {(currentMerchant.category?.toLowerCase().includes('salon') || currentMerchant.category?.toLowerCase().includes('spa') || selectedBooking.category?.toLowerCase().includes('salon') || selectedBooking.metadata?.isWellness || selectedBooking.metadata?.wellness) && (
+              {(!selectedBooking.metadata?.workspaceBooking && (
+                /\b(salon|salons|spa|spas)\b/i.test(currentMerchant.category || '') ||
+                /\b(salon|salons|spa|spas)\b/i.test(selectedBooking.category || '') ||
+                selectedBooking.metadata?.isWellness ||
+                selectedBooking.metadata?.wellness
+              )) && (
                 <div className="p-5 rounded-2xl bg-rose-500/10 border border-rose-500/25 space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-rose-400 font-extrabold text-sm">

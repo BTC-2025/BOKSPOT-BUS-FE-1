@@ -71,6 +71,8 @@ export default function ListingEditorPage() {
 
   // Config-Driven Metadata State
   const [metadata, setMetadata] = useState<Record<string, any>>({});
+  const [isCustomFloor, setIsCustomFloor] = useState(false);
+  const [isCustomHours, setIsCustomHours] = useState(false);
 
   const resolveCategory = () => {
     let cat = services.find(s => s.id === serviceId);
@@ -698,18 +700,84 @@ export default function ListingEditorPage() {
                     )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      <div className="space-y-1.5">
-                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                          Zone / Floor Size
-                        </label>
-                        <input
-                          type="text"
-                          value={metadata.floorSize || ''}
-                          onChange={(e) => setMetadata({ ...metadata, floorSize: e.target.value })}
-                          placeholder="e.g. 3rd Floor • 800 sq.ft"
-                          className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-semibold text-sm focus:border-[#ff6325] outline-none"
-                        />
-                      </div>
+                      {(() => {
+                        const rawFloor = String(metadata.floorSize || '');
+                        const parts = rawFloor.split(' • ');
+                        const floorVal = parts.find((p: string) => p && !/sq\.?\s*ft/i.test(p)) || '';
+                        const areaMatch = rawFloor.match(/([\d,]+)\s*sq\.?\s*ft/i);
+                        const areaVal = areaMatch ? areaMatch[1].replace(/,/g, '') : (/^\d+$/.test(rawFloor.trim()) ? rawFloor.trim() : '');
+                        const floorPresets = ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor', '4th Floor', '5th Floor', 'Rooftop'];
+                        const buildFloorSize = (fl: string, ar: string) => {
+                          const arNum = ar.replace(/\D/g, '');
+                          const arClean = arNum ? `${Number(arNum).toLocaleString('en-IN')} sq.ft` : '';
+                          if (fl.trim() && arClean) return `${fl} • ${arClean}`;
+                          return fl || arClean || '';
+                        };
+                        return (
+                          <div className="space-y-1.5">
+                            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                              Floor &amp; Area (sq.ft)
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                              {isCustomFloor || (floorVal && !floorPresets.includes(floorVal)) ? (
+                                <div className="relative">
+                                  <input
+                                    type="text"
+                                    value={floorVal}
+                                    onChange={(e) => setMetadata({ ...metadata, floorSize: buildFloorSize(e.target.value, areaVal) })}
+                                    placeholder="e.g. Mezzanine"
+                                    className="w-full pl-3 pr-7 py-3 rounded-2xl border border-[#ff6325]/50 bg-orange-50/30 dark:bg-[#162033] text-slate-900 dark:text-white font-semibold text-xs focus:border-[#ff6325] outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setIsCustomFloor(false);
+                                      if (!floorPresets.includes(floorVal)) {
+                                        setMetadata({ ...metadata, floorSize: buildFloorSize('', areaVal) });
+                                      }
+                                    }}
+                                    title="Back to floor list"
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#ff6325] text-xs font-bold cursor-pointer"
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              ) : (
+                                <select
+                                  value={floorVal}
+                                  onChange={(e) => {
+                                    const v = e.target.value;
+                                    if (v === 'CUSTOM') {
+                                      setMetadata({ ...metadata, floorSize: buildFloorSize('', areaVal) });
+                                      setIsCustomFloor(true);
+                                    } else {
+                                      setMetadata({ ...metadata, floorSize: buildFloorSize(v, areaVal) });
+                                    }
+                                  }}
+                                  className="w-full px-3 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-semibold text-xs focus:border-[#ff6325] outline-none cursor-pointer"
+                                >
+                                  <option value="">Select Floor</option>
+                                  {floorPresets.map((fp) => (
+                                    <option key={fp} value={fp}>{fp}</option>
+                                  ))}
+                                  <option value="CUSTOM">+ Custom Zone...</option>
+                                </select>
+                              )}
+                              <div className="relative">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={areaVal}
+                                  onChange={(e) => setMetadata({ ...metadata, floorSize: buildFloorSize(floorVal, e.target.value) })}
+                                  placeholder="1400"
+                                  className="w-full pl-3 pr-10 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-bold text-xs focus:border-[#ff6325] outline-none"
+                                />
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 pointer-events-none">sq.ft</span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
                       <div className="space-y-1.5">
                         <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                           {(metadata.workspaceMode || 'SEAT_PASS') === 'SEAT_PASS' ? 'Total Seats / Day' : 'Max Seating Capacity'} <span className="text-red-500">*</span>
@@ -761,16 +829,64 @@ export default function ListingEditorPage() {
                             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
                           />
                         </div>
-                        <div className="space-y-1.5">
-                          <label className="block text-[11px] font-bold text-slate-500 uppercase">Access Hours Note</label>
-                          <input
-                            type="text"
-                            value={metadata.layouts || ''}
-                            onChange={(e) => setMetadata({ ...metadata, layouts: e.target.value })}
-                            placeholder="09:00 AM – 08:00 PM • Mon-Sat"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
-                          />
-                        </div>
+                        {(() => {
+                          const hoursPresets = [
+                            '09:00 AM – 08:00 PM • Mon-Sat',
+                            '09:00 AM – 06:00 PM • Mon-Fri',
+                            '08:00 AM – 10:00 PM • All Days',
+                            '24/7 Access • All Days',
+                          ];
+                          const curH = String(metadata.layouts || '');
+                          const isCustomH = Boolean(curH) && !hoursPresets.includes(curH);
+                          return (
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-slate-500 uppercase">Access Hours</label>
+                              {isCustomHours || isCustomH ? (
+                                <div className="relative">
+                                  <input
+                                    type="text"
+                                    value={curH}
+                                    onChange={(e) => setMetadata({ ...metadata, layouts: e.target.value })}
+                                    placeholder="e.g. 10:00 AM – 07:00 PM • Mon-Sat"
+                                    className="w-full pl-3 pr-7 py-2.5 rounded-xl border border-[#ff6325]/50 bg-orange-50/30 dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setIsCustomHours(false);
+                                      if (!hoursPresets.includes(curH)) {
+                                        setMetadata({ ...metadata, layouts: '' });
+                                      }
+                                    }}
+                                    title="Back to preset hours"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#ff6325] text-xs font-bold cursor-pointer"
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              ) : (
+                                <select
+                                  value={curH}
+                                  onChange={(e) => {
+                                    const v = e.target.value;
+                                    if (v === 'CUSTOM') {
+                                      setIsCustomHours(true);
+                                    } else {
+                                      setMetadata({ ...metadata, layouts: v });
+                                    }
+                                  }}
+                                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325] cursor-pointer"
+                                >
+                                  <option value="">Select Access Hours</option>
+                                  {hoursPresets.map((hp) => (
+                                    <option key={hp} value={hp}>{hp}</option>
+                                  ))}
+                                  <option value="CUSTOM">+ Custom Hours...</option>
+                                </select>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     ) : (
                       <div className="space-y-3 p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
@@ -847,6 +963,195 @@ export default function ListingEditorPage() {
                         </div>
                       </div>
                     )}
+
+                    {/* Promotional Offer & Discount (Optional) */}
+                    <div className="p-4 rounded-2xl bg-rose-50/50 dark:bg-rose-950/15 border border-rose-200/70 dark:border-rose-900/40 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm">🏷️</span>
+                          <div>
+                            <span className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider block">
+                              Promotional Offer &amp; Discount <span className="text-slate-400 font-normal normal-case">(Optional)</span>
+                            </span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                              Enter a lower offer price than your standard rate above — customer sees strikethrough + % OFF and pays the offer price.
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        {/* 1. Day Pass / Hourly Offer Price */}
+                        {Number(basePrice || 0) > 0 && (() => {
+                          const std = Number(basePrice || 0);
+                          const off = Number(metadata.dayOfferRate || 0);
+                          const valid = off > 0 && off < std;
+                          const pct = valid ? Math.round(((std - off) / std) * 100) : 0;
+                          return (
+                            <div className="space-y-1">
+                              <label className="flex items-center justify-between text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                                <span>{(metadata.workspaceMode || 'SEAT_PASS') === 'ROOM_LEASE' ? 'Hourly Offer (₹)' : 'Day Pass Offer (₹)'}</span>
+                                {valid && <span className="text-emerald-600 font-black">-{pct}% OFF</span>}
+                              </label>
+                              <div className="relative">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-xs">₹</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={metadata.dayOfferRate || ''}
+                                  onChange={(e) => {
+                                    const val = Math.max(0, Number(e.target.value) || 0);
+                                    setMetadata({ ...metadata, dayOfferRate: val });
+                                  }}
+                                  placeholder={`e.g. ${Math.round(std * 0.8)} (< ₹${std})`}
+                                  className="w-full pl-7 pr-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                />
+                              </div>
+                              <span className={`text-[10px] block ${valid ? 'text-emerald-600 font-semibold' : off >= std && off > 0 ? 'text-amber-600 font-semibold' : 'text-slate-400'}`}>
+                                {valid ? `Shows: ₹${std.toLocaleString()} → ₹${off.toLocaleString()}` : off >= std && off > 0 ? `Enter less than ₹${std.toLocaleString()}` : `Standard: ₹${std.toLocaleString()}`}
+                              </span>
+                            </div>
+                          );
+                        })()}
+
+                        {/* 2. Half-Day Offer (Room Lease only) */}
+                        {metadata.workspaceMode === 'ROOM_LEASE' && Number(metadata.halfDayRate || 0) > 0 && (() => {
+                          const std = Number(metadata.halfDayRate || 0);
+                          const off = Number(metadata.halfDayOfferRate || 0);
+                          const valid = off > 0 && off < std;
+                          const pct = valid ? Math.round(((std - off) / std) * 100) : 0;
+                          return (
+                            <div className="space-y-1">
+                              <label className="flex items-center justify-between text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                                <span>Half-Day Offer (₹)</span>
+                                {valid && <span className="text-emerald-600 font-black">-{pct}% OFF</span>}
+                              </label>
+                              <div className="relative">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-xs">₹</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={metadata.halfDayOfferRate || ''}
+                                  onChange={(e) => setMetadata({ ...metadata, halfDayOfferRate: Math.max(0, Number(e.target.value) || 0) })}
+                                  placeholder={`e.g. ${Math.round(std * 0.8)} (< ₹${std})`}
+                                  className="w-full pl-7 pr-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                />
+                              </div>
+                              <span className={`text-[10px] block ${valid ? 'text-emerald-600 font-semibold' : off >= std && off > 0 ? 'text-amber-600 font-semibold' : 'text-slate-400'}`}>
+                                {valid ? `Shows: ₹${std.toLocaleString()} → ₹${off.toLocaleString()}` : off >= std && off > 0 ? `Enter less than ₹${std.toLocaleString()}` : `Standard: ₹${std.toLocaleString()}`}
+                              </span>
+                            </div>
+                          );
+                        })()}
+
+                        {/* 3. Full-Day Offer (Room Lease only) */}
+                        {metadata.workspaceMode === 'ROOM_LEASE' && Number(metadata.fullDayRate || 0) > 0 && (() => {
+                          const std = Number(metadata.fullDayRate || 0);
+                          const off = Number(metadata.fullDayOfferRate || 0);
+                          const valid = off > 0 && off < std;
+                          const pct = valid ? Math.round(((std - off) / std) * 100) : 0;
+                          return (
+                            <div className="space-y-1">
+                              <label className="flex items-center justify-between text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                                <span>Full-Day Offer (₹)</span>
+                                {valid && <span className="text-emerald-600 font-black">-{pct}% OFF</span>}
+                              </label>
+                              <div className="relative">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-xs">₹</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={metadata.fullDayOfferRate || ''}
+                                  onChange={(e) => setMetadata({ ...metadata, fullDayOfferRate: Math.max(0, Number(e.target.value) || 0) })}
+                                  placeholder={`e.g. ${Math.round(std * 0.8)} (< ₹${std})`}
+                                  className="w-full pl-7 pr-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                />
+                              </div>
+                              <span className={`text-[10px] block ${valid ? 'text-emerald-600 font-semibold' : off >= std && off > 0 ? 'text-amber-600 font-semibold' : 'text-slate-400'}`}>
+                                {valid ? `Shows: ₹${std.toLocaleString()} → ₹${off.toLocaleString()}` : off >= std && off > 0 ? `Enter less than ₹${std.toLocaleString()}` : `Standard: ₹${std.toLocaleString()}`}
+                              </span>
+                            </div>
+                          );
+                        })()}
+
+                        {/* 4. Weekly Offer Price */}
+                        {Number(metadata.weeklyRate || 0) > 0 && (() => {
+                          const std = Number(metadata.weeklyRate || 0);
+                          const off = Number(metadata.weeklyOfferRate || 0);
+                          const valid = off > 0 && off < std;
+                          const pct = valid ? Math.round(((std - off) / std) * 100) : 0;
+                          return (
+                            <div className="space-y-1">
+                              <label className="flex items-center justify-between text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                                <span>Weekly Offer (₹)</span>
+                                {valid && <span className="text-emerald-600 font-black">-{pct}% OFF</span>}
+                              </label>
+                              <div className="relative">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-xs">₹</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={metadata.weeklyOfferRate || ''}
+                                  onChange={(e) => setMetadata({ ...metadata, weeklyOfferRate: Math.max(0, Number(e.target.value) || 0) })}
+                                  placeholder={`e.g. ${Math.round(std * 0.8)} (< ₹${std})`}
+                                  className="w-full pl-7 pr-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                />
+                              </div>
+                              <span className={`text-[10px] block ${valid ? 'text-emerald-600 font-semibold' : off >= std && off > 0 ? 'text-amber-600 font-semibold' : 'text-slate-400'}`}>
+                                {valid ? `Shows: ₹${std.toLocaleString()} → ₹${off.toLocaleString()}` : off >= std && off > 0 ? `Enter less than ₹${std.toLocaleString()}` : `Standard: ₹${std.toLocaleString()}`}
+                              </span>
+                            </div>
+                          );
+                        })()}
+
+                        {/* 5. Monthly Offer Price */}
+                        {Number(metadata.monthlyRate || 0) > 0 && (() => {
+                          const std = Number(metadata.monthlyRate || 0);
+                          const off = Number(metadata.monthlyOfferRate || 0);
+                          const valid = off > 0 && off < std;
+                          const pct = valid ? Math.round(((std - off) / std) * 100) : 0;
+                          return (
+                            <div className="space-y-1">
+                              <label className="flex items-center justify-between text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                                <span>Monthly Offer (₹)</span>
+                                {valid && <span className="text-emerald-600 font-black">-{pct}% OFF</span>}
+                              </label>
+                              <div className="relative">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-xs">₹</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={metadata.monthlyOfferRate || ''}
+                                  onChange={(e) => setMetadata({ ...metadata, monthlyOfferRate: Math.max(0, Number(e.target.value) || 0) })}
+                                  placeholder={`e.g. ${Math.round(std * 0.75)} (< ₹${std})`}
+                                  className="w-full pl-7 pr-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                />
+                              </div>
+                              <span className={`text-[10px] block ${valid ? 'text-emerald-600 font-semibold' : off >= std && off > 0 ? 'text-amber-600 font-semibold' : 'text-slate-400'}`}>
+                                {valid ? `Shows: ₹${std.toLocaleString()} → ₹${off.toLocaleString()}` : off >= std && off > 0 ? `Enter less than ₹${std.toLocaleString()}` : `Standard: ₹${std.toLocaleString()}`}
+                              </span>
+                            </div>
+                          );
+                        })()}
+
+                        {/* 6. Deal Label / Offer Badge */}
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                            Deal Label / Offer Badge
+                          </label>
+                          <input
+                            type="text"
+                            value={offerBadge}
+                            onChange={(e) => setOfferBadge(e.target.value)}
+                            placeholder="e.g. Early Bird Offer"
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                          <span className="text-[10px] text-slate-400 block">
+                            Shown as ⚡ highlight box on customer card
+                          </span>
+                        </div>
+                      </div>
+                    </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-1.5">
@@ -1513,6 +1818,8 @@ export default function ListingEditorPage() {
                       ? 'Single Drop-in Session Fee (₹)'
                       : isFitnessCategory
                       ? 'Standard Pass / Membership Fee (₹)'
+                      : isWorkspaceCategory
+                      ? 'Original Day Pass / Hourly Rate (₹)'
                       : archetype === 'ACCOMMODATION'
                       ? 'Original Rate / Rack Price (₹)'
                       : 'Original Price / MRP (₹)'} <span className="text-red-500">*</span>
@@ -1542,6 +1849,8 @@ export default function ListingEditorPage() {
                           ? "e.g. 450 or 399"
                           : isFitnessCategory
                           ? "e.g. 299 or 499"
+                          : isWorkspaceCategory
+                          ? "e.g. 799 or 1500"
                           : "e.g. 16111 or 15000"
                       }
                       min="0"
@@ -1641,14 +1950,14 @@ export default function ListingEditorPage() {
                         type="text"
                         value={offerBadge}
                         onChange={(e) => setOfferBadge(e.target.value)}
-                        placeholder={isDining ? "e.g. Romantic, Most Popular, 15% OFF Chef Menu" : isTurfCategory ? "e.g. Prime Evening Slot, Weekend Match Offer" : "e.g. Early Bird 10% Offer, Limited Period"}
+                        placeholder={isDining ? "e.g. Romantic, Most Popular, 15% OFF Chef Menu" : isTurfCategory ? "e.g. Prime Evening Slot, Weekend Match Offer" : isWorkspaceCategory ? "e.g. Early Bird 20% OFF, Startup Desk Deal" : "e.g. Early Bird 10% Offer, Limited Period"}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
                       />
                     </div>
                   </div>
 
-                  {/* Rent Cadence / Price Unit & Refundable Deposit Inputs (Hidden for Dining, Salon, Fitness & Yoga since they use per session/pass) */}
-                  {!isDining && !isSalonCategory && !isFitnessCategory && !isYogaCategory && (
+                  {/* Rent Cadence / Price Unit & Refundable Deposit Inputs (Hidden for Dining, Salon, Fitness, Yoga & Workspace since they have dedicated pricing fields) */}
+                  {!isDining && !isSalonCategory && !isFitnessCategory && !isYogaCategory && !isWorkspaceCategory && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-200 dark:border-white/10">
                       <div>
                         <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
