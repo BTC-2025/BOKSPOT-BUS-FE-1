@@ -1779,7 +1779,7 @@ export default function BookingsPage() {
                       </span>
                     </div>
                     <span className="px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 font-black text-[10px]">
-                      {ws.date} • {ws.workspaceMode === 'SEAT_PASS' ? (ws.pricingMode === 'MONTHLY' ? 'Monthly Pass' : 'Day Pass') : `${ws.startTime} (${ws.hours}h)`}
+                      {ws.date} • {ws.workspaceMode === 'SEAT_PASS' ? (ws.pricingMode === 'MONTHLY' ? 'Monthly Pass' : ws.pricingMode === 'WEEKLY' ? 'Weekly (5-Day) Pass' : 'Day Pass') : `${ws.startTime} (${ws.hours}h)`}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -1794,11 +1794,29 @@ export default function BookingsPage() {
                       <p className="font-bold text-text-primary mt-0.5">
                         {selectedBooking.customerName || 'Client'} • 📞 {ws.contactPhone}
                       </p>
-                      {ws.companyNotes && (
-                        <p className="text-[11px] text-text-secondary mt-0.5">{ws.companyNotes}</p>
+                      {(ws.companyNotes || selectedBooking.notes) ? (
+                        <p className="text-[11px] text-text-primary font-medium mt-1 p-2 rounded-lg bg-sky-500/10 border border-sky-500/20">
+                          📝 {ws.companyNotes || selectedBooking.notes}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-text-muted italic mt-0.5">
+                          No setup / company notes added
+                        </p>
                       )}
                     </div>
                   </div>
+                  {Array.isArray(ws.addons || selectedBooking.selectedAddons) && (ws.addons || selectedBooking.selectedAddons).length > 0 && (
+                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand text-xs">
+                      <span className="text-[10px] font-bold text-text-muted uppercase block mb-1.5">Selected Add-ons</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(ws.addons || selectedBooking.selectedAddons).map((a: any, idx: number) => (
+                          <span key={idx} className="px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/25 text-sky-700 dark:text-sky-300 font-bold text-[11px]">
+                            + {a.name || a} {a.price ? `(₹${Number(a.price).toLocaleString()})` : ''}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
                 );
               })()}
