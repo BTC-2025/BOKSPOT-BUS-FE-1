@@ -910,9 +910,11 @@ export default function ServiceListingsPage() {
               (list.metadata?.imageUrl?.startsWith('http') ? list.metadata.imageUrl : null) ||
               (list.metadata?.gallery && Array.isArray(list.metadata.gallery) && list.metadata.gallery[0]?.startsWith('http') ? list.metadata.gallery[0] : null) ||
               (category.imageUrl && category.imageUrl.startsWith('http') ? category.imageUrl : null) ||
-              (isTurfListing
-                ? 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=800&q=80'
-                : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80');
+              (isWorkspace
+                ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80'
+                : isTurfListing
+                  ? 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=800&q=80'
+                  : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80');
 
             return (
               <div
@@ -1015,7 +1017,9 @@ export default function ServiceListingsPage() {
                           >
                             ₹{Number(list.price).toLocaleString('en-IN')}
                             <span className="text-[10px] font-semibold ml-1 opacity-90">
-                              {list.priceUnit || (list.metadata as any)?.priceUnit || (isTurfListing || isStudio ? '/hr' : isHomeService ? '/visit' : '/night')}
+                              {isWorkspace
+                                ? (((list.priceUnit && list.priceUnit !== 'monthly rent (all inclusive)') ? list.priceUnit : (list.metadata as any)?.priceUnit && (list.metadata as any)?.priceUnit !== 'monthly rent (all inclusive)' ? (list.metadata as any).priceUnit : null) || ((list.metadata as any)?.workspaceMode === 'SEAT_PASS' ? '/ seat / day' : (Number((list.metadata as any)?.hourlyRate) === 0 && Number((list.metadata as any)?.fullDayRate || 0) > 0) ? '/ day' : '/ hr'))
+                                : (list.priceUnit || (list.metadata as any)?.priceUnit || (isTurfListing || isStudio ? '/hr' : isHomeService ? '/visit' : '/night'))}
                             </span>
                           </span>
                           {(list.discountPercentage || (list.metadata as any)?.discountPercentage) ? (
@@ -1120,10 +1124,10 @@ export default function ServiceListingsPage() {
                               MEETING_ROOM: 'Meeting Room',
                               CONFERENCE_HALL: 'Conference Hall',
                               TRAINING_ROOM: 'Training Room',
-                            } as Record<string, string>)[(list.metadata as any)?.workspaceType || 'HOT_DESK'] || 'Workspace'}
+                            } as Record<string, string>)[(list.metadata as any)?.workspaceType || 'HOT_DESK'] || ((list.metadata as any)?.workspaceType !== 'CUSTOM' ? (list.metadata as any)?.workspaceType : (list.metadata as any)?.customWorkspaceType) || 'Workspace'}
                           </span>
                           <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold rounded">
-                            {(list.metadata as any)?.workspaceMode === 'SEAT_PASS'
+                            {((list.metadata as any)?.workspaceMode || 'SEAT_PASS') === 'SEAT_PASS'
                               ? `${(list.metadata as any)?.maxCapacity || 25} Seats / Day`
                               : `Max ${(list.metadata as any)?.maxCapacity || 10} Seats`}
                           </span>
@@ -1135,6 +1139,11 @@ export default function ServiceListingsPage() {
                           {Number((list.metadata as any)?.fullDayRate || 0) > 0 && (
                             <span className="px-2 py-0.5 bg-purple-500/10 text-purple-600 dark:text-purple-400 text-[10px] font-bold rounded">
                               Full-Day ₹{Number((list.metadata as any).fullDayRate).toLocaleString()}
+                            </span>
+                          )}
+                          {Number((list.metadata as any)?.weeklyRate || 0) > 0 && (
+                            <span className="px-2 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold rounded">
+                              Weekly ₹{Number((list.metadata as any).weeklyRate).toLocaleString()}
                             </span>
                           )}
                           {Number((list.metadata as any)?.monthlyRate || 0) > 0 && (
@@ -2504,7 +2513,7 @@ export default function ServiceListingsPage() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <span>🕒 Manage {isStudio ? `${displayName} Slots` : isDoctorClinic ? 'Doctor & Clinic Slots' : 'Salon & Spa Slots'}</span>
+                  <span>🕒 Manage {isWorkspace ? 'Workspace & Room Slots' : isStudio ? `${displayName} Slots` : isDoctorClinic ? 'Doctor & Clinic Slots' : 'Salon & Spa Slots'}</span>
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Set operating hours, interval, breakfast/lunch breaks, and block slots for 1 or multiple days at once.
@@ -2624,7 +2633,7 @@ export default function ServiceListingsPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isFitnessOrYoga ? 'Batch Capacity' : isDoctorClinic ? 'Consultation Rooms' : isStudio ? 'Studio Floors' : 'Chairs / Rooms'}</label>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isFitnessOrYoga ? 'Batch Capacity' : isDoctorClinic ? 'Consultation Rooms' : isStudio ? 'Studio Floors' : isWorkspace ? 'Desks / Rooms' : 'Chairs / Rooms'}</label>
                 <input
                   type="number"
                   min={1}
@@ -2742,13 +2751,14 @@ export default function ServiceListingsPage() {
               const bEnd = toMins(breakfastBreak.end);
               const lStart = toMins(lunchBreak.start);
               const lEnd = toMins(lunchBreak.end);
+              const effectiveSlotInterval = (isStudio || isWorkspace) && salonSlotInterval < 60 ? 60 : salonSlotInterval;
               const previewSlots: { label: string; slotValue: string; isBreak: boolean }[] = [];
-              for (let m = sM; m <= eM - salonSlotInterval; m += salonSlotInterval) {
+              for (let m = sM; m <= eM - effectiveSlotInterval; m += effectiveSlotInterval) {
                 const isBreak =
                   (breakfastBreak.enabled && m >= bStart && m < bEnd) ||
                   (lunchBreak.enabled && m >= lStart && m < lEnd);
                 const sTime = fmt(m);
-                previewSlots.push({ label: `${sTime} – ${fmt(m + salonSlotInterval)}`, slotValue: sTime, isBreak });
+                previewSlots.push({ label: `${sTime} – ${fmt(m + effectiveSlotInterval)}`, slotValue: sTime, isBreak });
               }
               const currentBlocked = blockedSlotsByDate[slotFromDate] || [];
 
@@ -2818,7 +2828,7 @@ export default function ServiceListingsPage() {
                   const schedulePayload = {
                     openTime: salonOpenTime,
                     closeTime: salonCloseTime,
-                    slotInterval: isStudio && salonSlotInterval < 60 ? 60 : salonSlotInterval,
+                    slotInterval: (isStudio || isWorkspace) && salonSlotInterval < 60 ? 60 : salonSlotInterval,
                     capacity: salonCapacity,
                     breakfastBreak,
                     lunchBreak,

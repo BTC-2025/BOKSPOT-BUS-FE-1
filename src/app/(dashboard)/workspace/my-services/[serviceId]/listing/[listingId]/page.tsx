@@ -143,7 +143,10 @@ export default function ListingEditorPage() {
               : list.imageUrl ? [list.imageUrl] : [];
           setGalleryImages(existingGallery);
           setDescription(list.description || '');
-          setBasePrice(list.price !== undefined && list.price !== null ? list.price.toString() : '');
+          const effectiveBase = (list.metadata?.workspaceMode === 'ROOM_LEASE' && list.metadata?.hourlyRate !== undefined)
+            ? list.metadata.hourlyRate
+            : list.price;
+          setBasePrice(effectiveBase !== undefined && effectiveBase !== null ? effectiveBase.toString() : '');
           const orig = list.metadata?.originalPrice || (list as any).originalPrice;
           const disc = list.metadata?.discountPercentage || (list as any).discountPercentage;
           const currentBase = list.price !== undefined && list.price !== null ? Number(list.price) : 0;
@@ -250,17 +253,32 @@ export default function ListingEditorPage() {
     ? (category.category || 'Service')
     : category.name;
 
-  const isTurfCategory = (categoryDisplayName || '').toLowerCase().includes('turf') ||
+  const isWorkspaceCategory = ['coworking', 'co-working', 'meeting room', 'meeting-room', 'conference', 'training'].some(k =>
+    (categoryDisplayName || '').toLowerCase().includes(k) ||
+    (category.category || '').toLowerCase().includes(k) ||
+    (currentMerchant?.category || '').toLowerCase().includes(k)
+  );
+
+  const isStudioCategory = !isWorkspaceCategory && ['studio', 'podcast', 'jam room', 'photography', 'recording'].some(k =>
+    (categoryDisplayName || '').toLowerCase().includes(k) ||
+    (category.category || '').toLowerCase().includes(k) ||
+    (currentMerchant?.category || '').toLowerCase().includes(k)
+  );
+
+  const isTurfCategory = !isWorkspaceCategory && !isStudioCategory && (
+    (categoryDisplayName || '').toLowerCase().includes('turf') ||
     (categoryDisplayName || '').toLowerCase().includes('football') ||
     (categoryDisplayName || '').toLowerCase().includes('cricket') ||
     (categoryDisplayName || '').toLowerCase().includes('court') ||
     (category.category || '').toLowerCase().includes('turf') ||
-    (category.category || '').toLowerCase().includes('football');
+    (category.category || '').toLowerCase().includes('football')
+  );
 
-  const isHotel =
+  const isHotel = !isWorkspaceCategory && !isStudioCategory && (
     (categoryDisplayName || '').toLowerCase().includes('hotel') ||
     (categoryDisplayName || '').toLowerCase().includes('room') ||
-    (currentMerchant?.category || '').toLowerCase().includes('hotel');
+    (currentMerchant?.category || '').toLowerCase().includes('hotel')
+  );
 
   const isResortVilla =
     (categoryDisplayName || '').toLowerCase().includes('resort') ||
@@ -294,18 +312,13 @@ export default function ListingEditorPage() {
     (currentMerchant?.category || '').toLowerCase().includes('restaurant') ||
     Boolean(category.metadata?.isDining);
 
-  const isSalonCategory = 
-    (categoryDisplayName || '').toLowerCase().includes('salon') ||
-    (categoryDisplayName || '').toLowerCase().includes('spa') ||
-    (categoryDisplayName || '').toLowerCase().includes('hair') ||
-    (categoryDisplayName || '').toLowerCase().includes('beauty') ||
-    (categoryDisplayName || '').toLowerCase().includes('grooming') ||
-    (categoryDisplayName || '').toLowerCase().includes('wellness') ||
-    (category.category || '').toLowerCase().includes('salon') ||
-    (category.category || '').toLowerCase().includes('spa') ||
-    (currentMerchant?.category || '').toLowerCase().includes('salon') ||
-    (currentMerchant?.category || '').toLowerCase().includes('spa') ||
-    Boolean(category.metadata?.isWellness);
+  const salonRegex = /\b(salon|spa|hair|beauty|grooming|wellness)\b/i;
+  const isSalonCategory = !isWorkspaceCategory && !isStudioCategory && (
+    salonRegex.test(categoryDisplayName || '') ||
+    salonRegex.test(category.category || '') ||
+    salonRegex.test(currentMerchant?.category || '') ||
+    Boolean(category.metadata?.isWellness)
+  );
 
   const isYogaCategory =
     (categoryDisplayName || '').toLowerCase().includes('yoga') ||
@@ -326,12 +339,6 @@ export default function ListingEditorPage() {
       (currentMerchant?.category || '').toLowerCase().includes('fitness') ||
       Boolean(category.metadata?.isFitness)
     );
-
-  const isWorkspaceCategory = ['coworking', 'co-working', 'meeting room', 'meeting-room', 'conference', 'training'].some(k =>
-    (categoryDisplayName || '').toLowerCase().includes(k) ||
-    (category.category || '').toLowerCase().includes(k) ||
-    (currentMerchant?.category || '').toLowerCase().includes(k)
-  );
 
   const isAccommodation = !isDining && !isSalonCategory && !isFitnessCategory && !isYogaCategory && !isWorkspaceCategory && (isHotel || isResortVilla || isCamping || isPgOrHostel ||
     (categoryDisplayName || '').toLowerCase().includes('suite') ||
@@ -388,12 +395,14 @@ export default function ListingEditorPage() {
       images: galleryImages.length > 0 ? galleryImages : (imageUrl.trim() ? [imageUrl.trim()] : []),
       description: description.trim() || undefined,
       active: true,
-      price: parseFloat(basePrice) || 0,
+      price: parseFloat(basePrice) || Number(metadata.fullDayRate) || Number(metadata.weeklyRate) || Number(metadata.monthlyRate) || 0,
       originalPrice: originalPrice ? parseFloat(originalPrice) : undefined,
       discountPercentage: discountPercentage ? parseFloat(discountPercentage) : undefined,
       offerBadge: offerBadge.trim() || undefined,
       bannerTagline: bannerTagline.trim() || undefined,
-      priceUnit: priceUnit.trim() || (isTurfCategory ? '/ hour' : isAccommodation ? '/ night' : '/ service'),
+      priceUnit: (isWorkspaceCategory && (!priceUnit.trim() || priceUnit === 'monthly rent (all inclusive)'))
+        ? ((metadata.workspaceMode || 'SEAT_PASS') === 'SEAT_PASS' ? '/ seat / day' : (parseFloat(basePrice) > 0 ? '/ hr' : Number(metadata.fullDayRate || 0) > 0 ? '/ day' : Number(metadata.weeklyRate || 0) > 0 ? '/ wk' : '/ mo'))
+        : (priceUnit.trim() || (isTurfCategory ? '/ hour' : isAccommodation ? '/ night' : '/ service')),
       securityDeposit: securityDeposit ? parseFloat(securityDeposit) : undefined,
       isTokenAdvanceEnabled,
       tokenAdvanceAmount: tokenAdvanceAmount ? parseFloat(tokenAdvanceAmount) : undefined,
@@ -403,6 +412,13 @@ export default function ListingEditorPage() {
       duration: 30, // Default duration
       metadata: {
         ...metadata,
+        ...(isWorkspaceCategory ? {
+          workspaceType: metadata.workspaceType === 'CUSTOM'
+            ? (metadata.customWorkspaceType?.trim() || 'Custom Space')
+            : (metadata.workspaceType || 'HOT_DESK'),
+          workspaceMode: metadata.workspaceMode === 'CABIN_LEASE' ? 'ROOM_LEASE' : (metadata.workspaceMode || 'SEAT_PASS'),
+          hourlyRate: (metadata.workspaceMode || 'SEAT_PASS') === 'ROOM_LEASE' ? (parseFloat(basePrice) || 0) : undefined,
+        } : {}),
         gallery: galleryImages.length > 0 ? galleryImages : (imageUrl.trim() ? [imageUrl.trim()] : []),
         addons,
         equipmentAddons: equipmentAddons.trim() || undefined,
@@ -410,7 +426,9 @@ export default function ListingEditorPage() {
         discountPercentage: discountPercentage ? parseFloat(discountPercentage) : undefined,
         offerBadge: offerBadge.trim() || undefined,
         bannerTagline: bannerTagline.trim() || undefined,
-        priceUnit: priceUnit.trim() || (isTurfCategory ? '/ hour' : isAccommodation ? '/ night' : '/ service'),
+        priceUnit: (isWorkspaceCategory && (!priceUnit.trim() || priceUnit === 'monthly rent (all inclusive)'))
+        ? ((metadata.workspaceMode || 'SEAT_PASS') === 'SEAT_PASS' ? '/ seat / day' : (parseFloat(basePrice) > 0 ? '/ hr' : Number(metadata.fullDayRate || 0) > 0 ? '/ day' : Number(metadata.weeklyRate || 0) > 0 ? '/ wk' : '/ mo'))
+        : (priceUnit.trim() || (isTurfCategory ? '/ hour' : isAccommodation ? '/ night' : '/ service')),
         securityDeposit: securityDeposit ? parseFloat(securityDeposit) : undefined,
         isTokenAdvanceEnabled,
         tokenAdvanceAmount: tokenAdvanceAmount ? parseFloat(tokenAdvanceAmount) : undefined,
@@ -558,7 +576,7 @@ export default function ListingEditorPage() {
                     1. Unit Overview & Pricing
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 1 of 4</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 1 of {(isDining || isWorkspaceCategory) ? 3 : 4}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -609,11 +627,15 @@ export default function ListingEditorPage() {
                           Space / Room Type <span className="text-red-500">*</span>
                         </label>
                         <select
-                          value={metadata.workspaceType || 'HOT_DESK'}
+                          value={['HOT_DESK', 'DEDICATED_DESK', 'PRIVATE_CABIN', 'MEETING_ROOM', 'CONFERENCE_HALL', 'TRAINING_ROOM'].includes(metadata.workspaceType) ? metadata.workspaceType : (metadata.workspaceType ? 'CUSTOM' : 'HOT_DESK')}
                           onChange={(e) => {
                             const wt = e.target.value;
-                            const autoMode = (wt === 'HOT_DESK' || wt === 'DEDICATED_DESK') ? 'SEAT_PASS' : 'ROOM_LEASE';
-                            setMetadata({ ...metadata, workspaceType: wt, workspaceMode: autoMode });
+                            if (wt === 'CUSTOM') {
+                              setMetadata({ ...metadata, workspaceType: 'CUSTOM', customWorkspaceType: metadata.customWorkspaceType || '' });
+                            } else {
+                              const autoMode = (wt === 'HOT_DESK' || wt === 'DEDICATED_DESK') ? 'SEAT_PASS' : 'ROOM_LEASE';
+                              setMetadata({ ...metadata, workspaceType: wt, workspaceMode: autoMode });
+                            }
                           }}
                           className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-semibold text-sm focus:border-[#ff6325] outline-none"
                         >
@@ -623,23 +645,57 @@ export default function ListingEditorPage() {
                           <option value="MEETING_ROOM">Meeting Room / Boardroom</option>
                           <option value="CONFERENCE_HALL">Conference Hall</option>
                           <option value="TRAINING_ROOM">Training / Classroom</option>
+                          <option value="CUSTOM">+ Custom Space / Room Type</option>
                         </select>
                       </div>
 
                       <div className="space-y-1.5">
                         <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                          Booking Model <span className="text-red-500">*</span>
+                          Space Inventory Mode <span className="text-red-500">*</span>
                         </label>
-                        <select
-                          value={metadata.workspaceMode || 'SEAT_PASS'}
-                          onChange={(e) => setMetadata({ ...metadata, workspaceMode: e.target.value })}
-                          className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-semibold text-sm focus:border-[#ff6325] outline-none"
-                        >
-                          <option value="SEAT_PASS">Seat / Day Pass (Daily Inventory)</option>
-                          <option value="ROOM_LEASE">Exclusive Room Lease (Hourly / Day)</option>
-                        </select>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setMetadata({ ...metadata, workspaceMode: 'SEAT_PASS' })}
+                            className={`text-left px-3.5 py-2.5 rounded-2xl border transition-all cursor-pointer ${
+                              (metadata.workspaceMode || 'SEAT_PASS') === 'SEAT_PASS'
+                                ? 'border-[#ff6325] bg-[#ff6325]/10 ring-1 ring-[#ff6325]'
+                                : 'border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] hover:border-slate-300'
+                            }`}
+                          >
+                            <span className="text-xs font-black text-slate-900 dark:text-white block">🪑 Shared Seats</span>
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">Per-seat (Day / Wk / Mo)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setMetadata({ ...metadata, workspaceMode: 'ROOM_LEASE' })}
+                            className={`text-left px-3.5 py-2.5 rounded-2xl border transition-all cursor-pointer ${
+                              (metadata.workspaceMode || 'SEAT_PASS') !== 'SEAT_PASS'
+                                ? 'border-[#ff6325] bg-[#ff6325]/10 ring-1 ring-[#ff6325]'
+                                : 'border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] hover:border-slate-300'
+                            }`}
+                          >
+                            <span className="text-xs font-black text-slate-900 dark:text-white block">🏢 Exclusive Room / Cabin</span>
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">Hr / Day / Wk / Mo rates</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
+
+                    {(metadata.workspaceType === 'CUSTOM' || (metadata.workspaceType && !['HOT_DESK', 'DEDICATED_DESK', 'PRIVATE_CABIN', 'MEETING_ROOM', 'CONFERENCE_HALL', 'TRAINING_ROOM'].includes(metadata.workspaceType))) && (
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Custom Space / Room Type Name <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={metadata.customWorkspaceType ?? (metadata.workspaceType !== 'CUSTOM' ? metadata.workspaceType : '')}
+                          onChange={(e) => setMetadata({ ...metadata, workspaceType: 'CUSTOM', customWorkspaceType: e.target.value })}
+                          placeholder="e.g. Executive Podcast Pod, Design Thinking Lab, Quiet Focus Booth"
+                          className="w-full px-4 py-3 rounded-2xl border border-[#ff6325]/50 bg-orange-50/30 dark:bg-[#162033] text-slate-900 dark:text-white font-semibold text-sm focus:border-[#ff6325] outline-none"
+                        />
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       <div className="space-y-1.5">
@@ -656,32 +712,32 @@ export default function ListingEditorPage() {
                       </div>
                       <div className="space-y-1.5">
                         <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                          {metadata.workspaceMode === 'SEAT_PASS' ? 'Total Seats / Day' : 'Max Seating Capacity'} <span className="text-red-500">*</span>
+                          {(metadata.workspaceMode || 'SEAT_PASS') === 'SEAT_PASS' ? 'Total Seats / Day' : 'Max Seating Capacity'} <span className="text-red-500">*</span>
                         </label>
                         <input
                           type="number"
                           min="1"
-                          value={metadata.maxCapacity ?? (metadata.workspaceMode === 'SEAT_PASS' ? 25 : 10)}
+                          value={metadata.maxCapacity ?? ((metadata.workspaceMode || 'SEAT_PASS') === 'SEAT_PASS' ? 25 : 10)}
                           onChange={(e) => setMetadata({ ...metadata, maxCapacity: Math.max(1, Number(e.target.value) || 1) })}
                           className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-black text-sm focus:border-[#ff6325] outline-none"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                          {metadata.workspaceMode === 'SEAT_PASS' ? 'Day Pass Price / Seat (₹)' : 'Hourly Rate (₹ / hr)'} <span className="text-red-500">*</span>
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider truncate">
+                          {(metadata.workspaceMode || 'SEAT_PASS') === 'SEAT_PASS' ? 'Day Pass Price / Seat (₹) *' : 'Hourly Rate (₹ / hr)'}
                         </label>
                         <input
                           type="number"
                           min="0"
                           value={basePrice}
                           onChange={(e) => setBasePrice(e.target.value)}
-                          placeholder={metadata.workspaceMode === 'SEAT_PASS' ? '599' : '1200'}
+                          placeholder={(metadata.workspaceMode || 'SEAT_PASS') === 'SEAT_PASS' ? '599' : '1200 (0 = Day/Mo only)'}
                           className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-black text-sm focus:border-[#ff6325] outline-none"
                         />
                       </div>
                     </div>
 
-                    {metadata.workspaceMode === 'SEAT_PASS' ? (
+                    {(metadata.workspaceMode || 'SEAT_PASS') === 'SEAT_PASS' ? (
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
                         <div className="space-y-1.5">
                           <label className="block text-[11px] font-bold text-slate-500 uppercase">Weekly / 5-Day Pass (₹ Optional)</label>
@@ -717,50 +773,77 @@ export default function ListingEditorPage() {
                         </div>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
-                        <div className="space-y-1.5">
-                          <label className="block text-[11px] font-bold text-slate-500 uppercase">Min Hours</label>
-                          <select
-                            value={metadata.minHours || 1}
-                            onChange={(e) => setMetadata({ ...metadata, minHours: Number(e.target.value) || 1 })}
-                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
-                          >
-                            <option value={1}>1 Hour</option>
-                            <option value={2}>2 Hours</option>
-                            <option value={4}>4 Hours</option>
-                          </select>
-                        </div>
-                        <div className="space-y-1.5">
-                          <label className="block text-[11px] font-bold text-slate-500 uppercase">Half-Day (₹ / 4h)</label>
-                          <input
-                            type="number"
-                            min="0"
-                            value={metadata.halfDayRate || ''}
-                            onChange={(e) => setMetadata({ ...metadata, halfDayRate: Math.max(0, Number(e.target.value) || 0) })}
-                            placeholder="e.g. 3200"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
-                          />
-                        </div>
-                        <div className="space-y-1.5">
-                          <label className="block text-[11px] font-bold text-slate-500 uppercase">Full-Day (₹ / 8h)</label>
-                          <input
-                            type="number"
-                            min="0"
-                            value={metadata.fullDayRate || ''}
-                            onChange={(e) => setMetadata({ ...metadata, fullDayRate: Math.max(0, Number(e.target.value) || 0) })}
-                            placeholder="e.g. 5800"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
-                          />
-                        </div>
-                        <div className="space-y-1.5">
-                          <label className="block text-[11px] font-bold text-slate-500 uppercase">Layouts (Comma)</label>
-                          <input
-                            type="text"
-                            value={metadata.layouts || ''}
-                            onChange={(e) => setMetadata({ ...metadata, layouts: e.target.value })}
-                            placeholder="Boardroom, Theatre"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
-                          />
+                      <div className="space-y-3 p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+                        <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                          Fill whichever booking packages you want customers to see (leave blank to hide):
+                        </p>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-bold text-slate-500 uppercase">Min Hours</label>
+                            <select
+                              value={metadata.minHours || 1}
+                              onChange={(e) => setMetadata({ ...metadata, minHours: Number(e.target.value) || 1 })}
+                              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                            >
+                              <option value={1}>1 Hour</option>
+                              <option value={2}>2 Hours</option>
+                              <option value={4}>4 Hours</option>
+                            </select>
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-bold text-slate-500 uppercase">Half-Day (₹ / 4h)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={metadata.halfDayRate || ''}
+                              onChange={(e) => setMetadata({ ...metadata, halfDayRate: Math.max(0, Number(e.target.value) || 0) })}
+                              placeholder="e.g. 3200"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-bold text-slate-500 uppercase">Full-Day (₹ / 8h)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={metadata.fullDayRate || ''}
+                              onChange={(e) => setMetadata({ ...metadata, fullDayRate: Math.max(0, Number(e.target.value) || 0) })}
+                              placeholder="e.g. 5800"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-bold text-slate-500 uppercase">Weekly Lease (₹ Optional)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={metadata.weeklyRate || ''}
+                              onChange={(e) => setMetadata({ ...metadata, weeklyRate: Math.max(0, Number(e.target.value) || 0) })}
+                              placeholder="e.g. 14999"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-bold text-slate-500 uppercase">Monthly Lease (₹ Optional)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={metadata.monthlyRate || ''}
+                              onChange={(e) => setMetadata({ ...metadata, monthlyRate: Math.max(0, Number(e.target.value) || 0) })}
+                              placeholder="e.g. 42000"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-bold text-slate-500 uppercase">Layouts (Comma)</label>
+                            <input
+                              type="text"
+                              value={metadata.layouts || ''}
+                              onChange={(e) => setMetadata({ ...metadata, layouts: e.target.value })}
+                              placeholder="Boardroom, Theatre"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                            />
+                          </div>
                         </div>
                       </div>
                     )}
@@ -1625,6 +1708,8 @@ export default function ListingEditorPage() {
                     <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
                       {isDining
                         ? 'Dining Table Atmosphere Tagline'
+                        : isWorkspaceCategory
+                        ? 'Workspace Atmosphere Tagline'
                         : isTurfCategory
                         ? 'Arena / Pitch Banner Tagline'
                         : isYogaCategory
@@ -1640,6 +1725,8 @@ export default function ListingEditorPage() {
                       placeholder={
                         isDining
                           ? "e.g. Candlelit Starlit Dinner, Sunset Bistro Vibes, Royal Heritage Dining"
+                          : isWorkspaceCategory
+                            ? "e.g. High-Speed 1 Gbps Lounge, Ergonomic Seating & Executive Boardrooms"
                           : isTurfCategory 
                             ? "e.g. Premier FIFA 7v7 Astro Arena, Floodlit Night Tournament Pitch" 
                             : isYogaCategory
@@ -1657,6 +1744,8 @@ export default function ListingEditorPage() {
                     <p className="text-[10px] text-slate-400 mt-1">
                       {isDining
                         ? "Custom promotional caption overlaid onto the table card's atmospheric dining banner."
+                        : isWorkspaceCategory
+                          ? "Custom caption overlaid onto the workspace card's showcase banner."
                         : isTurfCategory 
                           ? "Custom promotional caption overlaid onto the turf card's showcase banner." 
                           : "Custom caption overlaid onto the room card's atmospheric getaway banner."}
@@ -1812,7 +1901,7 @@ export default function ListingEditorPage() {
                     2. Photos & Media
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 2 of 4</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 2 of {(isDining || isWorkspaceCategory) ? 3 : 4}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
@@ -2049,13 +2138,15 @@ export default function ListingEditorPage() {
                     3. Description & Inclusions
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 3 of 4</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 3 of {(isDining || isWorkspaceCategory) ? 3 : 4}</span>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-2">
                   {isDining
                     ? 'Table Ambiance Highlights & Dining Policy'
+                    : isWorkspaceCategory
+                    ? 'Workspace Highlights & Floor Access'
                     : isTurfCategory
                     ? 'Pitch Highlights & Ground Rules'
                     : isYogaCategory
@@ -2068,7 +2159,9 @@ export default function ListingEditorPage() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder={
-                    isTurfCategory
+                    isWorkspaceCategory
+                      ? "e.g. Ergonomic seating, 1 Gbps dedicated fiber Wi-Fi, soundproof phone booths, 4K smart TV, unlimited specialty coffee, and reception support..."
+                      : isTurfCategory
                       ? "e.g. FIFA certified 50mm monofilament turf, high-intensity LED floodlights, professional dugout, complimentary match bibs and ball, shower facilities..."
                       : isYogaCategory
                         ? "e.g. Bamboo wooden flooring sanctuary with Tibetan singing bowls, pranayama breathwork, sound healing meditation, and post-practice tea ritual..."
@@ -2091,6 +2184,8 @@ export default function ListingEditorPage() {
                   <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-2">
                     {isDining
                       ? '🍽️ Complimentary Table Amenities & Inclusions'
+                      : isWorkspaceCategory
+                      ? '🏢 Complimentary Workspace Perks & Inclusions'
                       : isTurfCategory
                       ? '⚽ Complimentary / Included Playing Gear'
                       : isYogaCategory
@@ -2106,7 +2201,9 @@ export default function ListingEditorPage() {
                     value={equipmentAddons}
                     onChange={(e) => setEquipmentAddons(e.target.value)}
                     placeholder={
-                      isTurfCategory
+                      isWorkspaceCategory
+                        ? "e.g. 1 Gbps Fiber Wi-Fi, Unlimited Tea & Coffee, Power Backup, Printing Credits"
+                        : isTurfCategory
                         ? "e.g. 2 Match Balls (Size 5), 14 Team Bibs (Neon Green & Orange), Goalkeeper Gloves"
                         : isYogaCategory
                         ? "e.g. Natural Bamboo Flooring, Pre-Sanitized Eco Cork Mats & Blocks, Tibetan Bowls, Ayurvedic Tea"
@@ -2147,6 +2244,8 @@ export default function ListingEditorPage() {
                         ? 'Reserve Studio Cork Mat (+₹60), Organic Lavender Eye Pillow (+₹120), Herbal Detox Brew'
                         : isFitnessCategory
                         ? 'Personal Trainer Session, Whey Protein Shake, Pre-Workout Drink, Locker Rental'
+                        : isWorkspaceCategory
+                          ? 'Additional 4K Monitor, Private Locker, Extra Meeting Credits, Catering / Snacks'
                         : isHotel
                           ? 'Homely 3 Meals (Breakfast/Lunch/Dinner), Extra Pillow & Blanket, Covered Parking'
                           : isCamping
@@ -2333,7 +2432,7 @@ export default function ListingEditorPage() {
           </div>
 
           {/* Section 4: Category Details Dynamic Grid */}
-          {!isDining && (
+          {!isDining && !isWorkspaceCategory && (
           <div className="bg-white dark:bg-[#0f1624] rounded-3xl border border-slate-200/90 dark:border-white/10 shadow-sm overflow-hidden transition-all hover:shadow-md">
             <div className="h-1.5 w-full bg-gradient-to-r from-purple-500 via-violet-600 to-indigo-600" />
             <div className="p-6 sm:p-8 space-y-6">
@@ -2435,7 +2534,7 @@ export default function ListingEditorPage() {
               <div
                 className="h-44 w-full relative rounded-xl overflow-hidden bg-cover bg-center bg-slate-800"
                 style={{
-                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
+                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
                 }}
               >
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30 pointer-events-none" />
@@ -2468,7 +2567,9 @@ export default function ListingEditorPage() {
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-1 leading-relaxed">
                   {description.trim()
                     ? description
-                    : (isTurfCategory
+                    : (isWorkspaceCategory
+                      ? 'High-speed 1 Gbps Wi-Fi, ergonomic seating, power backup, and complimentary beverages.'
+                      : isTurfCategory
                       ? 'FIFA certified astro turf with high-mast floodlights, dugout seating, and match ball gear.'
                       : 'Spacious modern unit featuring premium bedding, clean washroom, and essential hospitality amenities.')}
                 </p>
@@ -2482,7 +2583,26 @@ export default function ListingEditorPage() {
 
               {/* Specs Grid */}
               <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-sky-50/60 dark:bg-sky-950/20 border border-sky-100 dark:border-sky-900/30 text-[10px] font-bold text-slate-700 dark:text-slate-300">
-                {isDining ? (
+                {isWorkspaceCategory ? (
+                  <>
+                    <div className="flex items-center gap-1">
+                      <Users size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
+                      <span>{metadata.maxCapacity || metadata.maxGuests || ((metadata.workspaceMode || 'SEAT_PASS') === 'SEAT_PASS' ? 25 : 10)} Seats Capacity</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span>🏢</span>
+                      <span className="truncate">{metadata.floorSize || metadata.sizeSqFt || 'Open Lounge / Suite'}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span>⏱️</span>
+                      <span>{(metadata.workspaceMode || 'SEAT_PASS') === 'ROOM_LEASE' ? 'Hourly / Day Lease' : metadata.workspaceMode === 'CABIN_LEASE' ? 'Daily / Monthly Cabin' : 'Day / Monthly Pass'}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span>📶</span>
+                      <span>1 Gbps Wi-Fi & Power</span>
+                    </div>
+                  </>
+                ) : isDining ? (
                   <>
                     <div className="flex items-center gap-1">
                       <Users size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
@@ -2706,7 +2826,7 @@ export default function ListingEditorPage() {
                     disabled
                     className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#ff6325] to-[#f4511e] text-white text-[11px] font-black uppercase tracking-wider shadow-sm opacity-90 cursor-default"
                   >
-                    {isPgOrHostel ? 'SELECT BED & BOOK →' : isTurfCategory ? 'BOOK SLOT →' : isFitnessCategory ? 'BOOK PASS →' : archetype === 'ACCOMMODATION' ? 'BOOK ROOM →' : archetype === 'APPOINTMENT' ? 'BOOK APPOINTMENT →' : archetype === 'DINING' ? 'RESERVE TABLE →' : archetype === 'ASSET_RENTAL' ? 'RENT NOW →' : 'BOOK NOW →'}
+                    {isWorkspaceCategory ? ((metadata.workspaceMode || 'SEAT_PASS') === 'ROOM_LEASE' ? 'RESERVE ROOM →' : metadata.workspaceMode === 'CABIN_LEASE' ? 'RESERVE CABIN →' : 'BOOK PASS →') : isPgOrHostel ? 'SELECT BED & BOOK →' : isTurfCategory ? 'BOOK SLOT →' : isFitnessCategory ? 'BOOK PASS →' : archetype === 'ACCOMMODATION' ? 'BOOK ROOM →' : archetype === 'APPOINTMENT' ? 'BOOK APPOINTMENT →' : archetype === 'DINING' ? 'RESERVE TABLE →' : archetype === 'ASSET_RENTAL' ? 'RENT NOW →' : 'BOOK NOW →'}
                   </button>
                 </div>
 
@@ -2722,12 +2842,12 @@ export default function ListingEditorPage() {
               <div
                 className="h-24 rounded-xl overflow-hidden relative shadow-inner border border-slate-200 dark:border-white/10 bg-cover bg-center"
                 style={{
-                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
+                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
                 }}
               >
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent flex items-end p-2.5">
                   <span className="font-serif italic text-white text-xs font-bold drop-shadow-md">
-                    {bannerTagline.trim() ? bannerTagline : (isDining ? 'Romantic Rooftop & Gourmet Dining Experience' : isTurfCategory ? 'Premier FIFA Astro Turf Arena' : 'Your Perfect Getaway Awaits')}
+                    {bannerTagline.trim() ? bannerTagline : (isWorkspaceCategory ? 'Focused Workspaces & Executive Meeting Suites' : isDining ? 'Romantic Rooftop & Gourmet Dining Experience' : isTurfCategory ? 'Premier FIFA Astro Turf Arena' : 'Your Perfect Getaway Awaits')}
                   </span>
                 </div>
               </div>
@@ -2739,7 +2859,9 @@ export default function ListingEditorPage() {
                 <CheckCircle2 size={13} className="text-amber-600" /> BOKSPOT Verified Guarantee
               </span>
               <p className="text-[10px] text-amber-700/80 dark:text-amber-300/80 leading-normal">
-                {isDining
+                {isWorkspaceCategory
+                  ? 'Workspaces with real room photos, Wi-Fi speeds, and clear seating specs receive 3.6x higher bookings.'
+                  : isDining
                   ? 'Dining tables with clear seating capacity, ambiance photos and menu highlights receive 3.8x higher advance reservations.'
                   : isTurfCategory
                     ? 'Turf pitches with lighting specs and boundary dimensions receive 3.5x higher bookings.'
