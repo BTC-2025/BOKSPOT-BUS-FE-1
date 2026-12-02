@@ -1378,11 +1378,30 @@ body::-webkit-scrollbar,
   background: transparent !important;
   box-shadow: none !important;
   color: #FFFFFF !important;
+  opacity: 1 !important;
+  font-weight: 700 !important;
 }
 
 .vendor-navbar .custom-nav-capsule .custom-nav-link-active span {
   color: #FFFFFF !important;
   font-weight: 700 !important;
+}
+
+.vendor-navbar .custom-nav-capsule .custom-nav-link-inactive {
+  color: #FFFFFF !important;
+  opacity: 0.72 !important;
+  font-weight: 600 !important;
+}
+
+.vendor-navbar .custom-nav-capsule .custom-nav-link-inactive span {
+  color: #FFFFFF !important;
+  font-weight: 600 !important;
+}
+
+.vendor-navbar .custom-nav-capsule .custom-nav-link-inactive:hover {
+  opacity: 1 !important;
+  color: #FFFFFF !important;
+  background: transparent !important;
 }
 
 .vendor-navbar>div:not(.profile-dropdown-card)>button svg {
