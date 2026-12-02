@@ -251,6 +251,23 @@ export default function ServiceListingsPage() {
     updateService(updatedCategory);
   };
 
+  const loadScheduleForTarget = (targetId: string) => {
+    const targetListing = targetId !== 'ALL' ? listings.find((l: any) => l.id === targetId) : null;
+    const sched = (targetListing?.metadata as any)?.salonSchedule || (category?.metadata as any)?.salonSchedule;
+    if (sched) {
+      setSalonOpenTime(sched.openTime || '09:00');
+      setSalonCloseTime(sched.closeTime || '21:00');
+      setSalonSlotInterval(Number(sched.slotInterval) || 60);
+      setSalonCapacity(Number(sched.capacity) || Number((targetListing?.metadata as any)?.maxCapacity) || 2);
+      setBreakfastBreak(sched.breakfastBreak || { enabled: false, start: '10:30', end: '11:00' });
+      setLunchBreak(sched.lunchBreak || { enabled: true, start: '13:00', end: '14:00' });
+      setBlockedSlotsByDate(sched.blockedSlotsByDate || {});
+    } else if (targetListing) {
+      setSalonCapacity(Number((targetListing?.metadata as any)?.maxCapacity) || 2);
+      setBlockedSlotsByDate({});
+    }
+  };
+
   return (
     <div className="space-y-6 animate-fade-in pb-12 font-sans">
 
@@ -301,7 +318,10 @@ export default function ServiceListingsPage() {
           {(isFitnessOrYoga || isDoctorClinic || isStudio || isWorkspace || (category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (
             <button
               type="button"
-              onClick={() => setManageSlotsOpen(true)}
+              onClick={() => {
+                loadScheduleForTarget(slotTargetListingId);
+                setManageSlotsOpen(true);
+              }}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0a3161] hover:bg-[#ff6325] text-white font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
             >
               <Calendar size={14} />
@@ -888,9 +908,11 @@ export default function ServiceListingsPage() {
               ((list as any).images && Array.isArray((list as any).images) && (list as any).images[0]?.startsWith('http') ? (list as any).images[0] : null) ||
               (list.metadata?.imageUrl?.startsWith('http') ? list.metadata.imageUrl : null) ||
               (list.metadata?.gallery && Array.isArray(list.metadata.gallery) && list.metadata.gallery[0]?.startsWith('http') ? list.metadata.gallery[0] : null) ||
-              (category.imageUrl && category.imageUrl.startsWith('http') ? category.imageUrl : null) ||
+              (category.imageUrl && category.imageUrl.startsWith('http') && !(isStudio || isWorkspace) ? category.imageUrl : (category.imageUrl && category.imageUrl.startsWith('http') && !category.imageUrl.includes('photo-1545205597-3d9d02c29597') ? category.imageUrl : null)) ||
               (isWorkspace
                 ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80'
+                : isStudio
+                  ? 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=800&auto=format&fit=crop&q=80'
                 : isTurfListing
                   ? 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=800&q=80'
                   : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80');
@@ -976,7 +998,9 @@ export default function ServiceListingsPage() {
                             <span className="text-[10px] font-semibold ml-1 opacity-90">
                               {isWorkspace
                                 ? (((list.priceUnit && list.priceUnit !== 'monthly rent (all inclusive)') ? list.priceUnit : (list.metadata as any)?.priceUnit && (list.metadata as any)?.priceUnit !== 'monthly rent (all inclusive)' ? (list.metadata as any).priceUnit : null) || ((list.metadata as any)?.workspaceMode === 'SEAT_PASS' ? '/ seat / day' : (Number((list.metadata as any)?.hourlyRate) === 0 && Number((list.metadata as any)?.fullDayRate || 0) > 0) ? '/ day' : '/ hr'))
-                                : (list.priceUnit || (list.metadata as any)?.priceUnit || (isTurfListing || isStudio ? '/hr' : isHomeService ? '/visit' : '/night'))}
+                                : isStudio
+                                  ? (((list.priceUnit && list.priceUnit !== 'monthly rent (all inclusive)') ? list.priceUnit : (list.metadata as any)?.priceUnit && (list.metadata as any)?.priceUnit !== 'monthly rent (all inclusive)' ? (list.metadata as any).priceUnit : null) || '/ hr')
+                                  : (list.priceUnit || (list.metadata as any)?.priceUnit || (isTurfListing ? '/hr' : isHomeService ? '/visit' : '/night'))}
                             </span>
                           </span>
                           {(list.discountPercentage || (list.metadata as any)?.discountPercentage) ? (
@@ -1038,7 +1062,15 @@ export default function ServiceListingsPage() {
                       {isStudio ? (
                         <>
                           <span className="px-2 py-0.5 bg-[#0a3161]/10 text-[#0a3161] dark:text-sky-400 text-[10px] font-bold rounded">
-                            {(list.metadata as any)?.studioType === 'DANCE' ? 'Dance Floor' : (list.metadata as any)?.studioType === 'MULTIPURPOSE' ? 'Multipurpose' : 'Photography'}
+                            {({
+                              AUDIO_PODCAST: 'Audio Podcast',
+                              VIDEO_PODCAST: 'Video Podcast',
+                              RECORDING_BOOTH: 'Recording Booth',
+                              MIXING_SUITE: 'Mixing Suite',
+                              DANCE: 'Dance Floor',
+                              MULTIPURPOSE: 'Multipurpose',
+                              PHOTOGRAPHY: 'Photography',
+                            } as Record<string, string>)[(list.metadata as any)?.studioType || ''] || ((list.metadata as any)?.studioType === 'CUSTOM' ? ((list.metadata as any)?.customStudioType || 'Podcast Room') : (displayName.toLowerCase().includes('podcast') ? 'Podcast Room' : 'Photography'))}
                           </span>
                           {(list.metadata as any)?.minHours && (
                             <span className="px-2 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold rounded">
@@ -1052,7 +1084,12 @@ export default function ServiceListingsPage() {
                           )}
                           {(list.metadata as any)?.maxCapacity && (
                             <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold rounded">
-                              Max {(list.metadata as any).maxCapacity} Crew
+                              Max {(list.metadata as any).maxCapacity} {displayName.toLowerCase().includes('podcast') ? 'Speakers' : 'Crew'}
+                            </span>
+                          )}
+                          {Number((list.metadata as any)?.halfDayRate || 0) > 0 && (
+                            <span className="px-2 py-0.5 bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[10px] font-bold rounded">
+                              Half Day ₹{Number((list.metadata as any).halfDayRate).toLocaleString()}
                             </span>
                           )}
                           {Number((list.metadata as any)?.fullDayRate || 0) > 0 && (
@@ -1158,6 +1195,22 @@ export default function ServiceListingsPage() {
                       >
                         <Calendar size={13} className="shrink-0" />
                         <span className="whitespace-nowrap">Manage Slots</span>
+                      </button>
+                    ) : (isWorkspace || isStudio || isDoctorClinic) ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSlotTargetListingId(list.id);
+                          loadScheduleForTarget(list.id);
+                          setManageSlotsOpen(true);
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer bg-[#0a3161] hover:bg-[#ff6325] text-white shadow-xs"
+                        style={{ color: '#ffffff' }}
+                        title="Configure slots & timings for this unit"
+                      >
+                        <Calendar size={12} color="#ffffff" style={{ color: '#ffffff', stroke: '#ffffff' }} className="shrink-0" />
+                        <span>Slots</span>
                       </button>
                     ) : (
                       <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
@@ -2464,16 +2517,32 @@ export default function ServiceListingsPage() {
               </button>
             </div>
 
-            {/* 0. Target Doctor Selector (Doctor/Clinic only) */}
-            {isDoctorClinic && listings.length > 0 && (
+            {/* 0. Target Unit / Room / Doctor Selector (Doctor, Workspace & Studio/Podcast) */}
+            {(isDoctorClinic || isWorkspace || isStudio) && listings.length > 0 && (
               <div className="bg-slate-50 dark:bg-white/5 p-3.5 rounded-2xl border border-slate-200/70 dark:border-white/10">
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Apply Schedule To Doctor</label>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                  {isDoctorClinic
+                    ? 'Apply Schedule To Doctor'
+                    : isStudio
+                      ? ((displayName || '').toLowerCase().includes('podcast') ? 'Apply Schedule To Recording Room' : 'Apply Schedule To Studio Floor')
+                      : 'Apply Schedule To Space / Room'}
+                </label>
                 <select
                   value={slotTargetListingId}
-                  onChange={(e) => setSlotTargetListingId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setSlotTargetListingId(nextId);
+                    loadScheduleForTarget(nextId);
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325] cursor-pointer"
                 >
-                  <option value="ALL">All Doctors (Clinic Default)</option>
+                  <option value="ALL">
+                    {isDoctorClinic
+                      ? 'All Doctors (Clinic Default)'
+                      : isStudio
+                        ? 'All Rooms / Floors (Studio Default)'
+                        : 'All Spaces & Rooms (Venue Default)'}
+                  </option>
                   {listings.map((l: any) => (
                     <option key={l.id} value={l.id}>{l.name}</option>
                   ))}
@@ -2780,7 +2849,7 @@ export default function ServiceListingsPage() {
                     lunchBreak,
                     blockedSlotsByDate,
                   };
-                  if (isDoctorClinic && slotTargetListingId !== 'ALL') {
+                  if ((isDoctorClinic || isWorkspace || isStudio) && slotTargetListingId !== 'ALL') {
                     updateService({
                       ...category!,
                       listings: (category?.listings || []).map((l: any) =>

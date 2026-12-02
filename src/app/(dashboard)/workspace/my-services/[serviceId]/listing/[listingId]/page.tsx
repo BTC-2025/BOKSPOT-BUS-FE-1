@@ -578,7 +578,7 @@ export default function ListingEditorPage() {
                     1. Unit Overview & Pricing
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 1 of {(isDining || isWorkspaceCategory) ? 3 : 4}</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 1 of {(isDining || isWorkspaceCategory || isStudioCategory) ? 3 : 4}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -2637,7 +2637,7 @@ export default function ListingEditorPage() {
                     2. Photos & Media
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 2 of {(isDining || isWorkspaceCategory) ? 3 : 4}</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 2 of {(isDining || isWorkspaceCategory || isStudioCategory) ? 3 : 4}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
@@ -2874,7 +2874,7 @@ export default function ListingEditorPage() {
                     3. Description & Inclusions
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 3 of {(isDining || isWorkspaceCategory) ? 3 : 4}</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 3 of {(isDining || isWorkspaceCategory || isStudioCategory) ? 3 : 4}</span>
               </div>
 
               <div>
@@ -2883,6 +2883,8 @@ export default function ListingEditorPage() {
                     ? 'Table Ambiance Highlights & Dining Policy'
                     : isWorkspaceCategory
                     ? 'Workspace Highlights & Floor Access'
+                    : isStudioCategory
+                    ? 'Studio / Podcast Highlights & Acoustic Notes'
                     : isTurfCategory
                     ? 'Pitch Highlights & Ground Rules'
                     : isYogaCategory
@@ -2897,6 +2899,8 @@ export default function ListingEditorPage() {
                   placeholder={
                     isWorkspaceCategory
                       ? "e.g. Ergonomic seating, 1 Gbps dedicated fiber Wi-Fi, soundproof phone booths, 4K smart TV, unlimited specialty coffee, and reception support..."
+                      : isStudioCategory
+                      ? "e.g. Soundproof STC 55+ podcast suite with 4x Shure SM7B mics, Rodecaster Pro II, 4K multi-cam lighting, and on-site audio technician..."
                       : isTurfCategory
                       ? "e.g. FIFA certified 50mm monofilament turf, high-intensity LED floodlights, professional dugout, complimentary match bibs and ball, shower facilities..."
                       : isYogaCategory
@@ -2922,6 +2926,8 @@ export default function ListingEditorPage() {
                       ? '🍽️ Complimentary Table Amenities & Inclusions'
                       : isWorkspaceCategory
                       ? '🏢 Complimentary Workspace Perks & Inclusions'
+                      : isStudioCategory
+                      ? '🎙️ Complimentary Studio Perks & Inclusions'
                       : isTurfCategory
                       ? '⚽ Complimentary / Included Playing Gear'
                       : isYogaCategory
@@ -2939,6 +2945,8 @@ export default function ListingEditorPage() {
                     placeholder={
                       isWorkspaceCategory
                         ? "e.g. 1 Gbps Fiber Wi-Fi, Unlimited Tea & Coffee, Power Backup, Printing Credits"
+                        : isStudioCategory
+                        ? "e.g. Studio Monitoring Headphones, 1 Gbps Fiber Wi-Fi, Green Room Lounge, Bottled Water"
                         : isTurfCategory
                         ? "e.g. 2 Match Balls (Size 5), 14 Team Bibs (Neon Green & Orange), Goalkeeper Gloves"
                         : isYogaCategory
@@ -2982,6 +2990,8 @@ export default function ListingEditorPage() {
                         ? 'Personal Trainer Session, Whey Protein Shake, Pre-Workout Drink, Locker Rental'
                         : isWorkspaceCategory
                           ? 'Additional 4K Monitor, Private Locker, Extra Meeting Credits, Catering / Snacks'
+                        : isStudioCategory
+                          ? 'Pro Audio/Video Technician, 4K Multi-Cam Upgrade, Audio Mixing & Mastering, 3 Reels/Shorts Clips'
                         : isHotel
                           ? 'Homely 3 Meals (Breakfast/Lunch/Dinner), Extra Pillow & Blanket, Covered Parking'
                           : isCamping
@@ -3168,7 +3178,7 @@ export default function ListingEditorPage() {
           </div>
 
           {/* Section 4: Category Details Dynamic Grid */}
-          {!isDining && !isWorkspaceCategory && (
+          {!isDining && !isWorkspaceCategory && !isStudioCategory && (
           <div className="bg-white dark:bg-[#0f1624] rounded-3xl border border-slate-200/90 dark:border-white/10 shadow-sm overflow-hidden transition-all hover:shadow-md">
             <div className="h-1.5 w-full bg-gradient-to-r from-purple-500 via-violet-600 to-indigo-600" />
             <div className="p-6 sm:p-8 space-y-6">
@@ -3270,7 +3280,7 @@ export default function ListingEditorPage() {
               <div
                 className="h-44 w-full relative rounded-xl overflow-hidden bg-cover bg-center bg-slate-800"
                 style={{
-                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
+                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isStudioCategory ? 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
                 }}
               >
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30 pointer-events-none" />
@@ -3305,6 +3315,8 @@ export default function ListingEditorPage() {
                     ? description
                     : (isWorkspaceCategory
                       ? 'High-speed 1 Gbps Wi-Fi, ergonomic seating, power backup, and complimentary beverages.'
+                      : isStudioCategory
+                      ? 'Acoustic soundproof recording room with broadcast mics, mixer & studio support.'
                       : isTurfCategory
                       ? 'FIFA certified astro turf with high-mast floodlights, dugout seating, and match ball gear.'
                       : 'Spacious modern unit featuring premium bedding, clean washroom, and essential hospitality amenities.')}
@@ -3336,6 +3348,25 @@ export default function ListingEditorPage() {
                     <div className="flex items-center gap-1">
                       <span>📶</span>
                       <span>1 Gbps Wi-Fi & Power</span>
+                    </div>
+                  </>
+                ) : isStudioCategory ? (
+                  <>
+                    <div className="flex items-center gap-1">
+                      <Users size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
+                      <span>Max {metadata.maxCapacity || 6} Speakers</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span>🎙️</span>
+                      <span className="truncate">{metadata.floorSize || 'Soundproof Suite'}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span>🎧</span>
+                      <span>{metadata.technicianMode === 'SELF_SERVICE' ? 'Self-Operated' : metadata.technicianMode === 'ADDON' ? 'Tech Optional' : 'Tech Included'}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span>⏱️</span>
+                      <span>Min {metadata.minHours || 1} hr Slot</span>
                     </div>
                   </>
                 ) : isDining ? (
@@ -3552,7 +3583,7 @@ export default function ListingEditorPage() {
                         ₹{basePrice ? Number(basePrice).toLocaleString() : '0'}
                       </span>
                       <span className="text-[10px] text-slate-400">
-                        {isPgOrHostel ? (priceUnit || 'monthly rent (all inclusive)') : isDining ? (priceUnit || 'per reservation') : isTurfCategory ? '/ hour' : isFitnessCategory ? '/ pass' : archetype === 'ACCOMMODATION' ? (priceUnit || '/ night') : archetype === 'ASSET_RENTAL' ? '/ day' : archetype === 'APPOINTMENT' ? '/ consult' : '/ person'}
+                        {isPgOrHostel ? (priceUnit || 'monthly rent (all inclusive)') : isDining ? (priceUnit || 'per reservation') : (isTurfCategory || isStudioCategory || isWorkspaceCategory) ? '/ hour' : isFitnessCategory ? '/ pass' : archetype === 'ACCOMMODATION' ? (priceUnit || '/ night') : archetype === 'ASSET_RENTAL' ? '/ day' : archetype === 'APPOINTMENT' ? '/ consult' : '/ person'}
                       </span>
                     </div>
                   </div>
@@ -3578,7 +3609,7 @@ export default function ListingEditorPage() {
               <div
                 className="h-24 rounded-xl overflow-hidden relative shadow-inner border border-slate-200 dark:border-white/10 bg-cover bg-center"
                 style={{
-                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
+                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isStudioCategory ? 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
                 }}
               >
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent flex items-end p-2.5">
