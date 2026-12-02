@@ -109,13 +109,14 @@ export default function BookingsPage() {
     const curArch = getArchetypeFromCategory(activeBranchCategory || currentMerchant?.archetype || currentMerchant?.category || '') || '';
 
     // Strict Archetype Isolation: Never let resort/hotel accommodation bookings leak into sports/turf, and vice versa
-    if (curArch === 'RENTAL' || curArch === 'FACILITY_HOURLY' || String(curArch) === 'SPORTS') {
-      if (bArch === 'ACCOMMODATION' || bCategory.includes('hotel') || bCategory.includes('resort') || bCategory.includes('villa') || bServiceName.includes('room') || bServiceName.includes('suite') || bServiceName.includes('stay')) {
+    const isWorkspaceOrStudioBooking = Boolean(b.metadata?.workspaceBooking) || /(cowork|co-working|meeting[\s-]?room|boardroom|conference|training|podcast|studio)/i.test(`${bCategory} ${bServiceName}`);
+    if ((curArch === 'RENTAL' || curArch === 'FACILITY_HOURLY' || String(curArch) === 'SPORTS') && !isWorkspaceOrStudioBooking) {
+      if (bArch === 'ACCOMMODATION' || bCategory.includes('hotel') || bCategory.includes('resort') || bCategory.includes('villa') || /\b(hotel room|guest room|suite|stay)\b/i.test(bServiceName)) {
         return false;
       }
     }
     if (curArch === 'ACCOMMODATION') {
-      if (bArch === 'RENTAL' || bArch === 'FACILITY_HOURLY' || bCategory.includes('turf') || bCategory.includes('ground') || bCategory.includes('court') || bServiceName.includes('turf') || bServiceName.includes('pitch')) {
+      if (bArch === 'RENTAL' || bArch === 'FACILITY_HOURLY' || /\b(turf|ground|court|pitch)\b/i.test(`${bCategory} ${bServiceName}`)) {
         return false;
       }
     }
@@ -1703,23 +1704,43 @@ export default function BookingsPage() {
               {/* 7-A. STUDIO FLOOR BOOKING DETAILS */}
               {(selectedBooking.metadata as any)?.studioBooking && (() => {
                 const st = (selectedBooking.metadata as any).studioBooking;
+                const isPodStudio = Boolean(
+                  (selectedBooking.category || '').toLowerCase().includes('podcast') ||
+                  (currentMerchant?.category || '').toLowerCase().includes('podcast') ||
+                  ['AUDIO_PODCAST', 'VIDEO_PODCAST', 'RECORDING_BOOTH', 'MIXING_SUITE'].includes(st.studioType)
+                );
                 const modeLabel =
                   st.bookingMode === 'FULL_DAY'
                     ? 'Full-Day Buyout (8h)'
-                    : st.bookingMode === 'PER_PHOTO'
-                      ? `Per-Photo (${st.photoCount || 10} Photos)`
-                      : st.bookingMode === 'UNLIMITED_PHOTOS'
-                        ? `Unlimited Photos (${st.hours}h)`
-                        : `Hourly Lease (${st.hours}h)`;
+                    : st.bookingMode === 'HALF_DAY'
+                      ? 'Half-Day Block (4h)'
+                      : st.bookingMode === 'PER_PHOTO'
+                        ? `Per-Photo (${st.photoCount || 10} Photos)`
+                        : st.bookingMode === 'UNLIMITED_PHOTOS'
+                          ? `Unlimited Photos (${st.hours}h)`
+                          : `Hourly Slot (${st.hours}h)`;
+                const typeText =
+                  st.studioType === 'AUDIO_PODCAST' ? 'Audio Podcast Room'
+                  : st.studioType === 'VIDEO_PODCAST' ? 'Video Podcast Suite'
+                  : st.studioType === 'RECORDING_BOOTH' ? 'Soundproof Recording Booth'
+                  : st.studioType === 'MIXING_SUITE' ? 'Mixing & Mastering Suite'
+                  : st.studioType === 'DANCE' ? 'Dance Floor'
+                  : st.studioType === 'MULTIPURPOSE' ? 'Multipurpose'
+                  : isPodStudio ? 'Podcast Studio' : 'Photography Floor';
+                const addonsList = Array.isArray(st.addons) && st.addons.length > 0
+                  ? st.addons
+                  : Array.isArray(selectedBooking.selectedAddons) && selectedBooking.selectedAddons.length > 0
+                    ? selectedBooking.selectedAddons
+                    : st.addonGear?.name ? [st.addonGear] : [];
                 return (
                 <div className="p-5 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="text-sm font-black text-[#0a3161] dark:text-sky-400 block">
-                        📸 Studio Floor Lease Details
+                        {isPodStudio ? '🎙️ Podcast & Recording Lease Details' : '📸 Studio Floor Lease Details'}
                       </span>
                       <span className="text-xs font-bold text-text-primary">
-                        {st.floorName} ({st.studioType === 'DANCE' ? 'Dance Floor' : st.studioType === 'MULTIPURPOSE' ? 'Multipurpose' : 'Photography Floor'})
+                        {st.floorName} ({typeText})
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1732,34 +1753,52 @@ export default function BookingsPage() {
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand">
-                      <span className="text-[10px] font-bold text-text-muted uppercase block">Crew &amp; Rate</span>
-                      <p className="font-bold text-text-primary mt-0.5">
-                        👥 {st.crewSize} people • {st.bookingMode === 'HOURLY' || !st.bookingMode ? `₹${st.hourlyRate}/hr × ${st.hours}h` : modeLabel}
+                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand space-y-1">
+                      <span className="text-[10px] font-bold text-text-muted uppercase block">
+                        {isPodStudio ? 'Speakers, Format & Rate' : 'Crew & Rate'}
+                      </span>
+                      <p className="font-bold text-text-primary">
+                        👥 {st.crewSize} {isPodStudio ? 'Speakers/Guests' : 'people'} • {st.bookingMode === 'HOURLY' || !st.bookingMode ? `₹${st.hourlyRate}/hr × ${st.hours}h` : modeLabel}
                       </p>
-                      {Number(st.extraCrewFee || 0) > 0 && (
-                        <p className="text-[11px] text-amber-600 dark:text-amber-400 font-bold mt-0.5">
-                          + Extra Dancer / Crew Fee: ₹{Number(st.extraCrewFee).toLocaleString()}
+                      {(st.recordingFormat || st.technicianMode) && (
+                        <p className="text-[11px] text-indigo-600 dark:text-indigo-300 font-semibold">
+                          {[st.recordingFormat, st.technicianMode].filter(Boolean).join(' • ')}
                         </p>
                       )}
-                      {st.addonGear?.name && (
-                        <p className="text-[11px] text-[#ff6325] font-bold mt-0.5">
-                          + Add-on: {st.addonGear.name} (₹{st.addonGear.price})
+                      {Number(st.extraCrewFee || 0) > 0 && (
+                        <p className="text-[11px] text-amber-600 dark:text-amber-400 font-bold">
+                          + Extra Guest / Crew Fee: ₹{Number(st.extraCrewFee).toLocaleString()}
                         </p>
                       )}
                     </div>
-                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand">
-                      <span className="text-[10px] font-bold text-text-muted uppercase block">Contact &amp; Purpose</span>
-                      <p className="font-bold text-text-primary mt-0.5">
-                        {selectedBooking.customerName || 'Client'} • 📞 {st.contactPhone}
+                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand space-y-1">
+                      <span className="text-[10px] font-bold text-text-muted uppercase block">
+                        {isPodStudio ? 'Contact & Show / Episode Notes' : 'Contact & Purpose'}
+                      </span>
+                      <p className="font-bold text-text-primary">
+                        {selectedBooking.customerName || 'Client'} {st.contactPhone ? `• 📞 ${st.contactPhone}` : ''}
                       </p>
-                      {st.shootPurpose && (
-                        <p className="text-[11px] text-text-secondary mt-0.5">
-                          {st.shootPurpose}
+                      {(st.shootPurpose || selectedBooking.notes) && (
+                        <p className="text-[11px] text-text-secondary">
+                          {st.shootPurpose || selectedBooking.notes}
                         </p>
                       )}
                     </div>
                   </div>
+                  {addonsList.length > 0 && (
+                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand">
+                      <span className="text-[10px] font-bold text-text-muted uppercase block mb-1.5">
+                        {isPodStudio ? 'Selected Gear, Engineer & Editing Add-ons' : 'Selected Add-ons'}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {addonsList.map((ad: any, idx: number) => (
+                          <span key={idx} className="px-2.5 py-1 rounded-full bg-[#ff6325]/10 text-[#ff6325] text-[11px] font-bold">
+                            + {ad.name} (₹{Number(ad.price || 0).toLocaleString()})
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
                 );
               })()}

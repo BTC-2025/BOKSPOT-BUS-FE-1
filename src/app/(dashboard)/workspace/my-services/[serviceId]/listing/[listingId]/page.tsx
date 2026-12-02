@@ -601,6 +601,8 @@ export default function ListingEditorPage() {
                     placeholder={
                       isWorkspaceCategory
                         ? "e.g. Open Hot Desk Zone, 10-Seater Glass Boardroom, 50-Seater Conference Hall"
+                        : isStudioCategory
+                        ? "e.g. Soundproof 4-Mic Audio Podcast Suite, 4K Video Podcast Room, Cyclorama Floor"
                         : isDining
                         ? "e.g. Cozy Couple Table (2 Seater), Prime Family Booth (4 Seater), Royal PDR"
                         : isTurfCategory
@@ -1179,6 +1181,425 @@ export default function ListingEditorPage() {
                         />
                       </div>
                     </div>
+                  </div>
+                ) : isStudioCategory ? (
+                  <div className="md:col-span-2 space-y-5">
+                    {(() => {
+                      const isPod = ['podcast', 'recording'].some((k) =>
+                        (categoryDisplayName || '').toLowerCase().includes(k) ||
+                        (category.category || '').toLowerCase().includes(k) ||
+                        (currentMerchant?.category || '').toLowerCase().includes(k)
+                      );
+                      const typePresets = isPod
+                        ? [
+                            { value: 'AUDIO_PODCAST', label: '🎙️ Audio Podcast Room' },
+                            { value: 'VIDEO_PODCAST', label: '🎬 Video Podcast Suite' },
+                            { value: 'RECORDING_BOOTH', label: '🎧 Soundproof Recording Booth' },
+                            { value: 'MIXING_SUITE', label: '🎛️ Mixing & Mastering Suite' },
+                          ]
+                        : [
+                            { value: 'PHOTOGRAPHY', label: '📸 Photography Studio Floor' },
+                            { value: 'DANCE', label: '💃 Dance / Rehearsal Floor' },
+                            { value: 'MULTIPURPOSE', label: '🎬 Multipurpose Production Studio' },
+                          ];
+                      const curType = metadata.studioType || typePresets[0].value;
+                      const isCustomType = curType === 'CUSTOM' || !typePresets.some((p) => p.value === curType);
+                      const floorPresets = ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor', 'Basement Soundproof', 'Top Floor'];
+                      const rawFs = String(metadata.floorSize || '');
+                      const fsParts = rawFs.split('•').map((s: string) => s.trim()).filter(Boolean);
+                      const floorPart = fsParts.find((p: string) => !/sq\.?\s*ft/i.test(p)) || '';
+                      const areaPart = (fsParts.find((p: string) => /sq\.?\s*ft/i.test(p)) || '').replace(/[^\d]/g, '');
+                      const showCustomFloor = isCustomFloor || (Boolean(floorPart) && !floorPresets.includes(floorPart));
+                      const buildStudioSize = (fl: string, ar: string) => {
+                        const cleanAr = ar.replace(/[^\d]/g, '');
+                        return [fl, cleanAr ? `${cleanAr} sq.ft` : ''].filter(Boolean).join(' • ');
+                      };
+                      const stdHr = Number(basePrice || 0);
+                      const stdHalf = Number(metadata.halfDayRate || 0);
+                      const stdFull = Number(metadata.fullDayRate || 0);
+
+                      return (
+                        <>
+                          {/* 1. Room Type, Acoustic Rating & Floor Size */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div className="space-y-1.5">
+                              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                                {isPod ? 'Recording Room Type' : 'Studio Floor Type'} <span className="text-red-500">*</span>
+                              </label>
+                              <select
+                                value={isCustomType ? 'CUSTOM' : curType}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setMetadata({ ...metadata, studioType: val, customStudioType: val === 'CUSTOM' ? (metadata.customStudioType || '') : '' });
+                                }}
+                                className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-semibold text-xs focus:border-[#ff6325] outline-none cursor-pointer"
+                              >
+                                {typePresets.map((p) => (
+                                  <option key={p.value} value={p.value}>{p.label}</option>
+                                ))}
+                                <option value="CUSTOM">+ Custom Room Type...</option>
+                              </select>
+                              {isCustomType && (
+                                <input
+                                  type="text"
+                                  value={metadata.customStudioType ?? (curType !== 'CUSTOM' ? curType : '')}
+                                  onChange={(e) => setMetadata({ ...metadata, studioType: 'CUSTOM', customStudioType: e.target.value })}
+                                  placeholder="e.g. Foley & Voiceover Suite"
+                                  className="w-full mt-1.5 px-3 py-2 rounded-xl border border-[#ff6325]/50 bg-orange-50/30 dark:bg-[#162033] text-xs font-semibold text-slate-900 dark:text-white outline-none"
+                                />
+                              )}
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                                Floor &amp; Area (sq.ft)
+                              </label>
+                              <div className="grid grid-cols-2 gap-2">
+                                {showCustomFloor ? (
+                                  <div className="relative">
+                                    <input
+                                      type="text"
+                                      value={floorPart}
+                                      onChange={(e) => setMetadata({ ...metadata, floorSize: buildStudioSize(e.target.value, areaPart) })}
+                                      placeholder="e.g. Studio Wing B"
+                                      className="w-full pl-3 pr-7 py-3 rounded-2xl border border-[#ff6325]/60 bg-orange-50/30 dark:bg-[#162033] text-slate-900 dark:text-white font-semibold text-xs outline-none"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setIsCustomFloor(false);
+                                        setMetadata({ ...metadata, floorSize: buildStudioSize('', areaPart) });
+                                      }}
+                                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <select
+                                    value={floorPart}
+                                    onChange={(e) => {
+                                      const v = e.target.value;
+                                      if (v === 'CUSTOM') {
+                                        setIsCustomFloor(true);
+                                        setMetadata({ ...metadata, floorSize: buildStudioSize('', areaPart) });
+                                      } else {
+                                        setMetadata({ ...metadata, floorSize: buildStudioSize(v, areaPart) });
+                                      }
+                                    }}
+                                    className="w-full px-3 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-semibold text-xs outline-none cursor-pointer"
+                                  >
+                                    <option value="">Select Floor</option>
+                                    {floorPresets.map((fp) => (
+                                      <option key={fp} value={fp}>{fp}</option>
+                                    ))}
+                                    <option value="CUSTOM">+ Custom Zone...</option>
+                                  </select>
+                                )}
+                                <div className="relative">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={areaPart}
+                                    onChange={(e) => setMetadata({ ...metadata, floorSize: buildStudioSize(floorPart, e.target.value) })}
+                                    placeholder="400"
+                                    className="w-full pl-3 pr-10 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-bold text-xs outline-none"
+                                  />
+                                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 pointer-events-none">sq.ft</span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                                {isPod ? 'Soundproofing & Mic Count' : 'Acoustic / Lighting Spec'}
+                              </label>
+                              <input
+                                type="text"
+                                value={metadata.acousticSpecs || ''}
+                                onChange={(e) => setMetadata({ ...metadata, acousticSpecs: e.target.value })}
+                                placeholder={isPod ? 'e.g. STC 55+ Soundproof • 4 × Shure SM7B' : 'e.g. Cyclorama Wall • Godox Pro Strobes'}
+                                className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-semibold text-xs focus:border-[#ff6325] outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          {/* 2. Hourly Pricing, Min Hours, Half-Day & Full-Day */}
+                          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase">Hourly Rate (₹ / hr) *</label>
+                              <input
+                                type="number"
+                                min="0"
+                                value={basePrice}
+                                onChange={(e) => setBasePrice(e.target.value)}
+                                placeholder="e.g. 1800"
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-black text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-slate-500 uppercase">Min Hours</label>
+                              <select
+                                value={Number(metadata.minHours || 1)}
+                                onChange={(e) => setMetadata({ ...metadata, minHours: Number(e.target.value) || 1 })}
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325] cursor-pointer"
+                              >
+                                <option value={1}>1 Hour</option>
+                                <option value={2}>2 Hours</option>
+                                <option value={3}>3 Hours</option>
+                                <option value={4}>4 Hours</option>
+                              </select>
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-slate-500 uppercase">Half-Day (₹ / 4h Opt.)</label>
+                              <input
+                                type="number"
+                                min="0"
+                                value={metadata.halfDayRate || ''}
+                                onChange={(e) => setMetadata({ ...metadata, halfDayRate: Math.max(0, Number(e.target.value) || 0) })}
+                                placeholder="e.g. 6400"
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-slate-500 uppercase">Full-Day (₹ / 8h Opt.)</label>
+                              <input
+                                type="number"
+                                min="0"
+                                value={metadata.fullDayRate || ''}
+                                onChange={(e) => setMetadata({ ...metadata, fullDayRate: Math.max(0, Number(e.target.value) || 0) })}
+                                placeholder="e.g. 11500"
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                              />
+                            </div>
+                          </div>
+
+                          {/* 3. Capacity, Extra Guest Fee, Technician & Recording Format */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div className="space-y-1.5">
+                              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                                {isPod ? 'Max Speakers / Guests *' : 'Max Crew Capacity *'}
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                value={metadata.maxCapacity ?? 6}
+                                onChange={(e) => setMetadata({ ...metadata, maxCapacity: Math.max(1, Number(e.target.value) || 1) })}
+                                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-sm font-black text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                                {isPod ? 'Base Included Speakers' : 'Base Included Crew'}
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                value={metadata.baseIncludedCrew ?? 4}
+                                onChange={(e) => setMetadata({ ...metadata, baseIncludedCrew: Math.max(1, Number(e.target.value) || 1) })}
+                                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                                Extra Guest Fee (₹ / person / hr)
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                value={metadata.extraCrewFeePerHr ?? ''}
+                                onChange={(e) => setMetadata({ ...metadata, extraCrewFeePerHr: Math.max(0, Number(e.target.value) || 0) })}
+                                placeholder="e.g. 250 (0 = None)"
+                                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                              />
+                            </div>
+                          </div>
+
+                          {/* 4. Audio Technician Support, Recording Format & Setup Fee */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase">
+                                {isPod ? 'Audio Technician Support' : 'Studio Technician Support'}
+                              </label>
+                              <select
+                                value={metadata.technicianMode || 'INCLUDED'}
+                                onChange={(e) => setMetadata({ ...metadata, technicianMode: e.target.value })}
+                                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325] cursor-pointer"
+                              >
+                                <option value="INCLUDED">🎧 Technician Included in Rate</option>
+                                <option value="ADDON">🎛️ Optional Technician Add-on</option>
+                                <option value="SELF_SERVICE">🎚️ Self-Operated (Pre-configured)</option>
+                              </select>
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase">
+                                Default Recording Format
+                              </label>
+                              <select
+                                value={metadata.recordingFormat || (isPod ? 'AUDIO_VIDEO' : 'PHOTO_VIDEO')}
+                                onChange={(e) => setMetadata({ ...metadata, recordingFormat: e.target.value })}
+                                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325] cursor-pointer"
+                              >
+                                {isPod ? (
+                                  <>
+                                    <option value="AUDIO_ONLY">🎙️ Audio Only (Multitrack WAV)</option>
+                                    <option value="AUDIO_VIDEO">🎬 Audio + 4K Multi-Cam Video</option>
+                                    <option value="LIVESTREAM">📡 Live Stream / Remote Guest Ready</option>
+                                  </>
+                                ) : (
+                                  <>
+                                    <option value="PHOTO_VIDEO">📸 Photography &amp; Video Production</option>
+                                    <option value="DANCE_REHEARSAL">💃 Dance / Music Rehearsal</option>
+                                  </>
+                                )}
+                              </select>
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-slate-500 uppercase">
+                                Setup / Cleanup Fee (₹ Optional)
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                value={metadata.cleaningFee ?? ''}
+                                onChange={(e) => setMetadata({ ...metadata, cleaningFee: Math.max(0, Number(e.target.value) || 0) })}
+                                placeholder="e.g. 0 or 500"
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                              />
+                            </div>
+                          </div>
+
+                          {/* 5. Promotional Offer & Discount */}
+                          <div className="p-4 rounded-2xl bg-gradient-to-br from-orange-50/80 to-rose-50/50 dark:from-orange-950/20 dark:to-rose-950/10 border border-orange-200/80 dark:border-orange-500/20 space-y-3">
+                            <div>
+                              <span className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+                                🏷️ Promotional Offer &amp; Discount <span className="text-[10px] font-semibold text-slate-500 normal-case">(Optional)</span>
+                              </span>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                Enter a lower offer price than your standard rate above — customer sees strikethrough + % OFF.
+                              </p>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                              {stdHr > 0 && (() => {
+                                const off = Number(metadata.hourlyOfferRate || 0);
+                                const valid = off > 0 && off < stdHr;
+                                const pct = valid ? Math.round(((stdHr - off) / stdHr) * 100) : 0;
+                                return (
+                                  <div className="space-y-1">
+                                    <label className="flex items-center justify-between text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">
+                                      <span>Hourly Offer (₹)</span>
+                                      {valid && <span className="text-emerald-600 font-black">-{pct}% OFF</span>}
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      value={metadata.hourlyOfferRate || ''}
+                                      onChange={(e) => setMetadata({ ...metadata, hourlyOfferRate: Math.max(0, Number(e.target.value) || 0) })}
+                                      placeholder={`e.g. ${Math.round(stdHr * 0.85)} (< ₹${stdHr})`}
+                                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                    />
+                                  </div>
+                                );
+                              })()}
+                              {stdHalf > 0 && (() => {
+                                const off = Number(metadata.halfDayOfferRate || 0);
+                                const valid = off > 0 && off < stdHalf;
+                                const pct = valid ? Math.round(((stdHalf - off) / stdHalf) * 100) : 0;
+                                return (
+                                  <div className="space-y-1">
+                                    <label className="flex items-center justify-between text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">
+                                      <span>Half-Day Offer (₹)</span>
+                                      {valid && <span className="text-emerald-600 font-black">-{pct}% OFF</span>}
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      value={metadata.halfDayOfferRate || ''}
+                                      onChange={(e) => setMetadata({ ...metadata, halfDayOfferRate: Math.max(0, Number(e.target.value) || 0) })}
+                                      placeholder={`e.g. ${Math.round(stdHalf * 0.85)} (< ₹${stdHalf})`}
+                                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                    />
+                                  </div>
+                                );
+                              })()}
+                              {stdFull > 0 && (() => {
+                                const off = Number(metadata.fullDayOfferRate || 0);
+                                const valid = off > 0 && off < stdFull;
+                                const pct = valid ? Math.round(((stdFull - off) / stdFull) * 100) : 0;
+                                return (
+                                  <div className="space-y-1">
+                                    <label className="flex items-center justify-between text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">
+                                      <span>Full-Day Offer (₹)</span>
+                                      {valid && <span className="text-emerald-600 font-black">-{pct}% OFF</span>}
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      value={metadata.fullDayOfferRate || ''}
+                                      onChange={(e) => setMetadata({ ...metadata, fullDayOfferRate: Math.max(0, Number(e.target.value) || 0) })}
+                                      placeholder={`e.g. ${Math.round(stdFull * 0.85)} (< ₹${stdFull})`}
+                                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                    />
+                                  </div>
+                                );
+                              })()}
+                              <div className="space-y-1">
+                                <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">
+                                  Deal Label / Offer Badge
+                                </label>
+                                <input
+                                  type="text"
+                                  value={offerBadge}
+                                  onChange={(e) => setOfferBadge(e.target.value)}
+                                  placeholder="e.g. Creator Launch Deal"
+                                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* 6. Included Gear, File Delivery & Rules */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div className="space-y-1.5">
+                              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                                {isPod ? 'Included Mics, Mixers & Gear' : 'Included Studio Gear'}
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={metadata.includedGear || ''}
+                                onChange={(e) => setMetadata({ ...metadata, includedGear: e.target.value })}
+                                placeholder={isPod ? 'e.g. 4x Shure SM7B, Rodecaster Pro II, Headphones, Acoustic Panels' : 'e.g. 2x Godox Strobes, Cyclorama Wall, Bluetooth PA'}
+                                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white text-xs font-medium focus:border-[#ff6325] outline-none"
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                                File Delivery &amp; Turnaround
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={metadata.fileDeliveryPolicy || ''}
+                                onChange={(e) => setMetadata({ ...metadata, fileDeliveryPolicy: e.target.value })}
+                                placeholder="e.g. Instant raw WAV/MP4 offload to client SSD or cloud link within 24 hrs"
+                                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white text-xs font-medium focus:border-[#ff6325] outline-none"
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                                Studio Rules &amp; Overtime Policy
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={metadata.studioRules || ''}
+                                onChange={(e) => setMetadata({ ...metadata, studioRules: e.target.value })}
+                                placeholder="e.g. 15 mins setup buffer, no outside shoes on acoustic floor, overtime billed per 30 mins"
+                                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white text-xs font-medium focus:border-[#ff6325] outline-none"
+                              />
+                            </div>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 ) : isDining ? (
                   <div className="md:col-span-2 space-y-5">
@@ -1956,8 +2377,8 @@ export default function ListingEditorPage() {
                     </div>
                   </div>
 
-                  {/* Rent Cadence / Price Unit & Refundable Deposit Inputs (Hidden for Dining, Salon, Fitness, Yoga & Workspace since they have dedicated pricing fields) */}
-                  {!isDining && !isSalonCategory && !isFitnessCategory && !isYogaCategory && !isWorkspaceCategory && (
+                  {/* Rent Cadence / Price Unit & Refundable Deposit Inputs (Hidden for Dining, Salon, Fitness, Yoga, Workspace & Studio/Podcast) */}
+                  {!isDining && !isSalonCategory && !isFitnessCategory && !isYogaCategory && !isWorkspaceCategory && !isStudioCategory && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-200 dark:border-white/10">
                       <div>
                         <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
@@ -2019,6 +2440,8 @@ export default function ListingEditorPage() {
                         ? 'Dining Table Atmosphere Tagline'
                         : isWorkspaceCategory
                         ? 'Workspace Atmosphere Tagline'
+                        : isStudioCategory
+                        ? 'Studio / Podcast Room Tagline'
                         : isTurfCategory
                         ? 'Arena / Pitch Banner Tagline'
                         : isYogaCategory
@@ -2036,6 +2459,8 @@ export default function ListingEditorPage() {
                           ? "e.g. Candlelit Starlit Dinner, Sunset Bistro Vibes, Royal Heritage Dining"
                           : isWorkspaceCategory
                             ? "e.g. High-Speed 1 Gbps Lounge, Ergonomic Seating & Executive Boardrooms"
+                          : isStudioCategory
+                            ? "e.g. Acoustic STC 55+ Soundproof Suite • Shure SM7B & 4K Multi-Cam"
                           : isTurfCategory 
                             ? "e.g. Premier FIFA 7v7 Astro Arena, Floodlit Night Tournament Pitch" 
                             : isYogaCategory
@@ -2055,6 +2480,8 @@ export default function ListingEditorPage() {
                         ? "Custom promotional caption overlaid onto the table card's atmospheric dining banner."
                         : isWorkspaceCategory
                           ? "Custom caption overlaid onto the workspace card's showcase banner."
+                        : isStudioCategory
+                          ? "Custom caption overlaid onto the studio / podcast card's showcase banner."
                         : isTurfCategory 
                           ? "Custom promotional caption overlaid onto the turf card's showcase banner." 
                           : "Custom caption overlaid onto the room card's atmospheric getaway banner."}

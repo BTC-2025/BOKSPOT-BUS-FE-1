@@ -108,7 +108,7 @@ export default function DashboardPage() {
   ].join(' ').toLowerCase();
   const mArchLower = (currentMerchant.archetype || '').toLowerCase();
 
-  const isWorkspaceBranch = /(cowork|co-working|meeting[\s-]?room|conference|training[\s-]?room|office[\s-]?space|hot[\s-]?desk)/i.test(branchMatchText);
+  const isWorkspaceBranch = /(cowork|co-working|meeting[\s-]?room|conference|\btraining\b|office[\s-]?space|hot[\s-]?desk)/i.test(branchMatchText);
   const isStudioBranch = !isWorkspaceBranch && /(studio|podcast|jam[\s-]?room|photography|recording)/i.test(branchMatchText);
   const isHealthcareBranch = /(doctor|clinic|dental|hospital|healthcare|opd|medical|physician)/i.test(branchMatchText) || mArchLower === 'healthcare';
   const isHomeCallBranch = /(electrician|plumber|cleaning|ac-service|ac-repair|technician|appliance|pest|carpenter|painting|babysitting|elder-care|home-service)/i.test(branchMatchText) || mArchLower === 'homecall' || mArchLower === 'home_call' || mArchLower === 'careservices' || mArchLower === 'trade';

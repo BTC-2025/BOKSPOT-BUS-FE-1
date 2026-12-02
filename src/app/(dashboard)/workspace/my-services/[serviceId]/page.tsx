@@ -348,27 +348,6 @@ export default function ServiceListingsPage() {
                     whatsIncluded: '',
                     description: ''
                   } as any);
-                } else if (isStudio) {
-                  setEditingTreatment({
-                    id: `studio-${Date.now()}`,
-                    name: '',
-                    price: 1200,
-                    active: true,
-                    duration: 60,
-                    salonCategory: 'PHOTOGRAPHY',
-                    genderTarget: 'ALL',
-                    serviceMode: 'IN_SALON',
-                    studioType: 'PHOTOGRAPHY',
-                    minHours: 2,
-                    floorSize: '1200 sq.ft',
-                    maxCapacity: 10,
-                    cleaningFee: 0,
-                    includedGear: '',
-                    studioRules: '',
-                    addonGearName: '',
-                    addonGearPrice: 0,
-                    description: ''
-                  } as any);
                 } else {
                   router.push(`/workspace/my-services/${serviceId}/listing/new`);
                 }
@@ -955,28 +934,6 @@ export default function ServiceListingsPage() {
                       description: list.description || '',
                       active: list.active !== false
                     } as any);
-                  } else if (isStudio) {
-                    setEditingTreatment({
-                      id: list.id,
-                      name: list.name || '',
-                      salonCategory: (list.metadata as any)?.studioType || 'PHOTOGRAPHY',
-                      genderTarget: 'ALL',
-                      serviceMode: 'IN_SALON',
-                      studioType: (list.metadata as any)?.studioType || 'PHOTOGRAPHY',
-                      minHours: Number((list.metadata as any)?.minHours) || 2,
-                      floorSize: (list.metadata as any)?.floorSize || '1200 sq.ft',
-                      maxCapacity: Number((list.metadata as any)?.maxCapacity) || 10,
-                      cleaningFee: Number((list.metadata as any)?.cleaningFee) || 0,
-                      includedGear: (list.metadata as any)?.includedGear || '',
-                      studioRules: (list.metadata as any)?.studioRules || '',
-                      addonGearName: (list.metadata as any)?.addonGearName || '',
-                      addonGearPrice: Number((list.metadata as any)?.addonGearPrice) || 0,
-                      studioAddons: Array.isArray((list.metadata as any)?.addons) ? (list.metadata as any).addons : ((list.metadata as any)?.addonGearName ? [{ name: (list.metadata as any).addonGearName, price: Number((list.metadata as any).addonGearPrice) || 0, billingMode: 'FLAT' }] : []),
-                      duration: Number(list.duration) || 60,
-                      price: Number(list.price) || 1200,
-                      description: list.description || '',
-                      active: list.active !== false
-                    } as any);
                   } else {
                     router.push(`/workspace/my-services/${serviceId}/listing/${list.id}`);
                   }
@@ -1243,27 +1200,6 @@ export default function ServiceListingsPage() {
                       materials: 'CHARGED_SEPARATELY',
                       serviceGuarantee: 'NONE',
                       whatsIncluded: '',
-                      description: ''
-                    } as any);
-                  } else if (isStudio) {
-                    setEditingTreatment({
-                      id: `studio-${Date.now()}`,
-                      name: '',
-                      price: 1200,
-                      active: true,
-                      duration: 60,
-                      salonCategory: 'PHOTOGRAPHY',
-                      genderTarget: 'ALL',
-                      serviceMode: 'IN_SALON',
-                      studioType: 'PHOTOGRAPHY',
-                      minHours: 2,
-                      floorSize: '1200 sq.ft',
-                      maxCapacity: 10,
-                      cleaningFee: 0,
-                      includedGear: '',
-                      studioRules: '',
-                      addonGearName: '',
-                      addonGearPrice: 0,
                       description: ''
                     } as any);
                   } else {
@@ -2513,7 +2449,7 @@ export default function ServiceListingsPage() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <span>🕒 Manage {isWorkspace ? 'Workspace & Room Slots' : isStudio ? `${displayName} Slots` : isDoctorClinic ? 'Doctor & Clinic Slots' : 'Salon & Spa Slots'}</span>
+                  <span>🕒 Manage {isWorkspace ? 'Workspace & Room Slots' : isStudio ? ((displayName || '').toLowerCase().includes('podcast') ? 'Podcast & Recording Room Slots' : `${displayName} Slots`) : isDoctorClinic ? 'Doctor & Clinic Slots' : 'Salon & Spa Slots'}</span>
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Set operating hours, interval, breakfast/lunch breaks, and block slots for 1 or multiple days at once.
@@ -2567,24 +2503,34 @@ export default function ServiceListingsPage() {
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
                 />
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 relative z-10">
                 {[
                   { label: 'Today', days: 0 },
                   { label: '2 Days', days: 1 },
                   { label: '7 Days', days: 6 },
-                ].map(p => (
-                  <button
-                    key={p.label}
-                    type="button"
-                    onClick={() => {
-                      setSlotFromDate(todayIso);
-                      setSlotToDate(new Date(Date.now() + p.days * 86400000).toISOString().split('T')[0]);
-                    }}
-                    className="flex-1 py-2 rounded-xl bg-white dark:bg-[#0f1624] border border-slate-200 dark:border-white/10 hover:border-[#ff6325] text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
-                  >
-                    {p.label}
-                  </button>
-                ))}
+                ].map(p => {
+                  const baseDate = new Date();
+                  baseDate.setDate(baseDate.getDate() + p.days);
+                  const targetToDate = `${baseDate.getFullYear()}-${String(baseDate.getMonth() + 1).padStart(2, '0')}-${String(baseDate.getDate()).padStart(2, '0')}`;
+                  const isActivePreset = slotFromDate === todayIso && slotToDate === targetToDate;
+                  return (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => {
+                        setSlotFromDate(todayIso);
+                        setSlotToDate(targetToDate);
+                      }}
+                      className={`flex-1 py-2 rounded-xl border text-[11px] font-bold cursor-pointer transition-all ${
+                        isActivePreset
+                          ? 'bg-[#ff6325] text-white border-[#ff6325] shadow-sm'
+                          : 'bg-white dark:bg-[#0f1624] border-slate-200 dark:border-white/10 hover:border-[#ff6325] text-slate-700 dark:text-slate-200'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -2633,7 +2579,7 @@ export default function ServiceListingsPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isFitnessOrYoga ? 'Batch Capacity' : isDoctorClinic ? 'Consultation Rooms' : isStudio ? 'Studio Floors' : isWorkspace ? 'Desks / Rooms' : 'Chairs / Rooms'}</label>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isFitnessOrYoga ? 'Batch Capacity' : isDoctorClinic ? 'Consultation Rooms' : isStudio ? ((displayName || '').toLowerCase().includes('podcast') ? 'Recording Rooms' : 'Studio Floors') : isWorkspace ? 'Desks / Rooms' : 'Chairs / Rooms'}</label>
                 <input
                   type="number"
                   min={1}
