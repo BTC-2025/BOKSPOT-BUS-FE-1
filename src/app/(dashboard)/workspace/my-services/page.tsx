@@ -202,12 +202,11 @@ export default function WorkspacePage() {
 
   // Filter services strictly by Active Branch and category isolation
   let merchantServices = services.filter(s => {
-    // If explicitly tagged with branchId and doesn't match active branch, but allow generic merchant services without strict branchId
-    if (s.branchId && activeBranch?.id && s.branchId !== activeBranch.id) {
-      // If service is category-level for current merchant without branch-specific overrides, let it display
-      if (!s.metadata?.branchId && s.category === activeBranch.category) {
-        // allow
-      } else {
+    // Only filter by branchId when the merchant actually has multiple branches;
+    // single-branch merchants (or synthesized main branch) should always see their services.
+    if (effectiveBranches.length > 1 && s.branchId && activeBranch?.id && s.branchId !== activeBranch.id) {
+      const isMainAlias = activeBranch.isMainBranch && (s.branchId === 'main-branch' || s.branchId === 'main');
+      if (!isMainAlias && !(!s.metadata?.branchId && s.category === activeBranch.category)) {
         return false;
       }
     }

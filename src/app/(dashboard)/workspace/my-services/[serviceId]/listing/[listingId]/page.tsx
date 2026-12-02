@@ -414,6 +414,11 @@ export default function ListingEditorPage() {
       duration: 30, // Default duration
       metadata: {
         ...metadata,
+        ...(isStudioCategory ? {
+          maxCapacity: Number(metadata.maxCapacity || 6),
+          baseIncludedCrew: Number(metadata.baseIncludedCrew || 4),
+          extraCrewFeePerHr: Number(metadata.extraCrewFeePerHr || 0),
+        } : {}),
         ...(isWorkspaceCategory ? {
           workspaceType: metadata.workspaceType === 'CUSTOM'
             ? (metadata.customWorkspaceType?.trim() || 'Custom Space')
@@ -495,8 +500,12 @@ export default function ListingEditorPage() {
       }
     }
 
-    // Trigger update in background without blocking UI navigation
-    updateService(updatedCategory);
+    // Wait for backend sync so Customer App immediately sees the updated values
+    try {
+      await updateService(updatedCategory);
+    } finally {
+      setIsSaving(false);
+    }
     router.push(`/workspace/my-services/${serviceId}`);
   };
 
@@ -1378,27 +1387,42 @@ export default function ListingEditorPage() {
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div className="space-y-1.5">
                               <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                                {isPod ? 'Max Speakers / Guests *' : 'Max Crew Capacity *'}
+                                {isPod ? 'Max Guests Allowed *' : 'Max Crew Capacity *'}
                               </label>
                               <input
                                 type="number"
                                 min="1"
                                 value={metadata.maxCapacity ?? 6}
-                                onChange={(e) => setMetadata({ ...metadata, maxCapacity: Math.max(1, Number(e.target.value) || 1) })}
+                                onChange={(e) => setMetadata({ ...metadata, maxCapacity: e.target.value === '' ? '' : Math.max(1, Number(e.target.value)) })}
+                                onBlur={() => {
+                                  if (!metadata.maxCapacity || Number(metadata.maxCapacity) < 1) {
+                                    setMetadata({ ...metadata, maxCapacity: 6 });
+                                  }
+                                }}
                                 className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-sm font-black text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
                               />
                             </div>
                             <div className="space-y-1.5">
                               <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                                {isPod ? 'Base Included Speakers' : 'Base Included Crew'}
+                                {isPod ? 'Base Included Guests' : 'Base Included Crew'}
                               </label>
                               <input
                                 type="number"
                                 min="1"
                                 value={metadata.baseIncludedCrew ?? 4}
-                                onChange={(e) => setMetadata({ ...metadata, baseIncludedCrew: Math.max(1, Number(e.target.value) || 1) })}
+                                onChange={(e) => setMetadata({ ...metadata, baseIncludedCrew: e.target.value === '' ? '' : Math.max(1, Number(e.target.value)) })}
+                                onBlur={() => {
+                                  if (!metadata.baseIncludedCrew || Number(metadata.baseIncludedCrew) < 1) {
+                                    setMetadata({ ...metadata, baseIncludedCrew: 4 });
+                                  }
+                                }}
                                 className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
                               />
+                              {Number(metadata.baseIncludedCrew || 0) > Number(metadata.maxCapacity || 0) && Number(metadata.maxCapacity || 0) > 0 && (
+                                <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                                  ⚠️ Base Included ({metadata.baseIncludedCrew}) exceeds Max Guests ({metadata.maxCapacity}). Increase Max Guests to allow extra guests.
+                                </p>
+                              )}
                             </div>
                             <div className="space-y-1.5">
                               <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
@@ -3354,7 +3378,7 @@ export default function ListingEditorPage() {
                   <>
                     <div className="flex items-center gap-1">
                       <Users size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
-                      <span>Max {metadata.maxCapacity || 6} Speakers</span>
+                      <span>Max {metadata.maxCapacity || 6} Guests</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <span>🎙️</span>
