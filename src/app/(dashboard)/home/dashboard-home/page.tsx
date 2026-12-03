@@ -130,8 +130,11 @@ export default function DashboardPage() {
 
   const isGymBranch = !isYogaBranch && /(gym|fitness|workout|crossfit)/i.test(branchMatchText);
 
+  const isPetGroomingBranch = /(pet[\s-]?groom|pet[\s-]?spa|dog[\s-]?groom|cat[\s-]?groom)/i.test(branchMatchText) ||
+    (services || []).some((s: any) => /pet[\s-]?groom/i.test(`${s.category || ''} ${s.name || ''}`));
+
   const isSalonBranch = (() => {
-    if (isWorkspaceBranch || isStudioBranch || isHealthcareBranch || isHomeCallBranch || isDiningBranch || isEventsBranch || isAssetRentalBranch) return false;
+    if (isWorkspaceBranch || isStudioBranch || isHealthcareBranch || isHomeCallBranch || isDiningBranch || isEventsBranch || isAssetRentalBranch || isPetGroomingBranch) return false;
     const salonRegex = /\b(salon|spa|beauty|wellness|grooming)\b/i;
     const hasSalonSvc = (services || []).some((s: any) =>
       salonRegex.test(s.category || '') || salonRegex.test(s.name || '')
@@ -141,7 +144,7 @@ export default function DashboardPage() {
 
   // Comprehensive check for Sports / Turf across active branch and merchant profile (only when not a specialized non-turf vertical)
   const isTurfBranch = (() => {
-    if (isWorkspaceBranch || isStudioBranch || isHealthcareBranch || isHomeCallBranch || isDiningBranch || isEventsBranch || isAssetRentalBranch || isHostelBranch || isCampingBranch || isYogaBranch || isGymBranch || isSalonBranch) {
+    if (isWorkspaceBranch || isStudioBranch || isHealthcareBranch || isHomeCallBranch || isDiningBranch || isEventsBranch || isAssetRentalBranch || isHostelBranch || isCampingBranch || isYogaBranch || isGymBranch || isSalonBranch || isPetGroomingBranch) {
       return false;
     }
     const sportsKeywords = ['turf', 'pitch', 'court', 'ground', 'arena', 'football', 'cricket', 'badminton', 'tennis', 'basketball', 'swimming', 'play-arena', 'sport'];
@@ -262,6 +265,14 @@ export default function DashboardPage() {
       emptyTitle: 'No active tents or campsites yet', emptyDesc: 'Add your tents, domes, and campsite pitches in My Services', emptyBtn: '+ Add Tent / Campsite',
       walkInDesc: 'Instant offline pitch assignment for walk-in campers, trekkers, or bonfire bookings.',
       walkInBtn: 'Check-in Walk-in Camper', scanBtn: 'Scan Camper Pass', editBtn: 'Edit Tent & Camp Tariffs',
+    };
+    if (isPetGroomingBranch) return {
+      unitType: 'Grooming Package', kpiBookings: 'GROOMING SESSIONS', kpiCustomers: 'PET PARENTS',
+      queueTitle: 'Live Queue & Pet Appointments', queueCol2: 'Package & Pet Info',
+      invTitle: 'Live Grooming Bay & Package Grid', invSubtitle: 'In-Salon Bays & Doorstep Pet Visits',
+      emptyTitle: 'No active pet grooming packages yet', emptyDesc: 'Add your dog & cat grooming packages and slots in My Services', emptyBtn: '+ Add Grooming Package',
+      walkInDesc: 'Instant offline appointment for walk-in pet parents, bath sessions, or home visits.',
+      walkInBtn: 'Book Walk-in Pet Session', scanBtn: 'Verify Pet Pass QR', editBtn: 'Edit Grooming Packages',
     };
     if (isSalonBranch) return {
       unitType: 'Treatment', kpiBookings: 'APPOINTMENTS', kpiCustomers: 'CLIENTS',

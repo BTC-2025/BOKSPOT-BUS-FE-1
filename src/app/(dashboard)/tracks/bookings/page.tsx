@@ -1868,6 +1868,77 @@ export default function BookingsPage() {
                 );
               })()}
 
+              {/* 7-A3. PET GROOMING APPOINTMENT DETAILS */}
+              {(selectedBooking.metadata as any)?.petGrooming && (() => {
+                const pg = (selectedBooking.metadata as any).petGrooming;
+                const petQty = Number(pg.petCount || 1);
+                return (
+                <div className="p-5 rounded-2xl bg-teal-500/5 border border-teal-500/20 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-sm font-black text-[#0a3161] dark:text-teal-400 block">
+                        🐾 Pet Grooming Appointment Details
+                      </span>
+                      <span className="text-xs font-bold text-text-primary">
+                        {pg.packageName || selectedBooking.serviceName} ({pg.visitMode === 'HOME_VISIT' ? 'Doorstep Home Visit' : 'In-Salon Visit'})
+                      </span>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-teal-500/15 text-teal-700 dark:text-teal-300 font-black text-[10px]">
+                      {pg.date || selectedBooking.date} • {pg.time || selectedBooking.time}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand space-y-1">
+                      <span className="text-[10px] font-bold text-text-muted uppercase block">Pet Profile &amp; Size</span>
+                      <p className="font-bold text-text-primary">
+                        {pg.petType === 'CAT' ? '🐱 Cat' : '🐶 Dog'} • {pg.petSize || 'Small'} ({petQty} {petQty === 1 ? 'Pet' : 'Pets'})
+                      </p>
+                      {(pg.petName || pg.petBreed) && (
+                        <p className="text-[11px] text-teal-700 dark:text-teal-300 font-semibold">
+                          {[pg.petName, pg.petBreed].filter(Boolean).join(' • ')}
+                        </p>
+                      )}
+                      {pg.vaccinationConfirmed && (
+                        <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]">
+                          ✓ Vaccination Confirmed
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand space-y-1">
+                      <span className="text-[10px] font-bold text-text-muted uppercase block">
+                        {pg.visitMode === 'HOME_VISIT' ? 'Pet Parent & Home Address' : 'Pet Parent & Coat Notes'}
+                      </span>
+                      <p className="font-bold text-text-primary">
+                        {selectedBooking.customerName || 'Pet Parent'} {pg.contactPhone ? `• 📞 ${pg.contactPhone}` : ''}
+                      </p>
+                      {pg.visitMode === 'HOME_VISIT' && pg.visitAddress && (
+                        <p className="text-[11px] text-text-primary font-medium p-2 rounded-lg bg-teal-500/10 border border-teal-500/20">
+                          📍 {pg.visitAddress}
+                        </p>
+                      )}
+                      {(pg.coatNotes || selectedBooking.notes) && (
+                        <p className="text-[11px] text-text-secondary">
+                          📝 {pg.coatNotes || selectedBooking.notes}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  {Array.isArray(pg.addons || selectedBooking.selectedAddons) && (pg.addons || selectedBooking.selectedAddons).length > 0 && (
+                    <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand text-xs">
+                      <span className="text-[10px] font-bold text-text-muted uppercase block mb-1.5">Selected Pet Care Add-ons</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(pg.addons || selectedBooking.selectedAddons).map((a: any, idx: number) => (
+                          <span key={idx} className="px-2.5 py-1 rounded-lg bg-teal-500/10 border border-teal-500/25 text-teal-700 dark:text-teal-300 font-bold text-[11px]">
+                            + {a.name || a} {a.price ? `(₹${Number(a.price).toLocaleString()})` : ''}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                );
+              })()}
+
               {/* 7-B. HOME SERVICE DISPATCH DETAILS */}
               {(selectedBooking.metadata as any)?.homeService && (() => {
                 const hs = (selectedBooking.metadata as any).homeService;

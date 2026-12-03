@@ -276,9 +276,9 @@ export default function ListingEditorPage() {
     (category.category || '').toLowerCase().includes('football')
   );
 
-  const isHotel = !isWorkspaceCategory && !isStudioCategory && (
+  const isHotel = !isWorkspaceCategory && !isStudioCategory && !(categoryDisplayName || '').toLowerCase().includes('groom') && !(category.category || '').toLowerCase().includes('groom') && (
     (categoryDisplayName || '').toLowerCase().includes('hotel') ||
-    (categoryDisplayName || '').toLowerCase().includes('room') ||
+    /\broom\b/i.test(categoryDisplayName || '') ||
     (currentMerchant?.category || '').toLowerCase().includes('hotel')
   );
 
@@ -314,8 +314,14 @@ export default function ListingEditorPage() {
     (currentMerchant?.category || '').toLowerCase().includes('restaurant') ||
     Boolean(category.metadata?.isDining);
 
+  const isPetGroomingCategory = !isWorkspaceCategory && !isStudioCategory && (
+    /pet[\s-]?groom|pet[\s-]?spa|dog[\s-]?groom|cat[\s-]?groom/i.test(categoryDisplayName || '') ||
+    /pet[\s-]?groom|pet[\s-]?spa/i.test(category.category || '') ||
+    /pet[\s-]?groom/i.test(currentMerchant?.category || '')
+  );
+
   const salonRegex = /\b(salon|spa|hair|beauty|grooming|wellness)\b/i;
-  const isSalonCategory = !isWorkspaceCategory && !isStudioCategory && (
+  const isSalonCategory = !isWorkspaceCategory && !isStudioCategory && !isPetGroomingCategory && (
     salonRegex.test(categoryDisplayName || '') ||
     salonRegex.test(category.category || '') ||
     salonRegex.test(currentMerchant?.category || '') ||
@@ -352,7 +358,7 @@ export default function ListingEditorPage() {
     isDining ? 'DINING' :
       (isTurfCategory || isWorkspaceCategory) ? 'RENTAL' :
         isAccommodation ? 'ACCOMMODATION' :
-          (isSalonCategory || isFitnessCategory || isYogaCategory) ? 'APPOINTMENT' :
+          (isSalonCategory || isFitnessCategory || isYogaCategory || isPetGroomingCategory) ? 'APPOINTMENT' :
             getArchetypeFromCategory(category?.name) ||
             getArchetypeFromCategory(category?.category) ||
             getArchetypeFromCategory(currentMerchant?.category) ||
@@ -404,16 +410,29 @@ export default function ListingEditorPage() {
       bannerTagline: bannerTagline.trim() || undefined,
       priceUnit: (isWorkspaceCategory && (!priceUnit.trim() || priceUnit === 'monthly rent (all inclusive)'))
         ? ((metadata.workspaceMode || 'SEAT_PASS') === 'SEAT_PASS' ? '/ seat / day' : (parseFloat(basePrice) > 0 ? '/ hr' : Number(metadata.fullDayRate || 0) > 0 ? '/ day' : Number(metadata.weeklyRate || 0) > 0 ? '/ wk' : '/ mo'))
-        : (priceUnit.trim() || (isTurfCategory ? '/ hour' : isAccommodation ? '/ night' : '/ service')),
+        : isPetGroomingCategory
+          ? (priceUnit.trim() && priceUnit !== 'monthly rent (all inclusive)' ? priceUnit.trim() : '/ session')
+          : (priceUnit.trim() || (isTurfCategory ? '/ hour' : isAccommodation ? '/ night' : '/ service')),
       securityDeposit: securityDeposit ? parseFloat(securityDeposit) : undefined,
       isTokenAdvanceEnabled,
       tokenAdvanceAmount: tokenAdvanceAmount ? parseFloat(tokenAdvanceAmount) : undefined,
       foodFacilityProvided,
       foodDeductionAmount: foodDeductionAmount ? parseFloat(foodDeductionAmount) : undefined,
       tenureDiscounts: parsedTenureDiscounts,
-      duration: 30, // Default duration
+      duration: isPetGroomingCategory ? Number(metadata.sessionDuration || 60) : 30, // Default duration
       metadata: {
         ...metadata,
+        ...(isPetGroomingCategory ? {
+          petType: metadata.petType || 'DOG_AND_CAT',
+          visitMode: metadata.visitMode || 'BOTH',
+          sessionDuration: Number(metadata.sessionDuration || 60),
+          vaccinationRequired: metadata.vaccinationRequired !== false,
+          mediumFee: Number(metadata.mediumFee || 0),
+          largeFee: Number(metadata.largeFee || 0),
+          giantFee: Number(metadata.giantFee || 0),
+          homeVisitFee: Number(metadata.homeVisitFee || 0),
+          offerRate: Number(metadata.offerRate || 0),
+        } : {}),
         ...(isStudioCategory ? {
           maxCapacity: Number(metadata.maxCapacity || 6),
           baseIncludedCrew: Number(metadata.baseIncludedCrew || 4),
@@ -530,7 +549,7 @@ export default function ListingEditorPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          {!isCreating && (
+          {!isCreating && !isPetGroomingCategory && !isWorkspaceCategory && !isStudioCategory && !isDining && (
             <button
               type="button"
               onClick={() => router.push(`/workspace/my-services/${serviceId}/listing/${listingId}/slots`)}
@@ -587,7 +606,7 @@ export default function ListingEditorPage() {
                     1. Unit Overview & Pricing
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 1 of {(isDining || isWorkspaceCategory || isStudioCategory) ? 3 : 4}</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 1 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory) ? 3 : 4}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -597,6 +616,8 @@ export default function ListingEditorPage() {
                       ? 'Table / Seating Unit Title'
                       : isTurfCategory
                       ? 'Pitch / Court / Unit Title'
+                      : isPetGroomingCategory
+                      ? 'Grooming Package Title'
                       : isYogaCategory
                       ? 'Batch Discipline & Title'
                       : isFitnessCategory
@@ -616,7 +637,9 @@ export default function ListingEditorPage() {
                         ? "e.g. Cozy Couple Table (2 Seater), Prime Family Booth (4 Seater), Royal PDR"
                         : isTurfCategory
                         ? "e.g. 7-a-side Main Astro Turf A, 5s Cage Pitch B, Box Cricket Arena"
-                        : isYogaCategory
+                        : isPetGroomingCategory
+                      ? 'Grooming Package Title'
+                      : isYogaCategory
                         ? "e.g. Traditional Hatha Yoga Sunrise Batch, Sunset Sound Bath & Meditation"
                         : isFitnessCategory
                         ? "e.g. Full Day Open Gym & Steam Pass, Monthly Unlimited Access"
@@ -1625,6 +1648,193 @@ export default function ListingEditorPage() {
                       );
                     })()}
                   </div>
+                ) : isPetGroomingCategory ? (
+                  <div className="md:col-span-2 space-y-5">
+                    {/* 1. Pet Type, Visit Mode & Session Duration */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Pet Type <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          value={metadata.petType || 'DOG_AND_CAT'}
+                          onChange={(e) => setMetadata({ ...metadata, petType: e.target.value })}
+                          className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-bold text-xs focus:border-[#ff6325] outline-none cursor-pointer"
+                        >
+                          <option value="DOG_AND_CAT">🐾 Dogs &amp; Cats</option>
+                          <option value="DOG">🐶 Dogs Only</option>
+                          <option value="CAT">🐱 Cats Only</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Visit Mode <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          value={metadata.visitMode || 'BOTH'}
+                          onChange={(e) => setMetadata({ ...metadata, visitMode: e.target.value })}
+                          className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-bold text-xs focus:border-[#ff6325] outline-none cursor-pointer"
+                        >
+                          <option value="BOTH">🏥 In-Salon &amp; 🏠 Home Visit</option>
+                          <option value="IN_SALON">🏥 In-Salon Visit Only</option>
+                          <option value="HOME_VISIT">🏠 Doorstep Home Visit Only</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Session Duration
+                        </label>
+                        <select
+                          value={metadata.sessionDuration || 60}
+                          onChange={(e) => setMetadata({ ...metadata, sessionDuration: Number(e.target.value) || 60 })}
+                          className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-bold text-xs focus:border-[#ff6325] outline-none cursor-pointer"
+                        >
+                          <option value={45}>⏱️ 45 Minutes</option>
+                          <option value={60}>⏱️ 60 Minutes (Standard)</option>
+                          <option value={90}>⏱️ 90 Minutes (Full Spa)</option>
+                          <option value={120}>⏱️ 120 Minutes (Double Coat)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* 2. Base Price (Small Pet) & Size-Tier Surcharges */}
+                    <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-3">
+                      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                        Set base rate for Small / Standard pets, plus optional size surcharges &amp; doorstep travel fee:
+                      </p>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase">Small / Base (₹) *</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={basePrice}
+                            onChange={(e) => setBasePrice(e.target.value)}
+                            placeholder="e.g. 799"
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-black text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">Medium (+₹)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={metadata.mediumFee ?? ''}
+                            onChange={(e) => setMetadata({ ...metadata, mediumFee: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)) })}
+                            placeholder="e.g. 200"
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">Large (+₹)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={metadata.largeFee ?? ''}
+                            onChange={(e) => setMetadata({ ...metadata, largeFee: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)) })}
+                            placeholder="e.g. 400"
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">Giant (+₹)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={metadata.giantFee ?? ''}
+                            onChange={(e) => setMetadata({ ...metadata, giantFee: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)) })}
+                            placeholder="e.g. 600"
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">Home Visit (+₹)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={metadata.homeVisitFee ?? ''}
+                            onChange={(e) => setMetadata({ ...metadata, homeVisitFee: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)) })}
+                            placeholder="e.g. 199"
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 3. Promotional Offer & Vaccination */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-gradient-to-br from-teal-50/70 to-emerald-50/40 dark:from-teal-950/20 dark:to-emerald-950/10 border border-teal-200/70 dark:border-teal-500/20">
+                      <div className="space-y-1">
+                        <label className="flex items-center justify-between text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">
+                          <span>Offer Price (₹ Optional)</span>
+                          {Number(basePrice || 0) > 0 && Number(metadata.offerRate || 0) > 0 && Number(metadata.offerRate || 0) < Number(basePrice) && (
+                            <span className="text-emerald-600 font-black">
+                              -{Math.round(((Number(basePrice) - Number(metadata.offerRate)) / Number(basePrice)) * 100)}% OFF
+                            </span>
+                          )}
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={metadata.offerRate || ''}
+                          onChange={(e) => setMetadata({ ...metadata, offerRate: Math.max(0, Number(e.target.value) || 0) })}
+                          placeholder="Lower than base price"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">
+                          Deal Label / Offer Badge
+                        </label>
+                        <input
+                          type="text"
+                          value={offerBadge}
+                          onChange={(e) => setOfferBadge(e.target.value)}
+                          placeholder="e.g. First Spa Deal"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-[#0f1624] border border-slate-200 dark:border-white/10">
+                        <div>
+                          <span className="text-xs font-bold text-slate-900 dark:text-white block">Anti-Rabies Check</span>
+                          <span className="text-[10px] text-slate-400">Require vaccination confirmation</span>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={metadata.vaccinationRequired !== false}
+                          onChange={(e) => setMetadata({ ...metadata, vaccinationRequired: e.target.checked })}
+                          className="w-4 h-4 accent-[#ff6325] cursor-pointer"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 4. Included Care & Coat Guidelines */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Included Grooming Steps (Comma)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={metadata.careInclusions || ''}
+                          onChange={(e) => setMetadata({ ...metadata, careInclusions: e.target.value })}
+                          placeholder="e.g. Warm Bath & Conditioning, Blow-Dry, Nail Clipping, Ear Cleaning, Sanitary Trim"
+                          className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white text-xs font-medium focus:border-[#ff6325] outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Coat &amp; Safety Policy
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={metadata.coatRules || ''}
+                          onChange={(e) => setMetadata({ ...metadata, coatRules: e.target.value })}
+                          placeholder="e.g. Severe matting de-shedding may incur extra time; pet must be tick-free for salon bays"
+                          className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white text-xs font-medium focus:border-[#ff6325] outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 ) : isDining ? (
                   <div className="md:col-span-2 space-y-5">
                     {/* Seating Zone & Table Capacity Grid */}
@@ -2468,6 +2678,8 @@ export default function ListingEditorPage() {
                         ? 'Studio / Podcast Room Tagline'
                         : isTurfCategory
                         ? 'Arena / Pitch Banner Tagline'
+                        : isPetGroomingCategory
+                        ? 'Pet Spa Banner Tagline'
                         : isYogaCategory
                         ? 'Yoga Shala Atmosphere Tagline'
                         : isSalonCategory
@@ -2487,6 +2699,8 @@ export default function ListingEditorPage() {
                             ? "e.g. Acoustic STC 55+ Soundproof Suite • Shure SM7B & 4K Multi-Cam"
                           : isTurfCategory 
                             ? "e.g. Premier FIFA 7v7 Astro Arena, Floodlit Night Tournament Pitch" 
+                            : isPetGroomingCategory
+                            ? "e.g. Gentle Breed-Safe Pet Spa, Fear-Free Dog & Cat Grooming"
                             : isYogaCategory
                             ? "e.g. Silent Bamboo Sanctuary, Post-Practice Ayurvedic Herbal Brew Included"
                             : isSalonCategory
@@ -2661,7 +2875,7 @@ export default function ListingEditorPage() {
                     2. Photos & Media
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 2 of {(isDining || isWorkspaceCategory || isStudioCategory) ? 3 : 4}</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 2 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory) ? 3 : 4}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
@@ -2898,7 +3112,7 @@ export default function ListingEditorPage() {
                     3. Description & Inclusions
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 3 of {(isDining || isWorkspaceCategory || isStudioCategory) ? 3 : 4}</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 3 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory) ? 3 : 4}</span>
               </div>
 
               <div>
@@ -2927,6 +3141,8 @@ export default function ListingEditorPage() {
                       ? "e.g. Soundproof STC 55+ podcast suite with 4x Shure SM7B mics, Rodecaster Pro II, 4K multi-cam lighting, and on-site audio technician..."
                       : isTurfCategory
                       ? "e.g. FIFA certified 50mm monofilament turf, high-intensity LED floodlights, professional dugout, complimentary match bibs and ball, shower facilities..."
+                      : isPetGroomingCategory
+                      ? "e.g. Warm herbal bath, gentle blow-dry, breed-specific haircut, nail clipping, ear cleaning, and coat conditioning by certified groomers..."
                       : isYogaCategory
                         ? "e.g. Bamboo wooden flooring sanctuary with Tibetan singing bowls, pranayama breathwork, sound healing meditation, and post-practice tea ritual..."
                         : isFitnessCategory
@@ -2954,6 +3170,8 @@ export default function ListingEditorPage() {
                       ? '🎙️ Complimentary Studio Perks & Inclusions'
                       : isTurfCategory
                       ? '⚽ Complimentary / Included Playing Gear'
+                      : isPetGroomingCategory
+                      ? '🐾 Complimentary Pet Care Perks'
                       : isYogaCategory
                       ? '🧘 Studio Inclusions & Shala Protocols'
                       : isFitnessCategory
@@ -2973,6 +3191,8 @@ export default function ListingEditorPage() {
                         ? "e.g. Studio Monitoring Headphones, 1 Gbps Fiber Wi-Fi, Green Room Lounge, Bottled Water"
                         : isTurfCategory
                         ? "e.g. 2 Match Balls (Size 5), 14 Team Bibs (Neon Green & Orange), Goalkeeper Gloves"
+                        : isPetGroomingCategory
+                        ? "e.g. Organic Oatmeal Shampoo, Bow or Bandana, Post-Grooming Treat, Sanitized Clippers"
                         : isYogaCategory
                         ? "e.g. Natural Bamboo Flooring, Pre-Sanitized Eco Cork Mats & Blocks, Tibetan Bowls, Ayurvedic Tea"
                         : isFitnessCategory
@@ -2999,6 +3219,8 @@ export default function ListingEditorPage() {
                         ? 'Signature Food & Menu Pre-order Dishes'
                         : isTurfCategory
                         ? 'Optional Turf Add-ons'
+                        : isPetGroomingCategory
+                        ? 'Optional Pet Care Add-ons'
                         : isYogaCategory
                         ? 'Optional Shala / Wellness Add-ons'
                         : isFitnessCategory
@@ -3008,6 +3230,8 @@ export default function ListingEditorPage() {
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
                       {isTurfCategory
                         ? 'Match Referee, Mineral Water Dispenser, Extra Match Ball, Video Recording'
+                        : isPetGroomingCategory
+                        ? 'Tick & Flea Treatment (+₹299), Undercoat De-shedding (+₹399), Teeth Brushing (+₹199), Paw Balm'
                         : isYogaCategory
                         ? 'Reserve Studio Cork Mat (+₹60), Organic Lavender Eye Pillow (+₹120), Herbal Detox Brew'
                         : isFitnessCategory
@@ -3047,6 +3271,8 @@ export default function ListingEditorPage() {
                               placeholder={
                                 isTurfCategory
                                   ? "Add-on item (e.g. Match Referee / Video Recording / Energy Drinks)"
+                                  : isPetGroomingCategory
+                                  ? "Add-on item (e.g. Tick & Flea Bath / De-shedding / Teeth Brushing)"
                                   : isYogaCategory
                                     ? "Add-on item (e.g. Reserve Studio Cork Mat / Organic Eye Pillow / Herbal Brew)"
                                     : isFitnessCategory
@@ -3202,7 +3428,7 @@ export default function ListingEditorPage() {
           </div>
 
           {/* Section 4: Category Details Dynamic Grid */}
-          {!isDining && !isWorkspaceCategory && !isStudioCategory && (
+          {!isDining && !isWorkspaceCategory && !isStudioCategory && !isPetGroomingCategory && (
           <div className="bg-white dark:bg-[#0f1624] rounded-3xl border border-slate-200/90 dark:border-white/10 shadow-sm overflow-hidden transition-all hover:shadow-md">
             <div className="h-1.5 w-full bg-gradient-to-r from-purple-500 via-violet-600 to-indigo-600" />
             <div className="p-6 sm:p-8 space-y-6">
@@ -3304,14 +3530,16 @@ export default function ListingEditorPage() {
               <div
                 className="h-44 w-full relative rounded-xl overflow-hidden bg-cover bg-center bg-slate-800"
                 style={{
-                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isStudioCategory ? 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
+                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isStudioCategory ? 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=800&auto=format&fit=crop&q=80' : isPetGroomingCategory ? 'https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
                 }}
               >
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30 pointer-events-none" />
                 <div className="absolute top-2.5 left-2.5 bg-[#033266]/90 dark:bg-[#ff6325]/90 backdrop-blur-md px-2.5 py-1 rounded-lg text-[10px] font-black text-white flex items-center gap-1 shadow-md z-10">
                   <Users size={11} />
                   <span>
-                    {metadata.totalUnits
+                    {isPetGroomingCategory
+                      ? (metadata.petType === 'DOG' ? 'DOGS ONLY' : metadata.petType === 'CAT' ? 'CATS ONLY' : 'DOGS & CATS')
+                      : metadata.totalUnits
                       ? `${metadata.totalUnits} ${isTurfCategory ? (Number(metadata.totalUnits) > 1 ? 'PITCHES OPEN' : 'PITCH AVAILABLE') : 'UNITS LEFT'}`
                       : (isTurfCategory ? 'PITCH AVAILABLE' : '3 UNITS LEFT')}
                   </span>
@@ -3341,6 +3569,8 @@ export default function ListingEditorPage() {
                       ? 'High-speed 1 Gbps Wi-Fi, ergonomic seating, power backup, and complimentary beverages.'
                       : isStudioCategory
                       ? 'Acoustic soundproof recording room with broadcast mics, mixer & studio support.'
+                      : isPetGroomingCategory
+                      ? 'Gentle breed-safe bath, blow-dry, nail clipping, and coat care by certified pet groomers.'
                       : isTurfCategory
                       ? 'FIFA certified astro turf with high-mast floodlights, dugout seating, and match ball gear.'
                       : 'Spacious modern unit featuring premium bedding, clean washroom, and essential hospitality amenities.')}
@@ -3391,6 +3621,25 @@ export default function ListingEditorPage() {
                     <div className="flex items-center gap-1">
                       <span>⏱️</span>
                       <span>Min {metadata.minHours || 1} hr Slot</span>
+                    </div>
+                  </>
+                ) : isPetGroomingCategory ? (
+                  <>
+                    <div className="flex items-center gap-1">
+                      <span>🐾</span>
+                      <span>{metadata.petType === 'DOG' ? 'Dogs Only' : metadata.petType === 'CAT' ? 'Cats Only' : 'Dogs & Cats'}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span>🏥</span>
+                      <span>{metadata.visitMode === 'HOME_VISIT' ? 'Home Visit' : metadata.visitMode === 'BOTH' ? 'In-Salon & Home' : 'In-Salon Visit'}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span>⏱️</span>
+                      <span>{metadata.sessionDuration || 60} Mins Session</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span>🛡️</span>
+                      <span>{metadata.vaccinationRequired !== false ? 'Rabies Check' : 'All Pets Welcome'}</span>
                     </div>
                   </>
                 ) : isDining ? (
@@ -3607,7 +3856,7 @@ export default function ListingEditorPage() {
                         ₹{basePrice ? Number(basePrice).toLocaleString() : '0'}
                       </span>
                       <span className="text-[10px] text-slate-400">
-                        {isPgOrHostel ? (priceUnit || 'monthly rent (all inclusive)') : isDining ? (priceUnit || 'per reservation') : (isTurfCategory || isStudioCategory || isWorkspaceCategory) ? '/ hour' : isFitnessCategory ? '/ pass' : archetype === 'ACCOMMODATION' ? (priceUnit || '/ night') : archetype === 'ASSET_RENTAL' ? '/ day' : archetype === 'APPOINTMENT' ? '/ consult' : '/ person'}
+                        {isPetGroomingCategory ? '/ session' : isPgOrHostel ? (priceUnit || 'monthly rent (all inclusive)') : isDining ? (priceUnit || 'per reservation') : (isTurfCategory || isStudioCategory || isWorkspaceCategory) ? '/ hour' : isFitnessCategory ? '/ pass' : archetype === 'ACCOMMODATION' ? (priceUnit || '/ night') : archetype === 'ASSET_RENTAL' ? '/ day' : archetype === 'APPOINTMENT' ? '/ consult' : '/ person'}
                       </span>
                     </div>
                   </div>
@@ -3617,7 +3866,7 @@ export default function ListingEditorPage() {
                     disabled
                     className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#ff6325] to-[#f4511e] text-white text-[11px] font-black uppercase tracking-wider shadow-sm opacity-90 cursor-default"
                   >
-                    {isWorkspaceCategory ? ((metadata.workspaceMode || 'SEAT_PASS') === 'ROOM_LEASE' ? 'RESERVE ROOM →' : metadata.workspaceMode === 'CABIN_LEASE' ? 'RESERVE CABIN →' : 'BOOK PASS →') : isPgOrHostel ? 'SELECT BED & BOOK →' : isTurfCategory ? 'BOOK SLOT →' : isFitnessCategory ? 'BOOK PASS →' : archetype === 'ACCOMMODATION' ? 'BOOK ROOM →' : archetype === 'APPOINTMENT' ? 'BOOK APPOINTMENT →' : archetype === 'DINING' ? 'RESERVE TABLE →' : archetype === 'ASSET_RENTAL' ? 'RENT NOW →' : 'BOOK NOW →'}
+                    {isPetGroomingCategory ? 'BOOK GROOMING →' : isWorkspaceCategory ? ((metadata.workspaceMode || 'SEAT_PASS') === 'ROOM_LEASE' ? 'RESERVE ROOM →' : metadata.workspaceMode === 'CABIN_LEASE' ? 'RESERVE CABIN →' : 'BOOK PASS →') : isPgOrHostel ? 'SELECT BED & BOOK →' : isTurfCategory ? 'BOOK SLOT →' : isFitnessCategory ? 'BOOK PASS →' : archetype === 'ACCOMMODATION' ? 'BOOK ROOM →' : archetype === 'APPOINTMENT' ? 'BOOK APPOINTMENT →' : archetype === 'DINING' ? 'RESERVE TABLE →' : archetype === 'ASSET_RENTAL' ? 'RENT NOW →' : 'BOOK NOW →'}
                   </button>
                 </div>
 
@@ -3633,12 +3882,12 @@ export default function ListingEditorPage() {
               <div
                 className="h-24 rounded-xl overflow-hidden relative shadow-inner border border-slate-200 dark:border-white/10 bg-cover bg-center"
                 style={{
-                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isStudioCategory ? 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
+                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isStudioCategory ? 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=800&auto=format&fit=crop&q=80' : isPetGroomingCategory ? 'https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
                 }}
               >
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent flex items-end p-2.5">
                   <span className="font-serif italic text-white text-xs font-bold drop-shadow-md">
-                    {bannerTagline.trim() ? bannerTagline : (isWorkspaceCategory ? 'Focused Workspaces & Executive Meeting Suites' : isDining ? 'Romantic Rooftop & Gourmet Dining Experience' : isTurfCategory ? 'Premier FIFA Astro Turf Arena' : 'Your Perfect Getaway Awaits')}
+                    {bannerTagline.trim() ? bannerTagline : (isPetGroomingCategory ? 'Gentle Breed-Safe Pet Care & Spa' : isWorkspaceCategory ? 'Focused Workspaces & Executive Meeting Suites' : isDining ? 'Romantic Rooftop & Gourmet Dining Experience' : isTurfCategory ? 'Premier FIFA Astro Turf Arena' : 'Your Perfect Getaway Awaits')}
                   </span>
                 </div>
               </div>

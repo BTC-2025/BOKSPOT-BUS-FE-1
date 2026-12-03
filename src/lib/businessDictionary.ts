@@ -531,6 +531,56 @@ export const businessDictionary: Record<string, ArchetypeConfig> = {
     assignStaffLabel: 'Assign Stylist',
     deployServiceLabel: 'Deploy Service',
   },
+  PetGrooming: {
+    staffIcon: 'Scissors',
+    feature1Label: 'Manage Grooming & Bath Bays',
+    feature1Desc: 'Can check in pets, update coat/vaccination notes, and complete grooming sessions.',
+    feature2Label: 'Home Visit & Billing Access',
+    feature2Desc: 'Can manage doorstep van dispatches, add-ons, and customer billing.',
+    bookingTitle: 'Pet Appointments',
+    bookingIcon: Calendar,
+    servicesTitle: 'Grooming Packages',
+    servicesIcon: Scissors,
+    staffTitle: 'Pet Groomers',
+    kpiTotalBookings: 'Grooming Sessions',
+    kpiNewBookings: 'New Pet Bookings',
+    quickActionNew: '+ Book Pet Session',
+    liveWidgetTitle: 'Grooming Bay Availability',
+    drawerHeader: 'Pet Grooming Details',
+    assignedStaffLabel: 'Assigned Groomer',
+    hasHealthVitals: false,
+    hasMatchNotes: false,
+    staffRoleLabel: 'Pet Groomer',
+    staffRosterLabel: 'Groomer Roster',
+    scanLabel: 'Verify Pet Pass QR',
+    customerDirLabel: 'Pet Parents',
+    managementLabel: 'Pet Spa Management',
+    settingsLabel: 'Pet Spa Settings',
+    themeClass: 'theme-salon',
+    staffOnboardTitle: 'Onboard Pet Groomer',
+    staffOnboardDesc: 'Onboard certified dog & cat groomers and bath technicians.',
+    activeStaffLabel: 'Active Groomers',
+    newShiftLabel: 'New Package',
+    servicesDesc: 'Manage dog & cat grooming packages, size-tier pricing, and salon/home visit slots.',
+    servicesEmptyTitle: 'No Grooming Packages Defined',
+    servicesEmptyDesc: 'Add bath, haircut, and spa packages for dogs and cats.',
+    staffEmptyTitle: 'No Groomers Found',
+    staffEmptyDesc: 'Onboard pet groomers to assign appointments and home visits.',
+    priceLabel: 'Base Fee',
+    createServiceLabel: 'Add Package',
+    editServiceLabel: 'Edit Package',
+    assignStaffLabel: 'Assign Groomer',
+    deployServiceLabel: 'Publish Package',
+    customerDesc: 'Manage pet parents, furry companions, breed notes, and repeat grooming visits.',
+    bookingHeaderTitle: 'Pet Grooming Appointments',
+    bookingHeaderDesc: 'Track in-salon spa sessions, doorstep home visits, pet sizes, and groomer assignments.',
+    bookingAssignedLabel: 'Assigned Groomer',
+    staffRolePlaceholder: 'e.g. Senior Dog Stylist, Cat Groomer, Bath Technician',
+    staffNamePlaceholder: 'e.g. Karthik Groomer',
+    staffEmailPlaceholder: 'e.g. groomer@pawsspa.com',
+    serviceNamePlaceholder: 'e.g. Full Spa Grooming (Bath, Haircut & Nail Trim)',
+    serviceFeePlaceholder: 'e.g. 799',
+  },
   PassEntry: {
     staffIcon: 'User',
     feature1Label: 'Gate Scan & QR Validation',
@@ -884,6 +934,10 @@ export const getArchetypeConfig = (archetypeOrCategory?: string): ArchetypeConfi
     return businessDictionary[resolved];
   }
 
+  // Pet Grooming specific check (before Beauty/Service so "grooming" never hits human salon)
+  if (lower.includes('pet')) {
+    return businessDictionary['PetGrooming'];
+  }
   // Studio & Podcast specific check (before Beauty/Service)
   if (lower.includes('studio') || lower.includes('podcast') || lower.includes('jam room') || lower.includes('photography') || lower.includes('recording')) {
     return businessDictionary['Studio'];

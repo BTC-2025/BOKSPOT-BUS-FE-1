@@ -206,6 +206,12 @@ export default function ServiceListingsPage() {
     (category.name || '').toLowerCase().includes(k)
   );
 
+  const isPetGrooming = !isWorkspace && !isStudio && (
+    /pet[\s-]?groom|pet[\s-]?spa|dog[\s-]?groom|cat[\s-]?groom/i.test(category.category || '') ||
+    /pet[\s-]?groom|pet[\s-]?spa/i.test(category.name || '') ||
+    /pet[\s-]?groom/i.test(currentMerchant?.category || '')
+  );
+
   const passes: any[] = category.metadata?.classPasses || [
     {
       id: 'pass-5-classes',
@@ -262,8 +268,13 @@ export default function ServiceListingsPage() {
       setBreakfastBreak(sched.breakfastBreak || { enabled: false, start: '10:30', end: '11:00' });
       setLunchBreak(sched.lunchBreak || { enabled: true, start: '13:00', end: '14:00' });
       setBlockedSlotsByDate(sched.blockedSlotsByDate || {});
-    } else if (targetListing) {
+    } else {
+      setSalonOpenTime('09:00');
+      setSalonCloseTime('21:00');
+      setSalonSlotInterval(60);
       setSalonCapacity(Number((targetListing?.metadata as any)?.maxCapacity) || 2);
+      setBreakfastBreak({ enabled: false, start: '10:30', end: '11:00' });
+      setLunchBreak({ enabled: true, start: '13:00', end: '14:00' });
       setBlockedSlotsByDate({});
     }
   };
@@ -300,7 +311,7 @@ export default function ServiceListingsPage() {
           <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
             <span className="capitalize">{displayName}</span>
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#ff6325]/10 text-[#ff6325] font-bold">
-              {listings.length} {isHomeService ? (listings.length === 1 ? 'Service' : 'Services') : isStudio ? (listings.length === 1 ? 'Studio Floor' : 'Studio Floors') : isWorkspace ? (listings.length === 1 ? 'Space / Room' : 'Spaces & Rooms') : `Bookable ${listings.length === 1 ? 'Batch' : 'Batches'}`}
+              {listings.length} {isPetGrooming ? (listings.length === 1 ? 'Package' : 'Packages') : isHomeService ? (listings.length === 1 ? 'Service' : 'Services') : isStudio ? (listings.length === 1 ? 'Studio Floor' : 'Studio Floors') : isWorkspace ? (listings.length === 1 ? 'Space / Room' : 'Spaces & Rooms') : `Bookable ${listings.length === 1 ? 'Batch' : 'Batches'}`}
             </span>
           </h1>
         </div>
@@ -315,7 +326,7 @@ export default function ServiceListingsPage() {
             <Building2 size={14} className="text-[#ff6325]" />
             <span>Venue Profile</span>
           </button>
-          {(isFitnessOrYoga || isDoctorClinic || isStudio || isWorkspace || (category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (
+          {(isFitnessOrYoga || isDoctorClinic || isStudio || isWorkspace || isPetGrooming || (category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (
             <button
               type="button"
               onClick={() => {
@@ -373,9 +384,9 @@ export default function ServiceListingsPage() {
                 }
               }}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#ff6325] to-[#e04e13] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
-              title={isDoctorClinic ? 'Add a new Doctor' : isHomeService ? 'Add a new Service' : isStudio ? 'Add a new Studio Floor' : isWorkspace ? 'Add a new Space or Room' : `Add a new batch under ${displayName}`}
+              title={isDoctorClinic ? 'Add a new Doctor' : isHomeService ? 'Add a new Service' : isStudio ? 'Add a new Studio Floor' : isWorkspace ? 'Add a new Space or Room' : isPetGrooming ? 'Add a new Grooming Package' : `Add a new batch under ${displayName}`}
             >
-              <Plus size={15} /> {isDoctorClinic ? 'Add Doctor' : isHomeService ? 'Add Service' : isStudio ? 'Add Studio Floor' : isWorkspace ? 'Add Space / Room' : 'Add Batch'}
+              <Plus size={15} /> {isDoctorClinic ? 'Add Doctor' : isHomeService ? 'Add Service' : isStudio ? 'Add Studio Floor' : isWorkspace ? 'Add Space / Room' : isPetGrooming ? 'Add Package' : 'Add Batch'}
             </button>
           )}
           {activeTab === 'PASSES' && (
@@ -913,6 +924,8 @@ export default function ServiceListingsPage() {
                 ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80'
                 : isStudio
                   ? 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=800&auto=format&fit=crop&q=80'
+                : isPetGrooming
+                  ? 'https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?w=800&auto=format&fit=crop&q=80'
                 : isTurfListing
                   ? 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=800&q=80'
                   : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80');
@@ -1000,7 +1013,9 @@ export default function ServiceListingsPage() {
                                 ? (((list.priceUnit && list.priceUnit !== 'monthly rent (all inclusive)') ? list.priceUnit : (list.metadata as any)?.priceUnit && (list.metadata as any)?.priceUnit !== 'monthly rent (all inclusive)' ? (list.metadata as any).priceUnit : null) || ((list.metadata as any)?.workspaceMode === 'SEAT_PASS' ? '/ seat / day' : (Number((list.metadata as any)?.hourlyRate) === 0 && Number((list.metadata as any)?.fullDayRate || 0) > 0) ? '/ day' : '/ hr'))
                                 : isStudio
                                   ? (((list.priceUnit && list.priceUnit !== 'monthly rent (all inclusive)') ? list.priceUnit : (list.metadata as any)?.priceUnit && (list.metadata as any)?.priceUnit !== 'monthly rent (all inclusive)' ? (list.metadata as any).priceUnit : null) || '/ hr')
-                                  : (list.priceUnit || (list.metadata as any)?.priceUnit || (isTurfListing ? '/hr' : isHomeService ? '/visit' : '/night'))}
+                                  : isPetGrooming
+                                    ? (list.priceUnit && list.priceUnit !== 'monthly rent (all inclusive)' ? list.priceUnit : '/ session')
+                                    : (list.priceUnit || (list.metadata as any)?.priceUnit || (isTurfListing ? '/hr' : isHomeService ? '/visit' : '/night'))}
                             </span>
                           </span>
                           {(list.discountPercentage || (list.metadata as any)?.discountPercentage) ? (
@@ -1146,6 +1161,28 @@ export default function ServiceListingsPage() {
                             </span>
                           )}
                         </>
+                      ) : isPetGrooming ? (
+                        <>
+                          <span className="px-2 py-0.5 bg-teal-500/10 text-teal-700 dark:text-teal-300 text-[10px] font-bold rounded">
+                            {(list.metadata as any)?.petType === 'DOG' ? '🐶 Dogs Only' : (list.metadata as any)?.petType === 'CAT' ? '🐱 Cats Only' : '🐾 Dogs & Cats'}
+                          </span>
+                          <span className="px-2 py-0.5 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold rounded">
+                            {(list.metadata as any)?.visitMode === 'HOME_VISIT' ? '🏠 Home Visit' : (list.metadata as any)?.visitMode === 'BOTH' ? 'Salon & Home' : '🏥 In-Salon'}
+                          </span>
+                          <span className="px-2 py-0.5 bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-bold rounded">
+                            ⏱️ {Number(list.duration || (list.metadata as any)?.sessionDuration || 60)} mins
+                          </span>
+                          {(Number((list.metadata as any)?.mediumFee || 0) > 0 || Number((list.metadata as any)?.largeFee || 0) > 0) && (
+                            <span className="px-2 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold rounded">
+                              Size Tiers Active
+                            </span>
+                          )}
+                          {(list.metadata as any)?.vaccinationRequired !== false && (
+                            <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold rounded">
+                              Rabies Check
+                            </span>
+                          )}
+                        </>
                       ) : isHomeService ? (
                         <>
                           {(list.metadata as any)?.priceType === 'STARTING_FROM' && (
@@ -1196,7 +1233,7 @@ export default function ServiceListingsPage() {
                         <Calendar size={13} className="shrink-0" />
                         <span className="whitespace-nowrap">Manage Slots</span>
                       </button>
-                    ) : (isWorkspace || isStudio || isDoctorClinic) ? (
+                    ) : (isWorkspace || isStudio || isDoctorClinic || isPetGrooming) ? (
                       <button
                         type="button"
                         onClick={(e) => {
@@ -2502,7 +2539,7 @@ export default function ServiceListingsPage() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <span>🕒 Manage {isWorkspace ? 'Workspace & Room Slots' : isStudio ? ((displayName || '').toLowerCase().includes('podcast') ? 'Podcast & Recording Room Slots' : `${displayName} Slots`) : isDoctorClinic ? 'Doctor & Clinic Slots' : 'Salon & Spa Slots'}</span>
+                  <span>🕒 Manage {isWorkspace ? 'Workspace & Room Slots' : isStudio ? ((displayName || '').toLowerCase().includes('podcast') ? 'Podcast & Recording Room Slots' : `${displayName} Slots`) : isPetGrooming ? 'Pet Grooming Slots' : isDoctorClinic ? 'Doctor & Clinic Slots' : 'Salon & Spa Slots'}</span>
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Set operating hours, interval, breakfast/lunch breaks, and block slots for 1 or multiple days at once.
@@ -2517,15 +2554,17 @@ export default function ServiceListingsPage() {
               </button>
             </div>
 
-            {/* 0. Target Unit / Room / Doctor Selector (Doctor, Workspace & Studio/Podcast) */}
-            {(isDoctorClinic || isWorkspace || isStudio) && listings.length > 0 && (
+            {/* 0. Target Unit / Room / Doctor Selector (Doctor, Workspace, Studio/Podcast & Pet Grooming) */}
+            {(isDoctorClinic || isWorkspace || isStudio || isPetGrooming) && listings.length > 0 && (
               <div className="bg-slate-50 dark:bg-white/5 p-3.5 rounded-2xl border border-slate-200/70 dark:border-white/10">
                 <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
                   {isDoctorClinic
                     ? 'Apply Schedule To Doctor'
-                    : isStudio
-                      ? ((displayName || '').toLowerCase().includes('podcast') ? 'Apply Schedule To Recording Room' : 'Apply Schedule To Studio Floor')
-                      : 'Apply Schedule To Space / Room'}
+                    : isPetGrooming
+                      ? 'Apply Schedule To Grooming Package'
+                      : isStudio
+                        ? ((displayName || '').toLowerCase().includes('podcast') ? 'Apply Schedule To Recording Room' : 'Apply Schedule To Studio Floor')
+                        : 'Apply Schedule To Space / Room'}
                 </label>
                 <select
                   value={slotTargetListingId}
@@ -2539,9 +2578,11 @@ export default function ServiceListingsPage() {
                   <option value="ALL">
                     {isDoctorClinic
                       ? 'All Doctors (Clinic Default)'
-                      : isStudio
-                        ? 'All Rooms / Floors (Studio Default)'
-                        : 'All Spaces & Rooms (Venue Default)'}
+                      : isPetGrooming
+                        ? 'All Packages (Pet Spa Default)'
+                        : isStudio
+                          ? 'All Rooms / Floors (Studio Default)'
+                          : 'All Spaces & Rooms (Venue Default)'}
                   </option>
                   {listings.map((l: any) => (
                     <option key={l.id} value={l.id}>{l.name}</option>
@@ -2643,12 +2684,18 @@ export default function ServiceListingsPage() {
                       <option value={30}>30 mins</option>
                       <option value={45}>45 mins</option>
                       <option value={60}>60 mins</option>
+                      {isPetGrooming && (
+                        <>
+                          <option value={90}>90 mins</option>
+                          <option value={120}>120 mins</option>
+                        </>
+                      )}
                     </>
                   )}
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isFitnessOrYoga ? 'Batch Capacity' : isDoctorClinic ? 'Consultation Rooms' : isStudio ? ((displayName || '').toLowerCase().includes('podcast') ? 'Recording Rooms' : 'Studio Floors') : isWorkspace ? 'Desks / Rooms' : 'Chairs / Rooms'}</label>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isFitnessOrYoga ? 'Batch Capacity' : isDoctorClinic ? 'Consultation Rooms' : isPetGrooming ? 'Groomers / Bays' : isStudio ? ((displayName || '').toLowerCase().includes('podcast') ? 'Recording Rooms' : 'Studio Floors') : isWorkspace ? 'Desks / Rooms' : 'Chairs / Rooms'}</label>
                 <input
                   type="number"
                   min={1}
@@ -2722,7 +2769,7 @@ export default function ServiceListingsPage() {
             </div>
 
             {/* 3b. Doorstep Convenience Fee & Min Order (Salon & Spa only) */}
-            {!isFitnessOrYoga && !isDoctorClinic && !isStudio && !isWorkspace && (
+            {!isFitnessOrYoga && !isDoctorClinic && !isStudio && !isWorkspace && !isPetGrooming && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 dark:bg-white/5 p-3.5 rounded-2xl border border-slate-200/70 dark:border-white/10">
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Doorstep Convenience Fee (₹)</label>
@@ -2849,7 +2896,7 @@ export default function ServiceListingsPage() {
                     lunchBreak,
                     blockedSlotsByDate,
                   };
-                  if ((isDoctorClinic || isWorkspace || isStudio) && slotTargetListingId !== 'ALL') {
+                  if ((isDoctorClinic || isWorkspace || isStudio || isPetGrooming) && slotTargetListingId !== 'ALL') {
                     updateService({
                       ...category!,
                       listings: (category?.listings || []).map((l: any) =>
