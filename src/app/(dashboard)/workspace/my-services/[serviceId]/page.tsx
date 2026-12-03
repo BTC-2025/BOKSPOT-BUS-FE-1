@@ -3,7 +3,8 @@
 import { useVendorStore, CatalogListing, CatalogService } from '@/lib/store';
 import { useParams, useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { Plus, ArrowLeft, Image as ImageIcon, Trash2, Calendar, Building2 } from 'lucide-react';
+import { Plus, ArrowLeft, Image as ImageIcon, Trash2, Calendar, Building2, Clock, Coffee, Utensils, X } from 'lucide-react';
+import { BokspotTimePicker } from '@/components/ui/BokspotTimePicker';
 
 export default function ServiceListingsPage() {
   const router = useRouter();
@@ -2539,7 +2540,8 @@ export default function ServiceListingsPage() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <span>🕒 Manage {isWorkspace ? 'Workspace & Room Slots' : isStudio ? ((displayName || '').toLowerCase().includes('podcast') ? 'Podcast & Recording Room Slots' : `${displayName} Slots`) : isPetGrooming ? 'Pet Grooming Slots' : isDoctorClinic ? 'Doctor & Clinic Slots' : 'Salon & Spa Slots'}</span>
+                  <Clock size={16} className="text-[#ff6325] shrink-0" />
+                  <span>Manage {isWorkspace ? 'Workspace & Room Slots' : isStudio ? ((displayName || '').toLowerCase().includes('podcast') ? 'Podcast & Recording Room Slots' : `${displayName} Slots`) : isPetGrooming ? 'Pet Grooming Slots' : isDoctorClinic ? 'Doctor & Clinic Slots' : 'Salon & Spa Slots'}</span>
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Set operating hours, interval, breakfast/lunch breaks, and block slots for 1 or multiple days at once.
@@ -2548,9 +2550,9 @@ export default function ServiceListingsPage() {
               <button
                 type="button"
                 onClick={() => setManageSlotsOpen(false)}
-                className="text-xs font-bold text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                className="text-xs font-bold text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer inline-flex items-center gap-1"
               >
-                ✕ Close
+                <X size={14} /> Close
               </button>
             </div>
 
@@ -2648,20 +2650,16 @@ export default function ServiceListingsPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Opens At</label>
-                <input
-                  type="time"
+                <BokspotTimePicker
                   value={salonOpenTime}
-                  onChange={(e) => setSalonOpenTime(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                  onChange={setSalonOpenTime}
                 />
               </div>
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Closes At</label>
-                <input
-                  type="time"
+                <BokspotTimePicker
                   value={salonCloseTime}
-                  onChange={(e) => setSalonCloseTime(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                  onChange={setSalonCloseTime}
                 />
               </div>
               <div>
@@ -2711,7 +2709,9 @@ export default function ServiceListingsPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/5 space-y-2">
                 <label className="flex items-center justify-between cursor-pointer">
-                  <span className="text-xs font-black text-slate-800 dark:text-white">☕ Breakfast Break</span>
+                  <span className="text-xs font-black text-slate-800 dark:text-white flex items-center gap-1.5">
+                    <Coffee size={13} className="text-[#ff6325]" /> Breakfast Break
+                  </span>
                   <input
                     type="checkbox"
                     checked={breakfastBreak.enabled}
@@ -2721,18 +2721,16 @@ export default function ServiceListingsPage() {
                 </label>
                 {breakfastBreak.enabled && (
                   <div className="flex items-center gap-2">
-                    <input
-                      type="time"
+                    <BokspotTimePicker
                       value={breakfastBreak.start}
-                      onChange={(e) => setBreakfastBreak(prev => ({ ...prev, start: e.target.value }))}
-                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold"
+                      onChange={(val) => setBreakfastBreak(prev => ({ ...prev, start: val }))}
+                      className="flex-1"
                     />
                     <span className="text-xs text-slate-400">to</span>
-                    <input
-                      type="time"
+                    <BokspotTimePicker
                       value={breakfastBreak.end}
-                      onChange={(e) => setBreakfastBreak(prev => ({ ...prev, end: e.target.value }))}
-                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold"
+                      onChange={(val) => setBreakfastBreak(prev => ({ ...prev, end: val }))}
+                      className="flex-1"
                     />
                   </div>
                 )}
@@ -2740,7 +2738,9 @@ export default function ServiceListingsPage() {
 
               <div className="p-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/5 space-y-2">
                 <label className="flex items-center justify-between cursor-pointer">
-                  <span className="text-xs font-black text-slate-800 dark:text-white">🍽️ Lunch Break</span>
+                  <span className="text-xs font-black text-slate-800 dark:text-white flex items-center gap-1.5">
+                    <Utensils size={13} className="text-[#ff6325]" /> Lunch Break
+                  </span>
                   <input
                     type="checkbox"
                     checked={lunchBreak.enabled}
@@ -2750,18 +2750,16 @@ export default function ServiceListingsPage() {
                 </label>
                 {lunchBreak.enabled && (
                   <div className="flex items-center gap-2">
-                    <input
-                      type="time"
+                    <BokspotTimePicker
                       value={lunchBreak.start}
-                      onChange={(e) => setLunchBreak(prev => ({ ...prev, start: e.target.value }))}
-                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold"
+                      onChange={(val) => setLunchBreak(prev => ({ ...prev, start: val }))}
+                      className="flex-1"
                     />
                     <span className="text-xs text-slate-400">to</span>
-                    <input
-                      type="time"
+                    <BokspotTimePicker
                       value={lunchBreak.end}
-                      onChange={(e) => setLunchBreak(prev => ({ ...prev, end: e.target.value }))}
-                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold"
+                      onChange={(val) => setLunchBreak(prev => ({ ...prev, end: val }))}
+                      className="flex-1"
                     />
                   </div>
                 )}

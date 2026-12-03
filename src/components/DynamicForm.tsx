@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ARCHETYPE_SCHEMAS, Archetype } from '../lib/archetypes';
 import { Save, AlertCircle, Clock, Calendar } from 'lucide-react';
+import { BokspotTimePicker } from '@/components/ui/BokspotTimePicker';
 
 interface DynamicFormProps {
   archetype: Archetype;
@@ -762,13 +763,9 @@ export default function DynamicForm({
 
                 {/* Time Input */}
                 {field.type === 'time' && (
-                  <input
-                    type="time"
-                    id={`field-${field.name}`}
-                    required={field.required}
+                  <BokspotTimePicker
                     value={formData[field.name] || ''}
-                    onChange={(e) => handleChange(field.name, e.target.value)}
-                    className={inputClasses}
+                    onChange={(val) => handleChange(field.name, val)}
                   />
                 )}
 

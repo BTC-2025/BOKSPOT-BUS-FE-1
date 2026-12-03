@@ -1445,3 +1445,52 @@ body::-webkit-scrollbar,
 .dark .keyboard-dragging-active * {
   cursor: grabbing !important;
 }
+
+/* BokSpot Custom Time Picker Scrollbar (Light & Dark Theme with Up/Down Arrows) */
+.bokspot-time-scroll {
+  scrollbar-width: auto !important;
+  -ms-overflow-style: scrollbar !important;
+}
+.bokspot-time-scroll::-webkit-scrollbar {
+  display: block !important;
+  width: 12px !important;
+}
+.bokspot-time-scroll::-webkit-scrollbar-track {
+  background: rgba(10, 49, 97, 0.08) !important;
+  border-radius: 9999px !important;
+}
+.dark .bokspot-time-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+.bokspot-time-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.65) !important;
+  border-radius: 9999px !important;
+  border: 3px solid transparent !important;
+  background-clip: content-box !important;
+}
+.bokspot-time-scroll::-webkit-scrollbar-thumb:hover {
+  background: #ff6325 !important;
+  border: 3px solid transparent !important;
+  background-clip: content-box !important;
+}
+.bokspot-time-scroll::-webkit-scrollbar-button:single-button {
+  display: block;
+  height: 14px;
+  width: 12px;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 8px 8px;
+}
+.bokspot-time-scroll::-webkit-scrollbar-button:single-button:vertical:decrement {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='%2364748b' d='M6 3L11 9H1z'/%3E%3C/svg%3E");
+}
+.bokspot-time-scroll::-webkit-scrollbar-button:single-button:vertical:increment {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='%2364748b' d='M6 9L1 3h10z'/%3E%3C/svg%3E");
+}
+.bokspot-time-scroll::-webkit-scrollbar-button:single-button:vertical:decrement:hover {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='%23ff6325' d='M6 3L11 9H1z'/%3E%3C/svg%3E");
+}
+.bokspot-time-scroll::-webkit-scrollbar-button:single-button:vertical:increment:hover {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='%23ff6325' d='M6 9L1 3h10z'/%3E%3C/svg%3E");
+}

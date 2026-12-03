@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { BokspotTimePicker } from '@/components/ui/BokspotTimePicker';
 
 // Curated high-resolution covers for business verticals to avoid ugly generic placeholders
 const CURATED_VERTICAL_COVERS: Record<string, string> = {
@@ -1060,17 +1061,11 @@ export default function WorkspacePage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Showtime Slot</label>
-                  <select
+                  <BokspotTimePicker
                     value={movieShowtime}
-                    onChange={(e) => setMovieShowtime(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#162033] text-slate-900 dark:text-white text-xs font-bold outline-none"
-                  >
-                    <option value="10:30 AM">10:30 AM (Morning)</option>
-                    <option value="02:15 PM">02:15 PM (Matinee)</option>
-                    <option value="06:45 PM">06:45 PM (Prime Evening)</option>
-                    <option value="10:00 PM">10:00 PM (Night Show)</option>
-                    <option value="11:45 PM">11:45 PM (Late Night / Premiere)</option>
-                  </select>
+                    onChange={setMovieShowtime}
+                    outputFormat="12h"
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Base Ticket Price (₹)</label>

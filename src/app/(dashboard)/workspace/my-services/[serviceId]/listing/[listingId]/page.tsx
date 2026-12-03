@@ -3,7 +3,7 @@
 import { useVendorStore, CatalogListing, CatalogService } from '@/lib/store';
 import { useParams, useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Clock, Package, AlertTriangle, Tag, Users, CheckSquare, Info, X, Save, Bed, Image as ImageIcon, Activity, Heart, Car, Ticket, Briefcase, Zap, CheckCircle2, Plus, Calendar } from 'lucide-react';
+import { ArrowLeft, Clock, Package, AlertTriangle, Tag, Users, CheckSquare, Info, X, Save, Bed, Image as ImageIcon, Activity, Heart, Car, Ticket, Briefcase, Zap, CheckCircle2, Plus, Calendar, ChevronDown, Check, PawPrint, Home, Building2 } from 'lucide-react';
 import DynamicForm from '@/components/DynamicForm';
 import { getArchetypeFromCategory, Archetype } from '@/lib/archetypes';
 import { compressImage } from '@/lib/imageUtils';
@@ -68,6 +68,8 @@ export default function ListingEditorPage() {
   const [gstEnabled, setGstEnabled] = useState(false);
   const [gstPercentage, setGstPercentage] = useState(18); // Default standard 18% (9% SGST + 9% CGST)
   const [gstNumber, setGstNumber] = useState('');
+  const [petDropdown, setPetDropdown] = useState<'PET_TYPE' | 'VISIT_MODE' | 'DURATION' | null>(null);
+  const [customDurationText, setCustomDurationText] = useState('');
 
   // Config-Driven Metadata State
   const [metadata, setMetadata] = useState<Record<string, any>>({});
@@ -1653,48 +1655,236 @@ export default function ListingEditorPage() {
                   <div className="md:col-span-2 space-y-5">
                     {/* 1. Pet Type, Visit Mode, Session Duration & Max Pets/Booking */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                      <div className="space-y-1.5">
+                      {/* Pet Type Custom Dropdown */}
+                      <div className="space-y-1.5 relative">
                         <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                           Pet Type <span className="text-red-500">*</span>
                         </label>
-                        <select
-                          value={metadata.petType || 'DOG_AND_CAT'}
-                          onChange={(e) => setMetadata({ ...metadata, petType: e.target.value })}
-                          className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-bold text-xs focus:border-[#ff6325] outline-none cursor-pointer"
+                        <button
+                          type="button"
+                          onClick={() => setPetDropdown((v) => (v === 'PET_TYPE' ? null : 'PET_TYPE'))}
+                          className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-bold text-xs focus:border-[#ff6325] outline-none cursor-pointer"
                         >
-                          <option value="DOG_AND_CAT">🐾 Dogs &amp; Cats</option>
-                          <option value="DOG">🐶 Dogs Only</option>
-                          <option value="CAT">🐱 Cats Only</option>
-                        </select>
+                          <span className="flex items-center gap-2 truncate">
+                            <PawPrint size={14} className="text-[#ff6325] shrink-0" />
+                            <span className="truncate">
+                              {(metadata.petType || 'DOG_AND_CAT') === 'DOG'
+                                ? 'Dogs Only'
+                                : (metadata.petType || 'DOG_AND_CAT') === 'CAT'
+                                ? 'Cats Only'
+                                : 'Dogs & Cats'}
+                            </span>
+                          </span>
+                          <ChevronDown size={14} className={`text-slate-400 shrink-0 transition-transform ${petDropdown === 'PET_TYPE' ? 'rotate-180' : ''}`} />
+                        </button>
+                        {petDropdown === 'PET_TYPE' && (
+                          <>
+                            <div className="fixed inset-0 z-40" onClick={() => setPetDropdown(null)} />
+                            <div className="absolute left-0 top-full mt-1.5 w-full min-w-[180px] rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/15 shadow-2xl p-1.5 z-50 space-y-0.5">
+                              {[
+                                { value: 'DOG_AND_CAT', label: 'Dogs & Cats' },
+                                { value: 'DOG', label: 'Dogs Only' },
+                                { value: 'CAT', label: 'Cats Only' },
+                              ].map((opt) => {
+                                const isActive = (metadata.petType || 'DOG_AND_CAT') === opt.value;
+                                return (
+                                  <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={() => {
+                                      setMetadata({ ...metadata, petType: opt.value });
+                                      setPetDropdown(null);
+                                    }}
+                                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center justify-between ${
+                                      isActive
+                                        ? 'bg-[#ff6325] text-white'
+                                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                    }`}
+                                  >
+                                    <span>{opt.label}</span>
+                                    {isActive && <Check size={13} />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
                       </div>
-                      <div className="space-y-1.5">
+
+                      {/* Visit Mode Custom Dropdown */}
+                      <div className="space-y-1.5 relative">
                         <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                           Visit Mode <span className="text-red-500">*</span>
                         </label>
-                        <select
-                          value={metadata.visitMode || 'BOTH'}
-                          onChange={(e) => setMetadata({ ...metadata, visitMode: e.target.value })}
-                          className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-bold text-xs focus:border-[#ff6325] outline-none cursor-pointer"
+                        <button
+                          type="button"
+                          onClick={() => setPetDropdown((v) => (v === 'VISIT_MODE' ? null : 'VISIT_MODE'))}
+                          className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-bold text-xs focus:border-[#ff6325] outline-none cursor-pointer"
                         >
-                          <option value="BOTH">🏥 In-Salon &amp; 🏠 Home Visit</option>
-                          <option value="IN_SALON">🏥 In-Salon Visit Only</option>
-                          <option value="HOME_VISIT">🏠 Doorstep Home Visit Only</option>
-                        </select>
+                          <span className="flex items-center gap-2 truncate">
+                            {(metadata.visitMode || 'BOTH') === 'IN_SALON' ? (
+                              <Building2 size={14} className="text-[#ff6325] shrink-0" />
+                            ) : (
+                              <Home size={14} className="text-[#ff6325] shrink-0" />
+                            )}
+                            <span className="truncate">
+                              {(metadata.visitMode || 'BOTH') === 'IN_SALON'
+                                ? 'In-Salon Visit Only'
+                                : (metadata.visitMode || 'BOTH') === 'HOME_VISIT'
+                                ? 'Doorstep Home Visit Only'
+                                : 'In-Salon & Home Visit'}
+                            </span>
+                          </span>
+                          <ChevronDown size={14} className={`text-slate-400 shrink-0 transition-transform ${petDropdown === 'VISIT_MODE' ? 'rotate-180' : ''}`} />
+                        </button>
+                        {petDropdown === 'VISIT_MODE' && (
+                          <>
+                            <div className="fixed inset-0 z-40" onClick={() => setPetDropdown(null)} />
+                            <div className="absolute left-0 top-full mt-1.5 w-full min-w-[200px] rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/15 shadow-2xl p-1.5 z-50 space-y-0.5">
+                              {[
+                                { value: 'BOTH', label: 'In-Salon & Home Visit' },
+                                { value: 'IN_SALON', label: 'In-Salon Visit Only' },
+                                { value: 'HOME_VISIT', label: 'Doorstep Home Visit Only' },
+                              ].map((opt) => {
+                                const isActive = (metadata.visitMode || 'BOTH') === opt.value;
+                                return (
+                                  <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={() => {
+                                      setMetadata({ ...metadata, visitMode: opt.value });
+                                      setPetDropdown(null);
+                                    }}
+                                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center justify-between ${
+                                      isActive
+                                        ? 'bg-[#ff6325] text-white'
+                                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                    }`}
+                                  >
+                                    <span>{opt.label}</span>
+                                    {isActive && <Check size={13} />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
                       </div>
-                      <div className="space-y-1.5">
+
+                      {/* Session Duration Custom Combobox (Presets + Custom Minutes) */}
+                      <div className="space-y-1.5 relative">
                         <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                           Session Duration
                         </label>
-                        <select
-                          value={metadata.sessionDuration || 60}
-                          onChange={(e) => setMetadata({ ...metadata, sessionDuration: Number(e.target.value) || 60 })}
-                          className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-bold text-xs focus:border-[#ff6325] outline-none cursor-pointer"
-                        >
-                          <option value={45}>⏱️ 45 Minutes</option>
-                          <option value={60}>⏱️ 60 Minutes (Standard)</option>
-                          <option value={90}>⏱️ 90 Minutes (Full Spa)</option>
-                          <option value={120}>⏱️ 120 Minutes (Double Coat)</option>
-                        </select>
+                        <div className="flex items-center gap-2 px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] focus-within:border-[#ff6325] focus-within:ring-2 focus-within:ring-[#ff6325]/20 transition-all">
+                          <Clock size={14} className="text-[#ff6325] shrink-0" />
+                          <input
+                            type="text"
+                            value={
+                              petDropdown === 'DURATION' && customDurationText !== ''
+                                ? customDurationText
+                                : `${Number(metadata.sessionDuration || 60)} Minutes`
+                            }
+                            onFocus={(e) => {
+                              setCustomDurationText(String(metadata.sessionDuration || 60));
+                              setPetDropdown('DURATION');
+                              e.target.select();
+                            }}
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(/[^0-9]/g, '');
+                              setCustomDurationText(raw);
+                              setPetDropdown('DURATION');
+                            }}
+                            onBlur={() => {
+                              const n = Number(customDurationText);
+                              if (n >= 15 && n <= 480) {
+                                setMetadata({ ...metadata, sessionDuration: n });
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const n = Number(customDurationText);
+                                if (n >= 15 && n <= 480) {
+                                  setMetadata({ ...metadata, sessionDuration: n });
+                                }
+                                setPetDropdown(null);
+                              }
+                            }}
+                            placeholder="e.g. 60 or 75 mins"
+                            className="w-full bg-transparent text-xs font-bold text-slate-900 dark:text-white outline-none min-w-0"
+                          />
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setCustomDurationText('');
+                              setPetDropdown((v) => (v === 'DURATION' ? null : 'DURATION'));
+                            }}
+                            className="text-slate-400 hover:text-slate-700 dark:hover:text-white shrink-0 cursor-pointer"
+                            tabIndex={-1}
+                          >
+                            <ChevronDown size={14} className={`transition-transform ${petDropdown === 'DURATION' ? 'rotate-180 text-[#ff6325]' : ''}`} />
+                          </button>
+                        </div>
+                        {petDropdown === 'DURATION' && (
+                          <>
+                            <div className="fixed inset-0 z-40" onClick={() => setPetDropdown(null)} />
+                            <div className="bokspot-time-scroll absolute left-0 top-full mt-1.5 w-full min-w-[210px] max-h-56 overflow-y-scroll rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/15 shadow-2xl p-1.5 pr-1 z-50 space-y-0.5">
+                              {(() => {
+                                const typedNum = Number(customDurationText);
+                                const isValidCustom = customDurationText !== '' && typedNum >= 15 && typedNum <= 480 && ![30, 45, 60, 90, 120].includes(typedNum);
+                                if (!isValidCustom) return null;
+                                return (
+                                  <button
+                                    type="button"
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      setMetadata({ ...metadata, sessionDuration: typedNum });
+                                      setCustomDurationText('');
+                                      setPetDropdown(null);
+                                    }}
+                                    className="w-full text-left px-3 py-2 rounded-xl text-xs font-black text-[#ff6325] hover:bg-[#ff6325]/10 transition-colors cursor-pointer border-b border-slate-100 dark:border-white/10 mb-1"
+                                  >
+                                    Use {typedNum} Minutes (Custom)
+                                  </button>
+                                );
+                              })()}
+                              {[
+                                { value: 30, label: '30 Minutes (Quick)' },
+                                { value: 45, label: '45 Minutes' },
+                                { value: 60, label: '60 Minutes (Standard)' },
+                                { value: 75, label: '75 Minutes' },
+                                { value: 90, label: '90 Minutes (Full Spa)' },
+                                { value: 120, label: '120 Minutes (Double Coat)' },
+                                { value: 150, label: '150 Minutes (Extended)' },
+                                { value: 180, label: '180 Minutes (Full Day Care)' },
+                              ].map((opt) => {
+                                const isActive = Number(metadata.sessionDuration || 60) === opt.value;
+                                return (
+                                  <button
+                                    key={opt.value}
+                                    type="button"
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      setMetadata({ ...metadata, sessionDuration: opt.value });
+                                      setCustomDurationText('');
+                                      setPetDropdown(null);
+                                    }}
+                                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center justify-between ${
+                                      isActive
+                                        ? 'bg-[#ff6325] text-white'
+                                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                    }`}
+                                  >
+                                    <span>{opt.label}</span>
+                                    {isActive && <Check size={13} />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
                       </div>
                       <div className="space-y-1.5">
                         <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
