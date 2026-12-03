@@ -1877,7 +1877,7 @@ export default function BookingsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="text-sm font-black text-[#0a3161] dark:text-teal-400 block">
-                        🐾 Pet Grooming Appointment Details
+                        Pet Grooming Appointment Details
                       </span>
                       <span className="text-xs font-bold text-text-primary">
                         {pg.packageName || selectedBooking.serviceName} ({pg.visitMode === 'HOME_VISIT' ? 'Doorstep Home Visit' : 'In-Salon Visit'})
@@ -1892,8 +1892,8 @@ export default function BookingsPage() {
                       <span className="text-[10px] font-bold text-text-muted uppercase block">Pet Profile &amp; Size</span>
                       <p className="font-bold text-text-primary">
                         {pg.petType === 'BOTH'
-                          ? `🐶 ${pg.dogCount || 1} ${(pg.dogCount || 1) === 1 ? 'Dog' : 'Dogs'} (${pg.dogSize || 'Small'}) + 🐱 ${pg.catCount || 1} ${(pg.catCount || 1) === 1 ? 'Cat' : 'Cats'} (${pg.catSize || 'Small'})`
-                          : `${pg.petType === 'CAT' ? '🐱 Cat' : '🐶 Dog'} • ${pg.petSize || 'Small'} (${petQty} ${petQty === 1 ? 'Pet' : 'Pets'})`}
+                          ? `${pg.dogCount || 1} ${(pg.dogCount || 1) === 1 ? 'Dog' : 'Dogs'} (${pg.dogSize || 'Small'}) + ${pg.catCount || 1} ${(pg.catCount || 1) === 1 ? 'Cat' : 'Cats'} (${pg.catSize || 'Small'})`
+                          : `${pg.petType === 'CAT' ? 'Cat' : 'Dog'} • ${pg.petSize || 'Small'} (${petQty} ${petQty === 1 ? 'Pet' : 'Pets'})`}
                       </p>
                       {(pg.petName || pg.petBreed) && (
                         <p className="text-[11px] text-teal-700 dark:text-teal-300 font-semibold">
@@ -1911,16 +1911,16 @@ export default function BookingsPage() {
                         {pg.visitMode === 'HOME_VISIT' ? 'Pet Parent & Home Address' : 'Pet Parent & Coat Notes'}
                       </span>
                       <p className="font-bold text-text-primary">
-                        {selectedBooking.customerName || 'Pet Parent'} {pg.contactPhone ? `• 📞 ${pg.contactPhone}` : ''}
+                        {selectedBooking.customerName || 'Pet Parent'} {pg.contactPhone ? `• ${pg.contactPhone}` : ''}
                       </p>
                       {pg.visitMode === 'HOME_VISIT' && pg.visitAddress && (
                         <p className="text-[11px] text-text-primary font-medium p-2 rounded-lg bg-teal-500/10 border border-teal-500/20">
-                          📍 {pg.visitAddress}
+                          Address: {pg.visitAddress}
                         </p>
                       )}
                       {(pg.coatNotes || selectedBooking.notes) && (
                         <p className="text-[11px] text-text-secondary">
-                          📝 {pg.coatNotes || selectedBooking.notes}
+                          Notes: {pg.coatNotes || selectedBooking.notes}
                         </p>
                       )}
                     </div>
