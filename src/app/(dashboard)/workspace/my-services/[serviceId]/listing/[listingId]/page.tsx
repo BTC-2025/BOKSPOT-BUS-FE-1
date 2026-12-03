@@ -432,6 +432,7 @@ export default function ListingEditorPage() {
           giantFee: Number(metadata.giantFee || 0),
           homeVisitFee: Number(metadata.homeVisitFee || 0),
           offerRate: Number(metadata.offerRate || 0),
+          maxPetsPerBooking: Math.max(1, Number(metadata.maxPetsPerBooking || 4)),
         } : {}),
         ...(isStudioCategory ? {
           maxCapacity: Number(metadata.maxCapacity || 6),
@@ -1650,8 +1651,8 @@ export default function ListingEditorPage() {
                   </div>
                 ) : isPetGroomingCategory ? (
                   <div className="md:col-span-2 space-y-5">
-                    {/* 1. Pet Type, Visit Mode & Session Duration */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {/* 1. Pet Type, Visit Mode, Session Duration & Max Pets/Booking */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                       <div className="space-y-1.5">
                         <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                           Pet Type <span className="text-red-500">*</span>
@@ -1694,6 +1695,24 @@ export default function ListingEditorPage() {
                           <option value={90}>⏱️ 90 Minutes (Full Spa)</option>
                           <option value={120}>⏱️ 120 Minutes (Double Coat)</option>
                         </select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Max Pets / Booking
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          max="10"
+                          value={metadata.maxPetsPerBooking ?? 4}
+                          onChange={(e) => setMetadata({ ...metadata, maxPetsPerBooking: e.target.value === '' ? '' : Math.max(1, Math.min(10, Number(e.target.value))) })}
+                          onBlur={() => {
+                            if (!metadata.maxPetsPerBooking || Number(metadata.maxPetsPerBooking) < 1) {
+                              setMetadata({ ...metadata, maxPetsPerBooking: 4 });
+                            }
+                          }}
+                          className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-black text-xs focus:border-[#ff6325] outline-none"
+                        />
                       </div>
                     </div>
 

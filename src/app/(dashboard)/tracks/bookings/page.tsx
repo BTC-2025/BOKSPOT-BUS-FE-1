@@ -1891,7 +1891,9 @@ export default function BookingsPage() {
                     <div className="p-3 rounded-xl bg-bg-secondary border border-border-brand space-y-1">
                       <span className="text-[10px] font-bold text-text-muted uppercase block">Pet Profile &amp; Size</span>
                       <p className="font-bold text-text-primary">
-                        {pg.petType === 'CAT' ? '🐱 Cat' : '🐶 Dog'} • {pg.petSize || 'Small'} ({petQty} {petQty === 1 ? 'Pet' : 'Pets'})
+                        {pg.petType === 'BOTH'
+                          ? `🐶 ${pg.dogCount || 1} ${(pg.dogCount || 1) === 1 ? 'Dog' : 'Dogs'} (${pg.dogSize || 'Small'}) + 🐱 ${pg.catCount || 1} ${(pg.catCount || 1) === 1 ? 'Cat' : 'Cats'} (${pg.catSize || 'Small'})`
+                          : `${pg.petType === 'CAT' ? '🐱 Cat' : '🐶 Dog'} • ${pg.petSize || 'Small'} (${petQty} ${petQty === 1 ? 'Pet' : 'Pets'})`}
                       </p>
                       {(pg.petName || pg.petBreed) && (
                         <p className="text-[11px] text-teal-700 dark:text-teal-300 font-semibold">
