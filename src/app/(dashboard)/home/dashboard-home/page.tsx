@@ -437,8 +437,13 @@ export default function DashboardPage() {
   // Extract real inventory units / listings
   const derivedUnits: Array<{ id: string; name: string; type: string; price: number; category: string }> = [];
   activeMerchantServices.forEach((srv: any) => {
-    if (srv.listings && Array.isArray(srv.listings) && srv.listings.length > 0) {
-      srv.listings.forEach((listing: any) => {
+    const srvListings = (Array.isArray(srv.listings) && srv.listings.length > 0)
+      ? srv.listings
+      : (Array.isArray(srv.metadata?.listings) && srv.metadata.listings.length > 0)
+      ? srv.metadata.listings
+      : null;
+    if (srvListings) {
+      srvListings.forEach((listing: any) => {
         derivedUnits.push({
           id: listing.id || String(Math.random()),
           name: listing.name,
@@ -508,11 +513,14 @@ export default function DashboardPage() {
   });
 
   const getBookingType = (serviceName: string, fallback?: string) => {
-    const name = (serviceName || '').toLowerCase();
+    const name = `${serviceName || ''} ${fallback || ''}`.toLowerCase();
+    if (name.includes('babysit') || name.includes('sitter') || name.includes('nanny') || name.includes('childcare') || name.includes('infant') || name.includes('toddler')) return 'Babysitting Care';
+    if (name.includes('elder')) return 'Elder Care';
     if (name.includes('room') || name.includes('hotel') || name.includes('suite') || name.includes('villa') || name.includes('resort') || name.includes('cottage') || name.includes('stay')) return 'Resort Stay';
     if (name.includes('football') || name.includes('turf') || name.includes('pitch') || name.includes('court') || name.includes('arena')) return 'Turf Slot';
     if (name.includes('cricket')) return 'Cricket Ground';
-    return isTurfBranch ? 'Turf Slot' : 'Resort Stay';
+    if (isHomeCallBranch) return fallback || 'Home Care';
+    return isTurfBranch ? 'Turf Slot' : (fallback || 'Resort Stay');
   };
 
   const handleAccept = async (booking: any) => {
