@@ -3,10 +3,11 @@
 import { useVendorStore, CatalogListing, CatalogService } from '@/lib/store';
 import { useParams, useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Clock, Package, AlertTriangle, Tag, Users, CheckSquare, Info, X, Save, Bed, Image as ImageIcon, Activity, Heart, Car, Ticket, Briefcase, Zap, CheckCircle2, Plus, Calendar, ChevronDown, Check, PawPrint, Home, Building2 } from 'lucide-react';
+import { ArrowLeft, Clock, Package, AlertTriangle, Tag, Users, CheckSquare, Info, X, Save, Bed, Image as ImageIcon, Activity, Heart, Car, Ticket, Briefcase, Zap, CheckCircle2, Plus, Calendar, ChevronDown, Check, PawPrint, Home, Building2, Baby, ShieldCheck } from 'lucide-react';
 import DynamicForm from '@/components/DynamicForm';
 import { getArchetypeFromCategory, Archetype } from '@/lib/archetypes';
 import { compressImage } from '@/lib/imageUtils';
+import { BokspotTimePicker } from '@/components/ui/BokspotTimePicker';
 
 export default function ListingEditorPage() {
   const router = useRouter();
@@ -68,8 +69,11 @@ export default function ListingEditorPage() {
   const [gstEnabled, setGstEnabled] = useState(false);
   const [gstPercentage, setGstPercentage] = useState(18); // Default standard 18% (9% SGST + 9% CGST)
   const [gstNumber, setGstNumber] = useState('');
-  const [petDropdown, setPetDropdown] = useState<'PET_TYPE' | 'VISIT_MODE' | 'DURATION' | null>(null);
+  const [petDropdown, setPetDropdown] = useState<'PET_TYPE' | 'VISIT_MODE' | 'DURATION' | 'CARE_MODE' | 'SHIFT_HOURS' | null>(null);
   const [customDurationText, setCustomDurationText] = useState('');
+  const [customCareModeInput, setCustomCareModeInput] = useState('');
+  const [customShiftHoursText, setCustomShiftHoursText] = useState('');
+  const [customAgeGroupInput, setCustomAgeGroupInput] = useState('');
 
   // Config-Driven Metadata State
   const [metadata, setMetadata] = useState<Record<string, any>>({});
@@ -322,6 +326,12 @@ export default function ListingEditorPage() {
     /pet[\s-]?groom/i.test(currentMerchant?.category || '')
   );
 
+  const isBabysittingCategory = !isWorkspaceCategory && !isStudioCategory && !isPetGroomingCategory && (
+    /babysit|nanny|child[\s-]?care|creche|daycare/i.test(categoryDisplayName || '') ||
+    /babysit|nanny|child[\s-]?care/i.test(category.category || '') ||
+    /babysit|nanny|child[\s-]?care/i.test(currentMerchant?.category || '')
+  );
+
   const salonRegex = /\b(salon|spa|hair|beauty|grooming|wellness)\b/i;
   const isSalonCategory = !isWorkspaceCategory && !isStudioCategory && !isPetGroomingCategory && (
     salonRegex.test(categoryDisplayName || '') ||
@@ -414,6 +424,8 @@ export default function ListingEditorPage() {
         ? ((metadata.workspaceMode || 'SEAT_PASS') === 'SEAT_PASS' ? '/ seat / day' : (parseFloat(basePrice) > 0 ? '/ hr' : Number(metadata.fullDayRate || 0) > 0 ? '/ day' : Number(metadata.weeklyRate || 0) > 0 ? '/ wk' : '/ mo'))
         : isPetGroomingCategory
           ? (priceUnit.trim() && priceUnit !== 'monthly rent (all inclusive)' ? priceUnit.trim() : '/ session')
+        : isBabysittingCategory
+          ? (priceUnit.trim() && priceUnit !== 'monthly rent (all inclusive)' ? priceUnit.trim() : ((metadata.careMode || 'HOURLY') === 'MONTHLY' ? '/ month' : (metadata.careMode === 'FULL_DAY' ? '/ day' : '/ hr')))
           : (priceUnit.trim() || (isTurfCategory ? '/ hour' : isAccommodation ? '/ night' : '/ service')),
       securityDeposit: securityDeposit ? parseFloat(securityDeposit) : undefined,
       isTokenAdvanceEnabled,
@@ -421,7 +433,7 @@ export default function ListingEditorPage() {
       foodFacilityProvided,
       foodDeductionAmount: foodDeductionAmount ? parseFloat(foodDeductionAmount) : undefined,
       tenureDiscounts: parsedTenureDiscounts,
-      duration: isPetGroomingCategory ? Number(metadata.sessionDuration || 60) : 30, // Default duration
+      duration: isPetGroomingCategory ? Number(metadata.sessionDuration || 60) : isBabysittingCategory ? Number(metadata.shiftDurationHours || 4) * 60 : 30, // Default duration
       metadata: {
         ...metadata,
         ...(isPetGroomingCategory ? {
@@ -435,6 +447,35 @@ export default function ListingEditorPage() {
           homeVisitFee: Number(metadata.homeVisitFee || 0),
           offerRate: Number(metadata.offerRate || 0),
           maxPetsPerBooking: Math.max(1, Number(metadata.maxPetsPerBooking || 4)),
+        } : {}),
+        ...(isBabysittingCategory ? {
+          careLocation: metadata.careLocation || 'HOME_VISIT',
+          homeVisitFee: (metadata.careLocation || 'HOME_VISIT') === 'CARE_CENTER' ? 0 : Number(metadata.homeVisitFee || 0),
+          ageGroups: Array.isArray(metadata.ageGroups) ? metadata.ageGroups : [],
+          maxChildren: Math.max(1, Number(metadata.maxChildren || 3)),
+          extraChildFee: Number(metadata.extraChildFee || 0),
+          shiftDurationHours: Number(metadata.shiftDurationHours || 4),
+          yearsExperience: Number(metadata.yearsExperience || 3),
+          languages: metadata.languages || 'English, Tamil',
+          policeVerified: metadata.policeVerified !== false,
+          idVerified: metadata.idVerified !== false,
+          cprFirstAidCertified: Boolean(metadata.cprFirstAidCertified),
+          offerRate: Number(metadata.offerRate || 0),
+          availableDays: Array.isArray(metadata.availableDays) && metadata.availableDays.length > 0
+            ? metadata.availableDays
+            : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+          availableFrom: metadata.availableFrom || '08:00 AM',
+          availableTo: metadata.availableTo || '09:00 PM',
+          customRateTiers: Array.isArray(metadata.customRateTiers)
+            ? metadata.customRateTiers
+                .filter((t: any) => Number(t.price || 0) > 0 && (t.isMonthly || Number(t.hours || 0) > 0))
+                .map((t: any) => ({
+                  hours: t.isMonthly ? 0 : Math.max(1, Math.min(24, Number(t.hours || 4))),
+                  isMonthly: Boolean(t.isMonthly),
+                  label: String(t.label || '').trim(),
+                  price: Number(t.price || 0),
+                }))
+            : [],
         } : {}),
         ...(isStudioCategory ? {
           maxCapacity: Number(metadata.maxCapacity || 6),
@@ -552,7 +593,7 @@ export default function ListingEditorPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          {!isCreating && !isPetGroomingCategory && !isWorkspaceCategory && !isStudioCategory && !isDining && (
+          {!isCreating && !isPetGroomingCategory && !isBabysittingCategory && !isWorkspaceCategory && !isStudioCategory && !isDining && (
             <button
               type="button"
               onClick={() => router.push(`/workspace/my-services/${serviceId}/listing/${listingId}/slots`)}
@@ -609,7 +650,7 @@ export default function ListingEditorPage() {
                     1. Unit Overview & Pricing
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 1 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory) ? 3 : 4}</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 1 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory || isBabysittingCategory) ? 3 : 4}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -621,6 +662,8 @@ export default function ListingEditorPage() {
                       ? 'Pitch / Court / Unit Title'
                       : isPetGroomingCategory
                       ? 'Grooming Package Title'
+                      : isBabysittingCategory
+                      ? 'Childcare / Babysitting Package Title'
                       : isYogaCategory
                       ? 'Batch Discipline & Title'
                       : isFitnessCategory
@@ -642,6 +685,8 @@ export default function ListingEditorPage() {
                         ? "e.g. 7-a-side Main Astro Turf A, 5s Cage Pitch B, Box Cricket Arena"
                         : isPetGroomingCategory
                       ? 'Grooming Package Title'
+                      : isBabysittingCategory
+                      ? 'e.g. Certified Infant & Toddler Sitter, Evening Date-Night Care, Full-Day Nanny'
                       : isYogaCategory
                         ? "e.g. Traditional Hatha Yoga Sunrise Batch, Sunset Sound Bath & Meditation"
                         : isFitnessCategory
@@ -2044,6 +2089,653 @@ export default function ListingEditorPage() {
                       </div>
                     </div>
                   </div>
+                ) : isBabysittingCategory ? (
+                  <div className="md:col-span-2 space-y-5">
+                    {/* 1. Care Mode, Shift Duration, Max Children & Experience */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {/* Care Location Custom Dropdown */}
+                      <div className="space-y-1.5 relative">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Care Location <span className="text-red-500">*</span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setPetDropdown((v) => (v === 'CARE_MODE' ? null : 'CARE_MODE'))}
+                          className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-bold text-xs focus:border-[#ff6325] outline-none cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2 truncate">
+                            {(metadata.careLocation || 'HOME_VISIT') === 'CARE_CENTER' ? (
+                              <Building2 size={14} className="text-[#ff6325] shrink-0" />
+                            ) : (
+                              <Home size={14} className="text-[#ff6325] shrink-0" />
+                            )}
+                            <span className="truncate">
+                              {(metadata.careLocation || 'HOME_VISIT') === 'CARE_CENTER'
+                                ? 'At Care Center / Creche'
+                                : (metadata.careLocation || 'HOME_VISIT') === 'BOTH'
+                                ? 'Both (Home & Center)'
+                                : "At Parent's Home"}
+                            </span>
+                          </span>
+                          <ChevronDown size={14} className={`text-slate-400 shrink-0 transition-transform ${petDropdown === 'CARE_MODE' ? 'rotate-180' : ''}`} />
+                        </button>
+                        {petDropdown === 'CARE_MODE' && (
+                          <>
+                            <div className="fixed inset-0 z-40" onClick={() => setPetDropdown(null)} />
+                            <div className="absolute left-0 top-full mt-1.5 w-full min-w-[220px] rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/15 shadow-2xl p-1.5 z-50 space-y-0.5">
+                              {[
+                                { value: 'HOME_VISIT', label: "At Parent's Home" },
+                                { value: 'CARE_CENTER', label: 'At Care Center / Creche' },
+                                { value: 'BOTH', label: 'Both (Home & Center)' },
+                              ].map((opt) => {
+                                const isActive = (metadata.careLocation || 'HOME_VISIT') === opt.value;
+                                return (
+                                  <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={() => {
+                                      setMetadata({ ...metadata, careLocation: opt.value });
+                                      setPetDropdown(null);
+                                    }}
+                                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center justify-between ${
+                                      isActive
+                                        ? 'bg-[#ff6325] text-white'
+                                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                    }`}
+                                  >
+                                    <span>{opt.label}</span>
+                                    {isActive && <Check size={13} />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      {/* Minimum Booking Hours Custom Combobox (Presets + Custom Hours) */}
+                      <div className="space-y-1.5 relative">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Minimum Booking Hours
+                        </label>
+                        <div className="flex items-center gap-2 px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] focus-within:border-[#ff6325] focus-within:ring-2 focus-within:ring-[#ff6325]/20 transition-all">
+                          <Clock size={14} className="text-[#ff6325] shrink-0" />
+                          <input
+                            type="text"
+                            value={
+                              petDropdown === 'SHIFT_HOURS' && customShiftHoursText !== ''
+                                ? customShiftHoursText
+                                : `${Number(metadata.shiftDurationHours || 4)} Hours`
+                            }
+                            onFocus={(e) => {
+                              setCustomShiftHoursText(String(metadata.shiftDurationHours || 4));
+                              setPetDropdown('SHIFT_HOURS');
+                              e.target.select();
+                            }}
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(/[^0-9]/g, '');
+                              setCustomShiftHoursText(raw);
+                              setPetDropdown('SHIFT_HOURS');
+                            }}
+                            onBlur={() => {
+                              const n = Number(customShiftHoursText);
+                              if (n >= 1 && n <= 24) {
+                                setMetadata({ ...metadata, shiftDurationHours: n });
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const n = Number(customShiftHoursText);
+                                if (n >= 1 && n <= 24) {
+                                  setMetadata({ ...metadata, shiftDurationHours: n });
+                                }
+                                setPetDropdown(null);
+                              }
+                            }}
+                            placeholder="e.g. 4 or 5 hrs"
+                            className="w-full bg-transparent text-xs font-bold text-slate-900 dark:text-white outline-none min-w-0"
+                          />
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setCustomShiftHoursText('');
+                              setPetDropdown((v) => (v === 'SHIFT_HOURS' ? null : 'SHIFT_HOURS'));
+                            }}
+                            className="text-slate-400 hover:text-slate-700 dark:hover:text-white shrink-0 cursor-pointer"
+                            tabIndex={-1}
+                          >
+                            <ChevronDown size={14} className={`transition-transform ${petDropdown === 'SHIFT_HOURS' ? 'rotate-180 text-[#ff6325]' : ''}`} />
+                          </button>
+                        </div>
+                        {petDropdown === 'SHIFT_HOURS' && (
+                          <>
+                            <div className="fixed inset-0 z-40" onClick={() => setPetDropdown(null)} />
+                            <div className="bokspot-time-scroll absolute left-0 top-full mt-1.5 w-full min-w-[205px] max-h-56 overflow-y-scroll rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/15 shadow-2xl p-1.5 pr-1 z-50 space-y-0.5">
+                              {(() => {
+                                const typedNum = Number(customShiftHoursText);
+                                const isValidCustom = customShiftHoursText !== '' && typedNum >= 1 && typedNum <= 24 && ![1, 2, 3, 4, 6, 8, 10, 12, 24].includes(typedNum);
+                                if (!isValidCustom) return null;
+                                return (
+                                  <button
+                                    type="button"
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      setMetadata({ ...metadata, shiftDurationHours: typedNum });
+                                      setCustomShiftHoursText('');
+                                      setPetDropdown(null);
+                                    }}
+                                    className="w-full text-left px-3 py-2 rounded-xl text-xs font-black text-[#ff6325] hover:bg-[#ff6325]/10 transition-colors cursor-pointer border-b border-slate-100 dark:border-white/10 mb-1"
+                                  >
+                                    Use {typedNum} Hours (Custom)
+                                  </button>
+                                );
+                              })()}
+                              {[
+                                { value: 1, label: '1 Hour (Quick Sit)' },
+                                { value: 2, label: '2 Hours' },
+                                { value: 3, label: '3 Hours' },
+                                { value: 4, label: '4 Hours (Half-Day)' },
+                                { value: 6, label: '6 Hours' },
+                                { value: 8, label: '8 Hours (Full Day)' },
+                                { value: 10, label: '10 Hours' },
+                                { value: 12, label: '12 Hours (Night/Day)' },
+                                { value: 24, label: '24 Hours (Live-In)' },
+                              ].map((opt) => {
+                                const isActive = Number(metadata.shiftDurationHours || 4) === opt.value;
+                                return (
+                                  <button
+                                    key={opt.value}
+                                    type="button"
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      setMetadata({ ...metadata, shiftDurationHours: opt.value });
+                                      setCustomShiftHoursText('');
+                                      setPetDropdown(null);
+                                    }}
+                                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center justify-between ${
+                                      isActive
+                                        ? 'bg-[#ff6325] text-white'
+                                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                    }`}
+                                  >
+                                    <span>{opt.label}</span>
+                                    {isActive && <Check size={13} />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      {/* Max Children */}
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Max Children / Booking
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          max="6"
+                          value={metadata.maxChildren ?? 3}
+                          onChange={(e) => setMetadata({ ...metadata, maxChildren: e.target.value === '' ? '' : Math.max(1, Math.min(6, Number(e.target.value))) })}
+                          onBlur={() => {
+                            if (!metadata.maxChildren || Number(metadata.maxChildren) < 1) {
+                              setMetadata({ ...metadata, maxChildren: 3 });
+                            }
+                          }}
+                          className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-black text-xs focus:border-[#ff6325] outline-none"
+                        />
+                      </div>
+
+                      {/* Years of Experience */}
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Experience (Years)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="40"
+                          value={metadata.yearsExperience ?? 3}
+                          onChange={(e) => setMetadata({ ...metadata, yearsExperience: e.target.value === '' ? 0 : Math.max(0, Math.min(40, Number(e.target.value))) })}
+                          className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-black text-xs focus:border-[#ff6325] outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 2. Age Groups Handled (No predefined selection; supports custom age groups) */}
+                    <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-3">
+                      <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                        Age Groups Handled <span className="text-red-500">*</span>
+                      </label>
+                      {(() => {
+                        const presetGroups = [
+                          { id: 'INFANT', label: 'Infant (0–1 yr)' },
+                          { id: 'TODDLER', label: 'Toddler (1–3 yrs)' },
+                          { id: 'PRESCHOOL', label: 'Preschool (4–5 yrs)' },
+                          { id: 'SCHOOL_AGE', label: 'School-age (6+ yrs)' },
+                        ];
+                        const currentGroups: string[] = Array.isArray(metadata.ageGroups) ? metadata.ageGroups : [];
+                        const customGroups = currentGroups.filter((g) => !presetGroups.some((p) => p.id === g));
+
+                        const addCustomAgeGroup = () => {
+                          const val = customAgeGroupInput.trim();
+                          if (!val) return;
+                          if (!currentGroups.includes(val)) {
+                            setMetadata({ ...metadata, ageGroups: [...currentGroups, val] });
+                          }
+                          setCustomAgeGroupInput('');
+                        };
+
+                        return (
+                          <>
+                            <div className="flex flex-wrap gap-2">
+                              {presetGroups.map((grp) => {
+                                const selected = currentGroups.includes(grp.id);
+                                return (
+                                  <button
+                                    key={grp.id}
+                                    type="button"
+                                    onClick={() => {
+                                      const next = selected
+                                        ? currentGroups.filter((g) => g !== grp.id)
+                                        : [...currentGroups, grp.id];
+                                      setMetadata({ ...metadata, ageGroups: next });
+                                    }}
+                                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                                      selected
+                                        ? 'bg-[#ff6325] text-white border-[#ff6325] shadow-xs'
+                                        : 'bg-white dark:bg-[#0f1624] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-[#ff6325]/50'
+                                    }`}
+                                  >
+                                    {selected && <Check size={12} />}
+                                    <span>{grp.label}</span>
+                                  </button>
+                                );
+                              })}
+
+                              {customGroups.map((cg) => (
+                                <span
+                                  key={cg}
+                                  className="px-3.5 py-2 rounded-xl text-xs font-bold border bg-[#ff6325] text-white border-[#ff6325] shadow-xs flex items-center gap-1.5"
+                                >
+                                  <span>{cg}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setMetadata({ ...metadata, ageGroups: currentGroups.filter((g) => g !== cg) })}
+                                    className="hover:bg-white/20 rounded-full p-0.5 cursor-pointer"
+                                    title="Remove"
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+
+                            <div className="flex items-center gap-2 pt-1">
+                              <input
+                                type="text"
+                                value={customAgeGroupInput}
+                                onChange={(e) => setCustomAgeGroupInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    addCustomAgeGroup();
+                                  }
+                                }}
+                                placeholder="Add custom age group (e.g. Newborn 0–6m, Twins, Special Needs)..."
+                                className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                              />
+                              <button
+                                type="button"
+                                onClick={addCustomAgeGroup}
+                                className="px-4 py-2.5 rounded-xl bg-[#033266] hover:bg-[#02244a] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                              >
+                                <Plus size={14} />
+                                <span>Add</span>
+                              </button>
+                            </div>
+                          </>
+                        );
+                      })()}
+                    </div>
+
+                    {/* 3. Pricing & Extra Child Rate */}
+                    <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-3">
+                      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                        Set your per-hour rate for 1 child (auto-multiplied by booked hours), optional extra-child surcharge, and languages spoken:
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                            Hourly Rate (₹ / hr) *
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={basePrice}
+                            onChange={(e) => setBasePrice(e.target.value)}
+                            placeholder="e.g. 350"
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-black text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">Extra Child (+₹/hr)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={metadata.extraChildFee ?? ''}
+                            onChange={(e) => setMetadata({ ...metadata, extraChildFee: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)) })}
+                            placeholder="e.g. 100"
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        {(metadata.careLocation || 'HOME_VISIT') !== 'CARE_CENTER' && (
+                          <div className="space-y-1">
+                            <label className="block text-[10px] font-bold text-slate-500 uppercase">
+                              Home Visit (+₹/visit)
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={metadata.homeVisitFee ?? ''}
+                              onChange={(e) => setMetadata({ ...metadata, homeVisitFee: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)) })}
+                              placeholder="0 = Free"
+                              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                            />
+                          </div>
+                        )}
+                        <div className={`space-y-1 ${(metadata.careLocation || 'HOME_VISIT') !== 'CARE_CENTER' ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">Languages Spoken</label>
+                          <input
+                            type="text"
+                            value={metadata.languages ?? 'English, Tamil'}
+                            onChange={(e) => setMetadata({ ...metadata, languages: e.target.value })}
+                            placeholder="e.g. English, Tamil, Hindi"
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Dynamic Custom Multi-Hour & Package Rate Tiers (Optional) */}
+                      <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider block">
+                              Custom Multi-Hour / Package Rates
+                            </span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                              Optional: Add discounted bundle prices for longer shifts (e.g. 4h Half-Day, 8h Full-Day). Leave empty to charge Hourly Rate × Hours.
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const existing: any[] = Array.isArray(metadata.customRateTiers) ? metadata.customRateTiers : [];
+                              const usedHours = new Set(existing.map((t) => Number(t.hours)));
+                              const nextHrs = [4, 8, 12, 2, 6, 3, 5].find((h) => !usedHours.has(h)) ?? 4;
+                              setMetadata({
+                                ...metadata,
+                                customRateTiers: [...existing, { hours: nextHrs, isMonthly: false, label: '', price: 0 }],
+                              });
+                            }}
+                            className="px-3.5 py-2 rounded-xl bg-[#033266] hover:bg-[#02244a] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                          >
+                            <Plus size={14} />
+                            <span>Add Rate Tier</span>
+                          </button>
+                        </div>
+
+                        {Array.isArray(metadata.customRateTiers) && metadata.customRateTiers.length > 0 && (
+                          <div className="space-y-2.5">
+                            {metadata.customRateTiers.map((tier: any, idx: number) => {
+                              const hrs = Number(tier.hours || 4);
+                              const val = Number(tier.price || 0);
+                              const hourlyStd = Number(basePrice || 0) * hrs;
+                              const savings = !tier.isMonthly && hrs > 0 && val > 0 && hourlyStd > val ? hourlyStd - val : 0;
+
+                              return (
+                                <div
+                                  key={idx}
+                                  className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end p-3 rounded-xl bg-white dark:bg-[#0f1624] border border-slate-200 dark:border-white/10"
+                                >
+                                  {/* Hours or Monthly */}
+                                  <div className="sm:col-span-3 space-y-1">
+                                    <div className="flex items-center justify-between">
+                                      <label className="text-[10px] font-bold text-slate-500 uppercase">
+                                        {tier.isMonthly ? 'Plan Type' : 'Hours'}
+                                      </label>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const next = [...metadata.customRateTiers];
+                                          next[idx] = { ...tier, isMonthly: !tier.isMonthly, hours: !tier.isMonthly ? 0 : 4 };
+                                          setMetadata({ ...metadata, customRateTiers: next });
+                                        }}
+                                        className="text-[10px] font-bold text-[#ff6325] hover:underline cursor-pointer"
+                                      >
+                                        {tier.isMonthly ? 'Switch to Hours' : 'Set Monthly'}
+                                      </button>
+                                    </div>
+                                    {tier.isMonthly ? (
+                                      <div className="px-3 py-2 rounded-lg bg-[#033266]/10 dark:bg-[#ff6325]/15 text-[#033266] dark:text-[#ff6325] text-xs font-black text-center">
+                                        Monthly Plan
+                                      </div>
+                                    ) : (
+                                      <input
+                                        type="number"
+                                        min="1"
+                                        max="24"
+                                        value={tier.hours ?? 4}
+                                        onChange={(e) => {
+                                          const next = [...metadata.customRateTiers];
+                                          next[idx] = { ...tier, hours: e.target.value === '' ? '' : Math.max(1, Math.min(24, Number(e.target.value))) };
+                                          setMetadata({ ...metadata, customRateTiers: next });
+                                        }}
+                                        placeholder="e.g. 4"
+                                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900 text-xs font-black text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                      />
+                                    )}
+                                  </div>
+
+                                  {/* Optional Label */}
+                                  <div className="sm:col-span-4 space-y-1">
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase">
+                                      Label (Optional)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={tier.label ?? ''}
+                                      onChange={(e) => {
+                                        const next = [...metadata.customRateTiers];
+                                        next[idx] = { ...tier, label: e.target.value };
+                                        setMetadata({ ...metadata, customRateTiers: next });
+                                      }}
+                                      placeholder={tier.isMonthly ? 'e.g. Full-Time Nanny' : 'e.g. Half-Day / Evening Sit'}
+                                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                    />
+                                  </div>
+
+                                  {/* Rate (₹) */}
+                                  <div className="sm:col-span-4 space-y-1">
+                                    <label className="flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase">
+                                      <span>Package Rate (₹) *</span>
+                                      {savings > 0 && (
+                                        <span className="text-emerald-600 font-black">Save ₹{savings}</span>
+                                      )}
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      value={tier.price || ''}
+                                      onChange={(e) => {
+                                        const next = [...metadata.customRateTiers];
+                                        next[idx] = { ...tier, price: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)) };
+                                        setMetadata({ ...metadata, customRateTiers: next });
+                                      }}
+                                      placeholder="e.g. 1200"
+                                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900 text-xs font-black text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                    />
+                                  </div>
+
+                                  {/* Remove */}
+                                  <div className="sm:col-span-1 flex justify-end">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const next = metadata.customRateTiers.filter((_: any, i: number) => i !== idx);
+                                        setMetadata({ ...metadata, customRateTiers: next });
+                                      }}
+                                      className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                                      title="Remove tier"
+                                    >
+                                      <X size={15} />
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 4. Trust & Safety Verification Badges */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-gradient-to-br from-emerald-50/70 to-teal-50/40 dark:from-emerald-950/20 dark:to-teal-950/10 border border-emerald-200/70 dark:border-emerald-500/20">
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-[#0f1624] border border-slate-200 dark:border-white/10">
+                        <div>
+                          <span className="text-xs font-bold text-slate-900 dark:text-white block">Aadhaar / ID Verified</span>
+                          <span className="text-[10px] text-slate-400">Govt ID checked</span>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={metadata.idVerified !== false}
+                          onChange={(e) => setMetadata({ ...metadata, idVerified: e.target.checked })}
+                          className="w-4 h-4 accent-[#ff6325] cursor-pointer"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-[#0f1624] border border-slate-200 dark:border-white/10">
+                        <div>
+                          <span className="text-xs font-bold text-slate-900 dark:text-white block">Police Background Check</span>
+                          <span className="text-[10px] text-slate-400">Criminal & address check</span>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={metadata.policeVerified !== false}
+                          onChange={(e) => setMetadata({ ...metadata, policeVerified: e.target.checked })}
+                          className="w-4 h-4 accent-[#ff6325] cursor-pointer"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-[#0f1624] border border-slate-200 dark:border-white/10">
+                        <div>
+                          <span className="text-xs font-bold text-slate-900 dark:text-white block">CPR / First Aid</span>
+                          <span className="text-[10px] text-slate-400">Pediatric emergency certified</span>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(metadata.cprFirstAidCertified)}
+                          onChange={(e) => setMetadata({ ...metadata, cprFirstAidCertified: e.target.checked })}
+                          className="w-4 h-4 accent-[#ff6325] cursor-pointer"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 5. Promotional Offer & Deal Badge */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+                      <div className="space-y-1">
+                        <label className="flex items-center justify-between text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">
+                          <span>Offer Price (₹ Optional)</span>
+                          {Number(basePrice || 0) > 0 && Number(metadata.offerRate || 0) > 0 && Number(metadata.offerRate || 0) < Number(basePrice) && (
+                            <span className="text-emerald-600 font-black">
+                              -{Math.round(((Number(basePrice) - Number(metadata.offerRate)) / Number(basePrice)) * 100)}% OFF
+                            </span>
+                          )}
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={metadata.offerRate || ''}
+                          onChange={(e) => setMetadata({ ...metadata, offerRate: Math.max(0, Number(e.target.value) || 0) })}
+                          placeholder="Lower than base price"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">
+                          Deal Label / Offer Badge
+                        </label>
+                        <input
+                          type="text"
+                          value={offerBadge}
+                          onChange={(e) => setOfferBadge(e.target.value)}
+                          placeholder="e.g. First Sit Deal"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 6. Available Days & Care Hours Window */}
+                    <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Available Days &amp; Care Hours
+                        </label>
+                        <span className="text-[10px] font-semibold text-slate-400">
+                          Defines bookable days &amp; start time slots on User app
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => {
+                          const currentDays: string[] = Array.isArray(metadata.availableDays) && metadata.availableDays.length > 0
+                            ? metadata.availableDays
+                            : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                          const active = currentDays.includes(day);
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              onClick={() => {
+                                const next = active
+                                  ? currentDays.filter((d) => d !== day)
+                                  : [...currentDays, day];
+                                if (next.length > 0) setMetadata({ ...metadata, availableDays: next });
+                              }}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-[#033266] text-white border-[#033266]'
+                                  : 'bg-white dark:bg-[#0f1624] text-slate-500 border-slate-200 dark:border-white/10'
+                              }`}
+                            >
+                              {day}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                            Available From
+                          </label>
+                          <BokspotTimePicker
+                            value={metadata.availableFrom || '08:00 AM'}
+                            onChange={(val) => setMetadata({ ...metadata, availableFrom: val })}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                            Available To
+                          </label>
+                          <BokspotTimePicker
+                            value={metadata.availableTo || '09:00 PM'}
+                            onChange={(val) => setMetadata({ ...metadata, availableTo: val })}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 ) : isDining ? (
                   <div className="md:col-span-2 space-y-5">
                     {/* Seating Zone & Table Capacity Grid */}
@@ -2889,6 +3581,8 @@ export default function ListingEditorPage() {
                         ? 'Arena / Pitch Banner Tagline'
                         : isPetGroomingCategory
                         ? 'Pet Spa Banner Tagline'
+                        : isBabysittingCategory
+                        ? 'Childcare Trust Tagline'
                         : isYogaCategory
                         ? 'Yoga Shala Atmosphere Tagline'
                         : isSalonCategory
@@ -2910,6 +3604,8 @@ export default function ListingEditorPage() {
                             ? "e.g. Premier FIFA 7v7 Astro Arena, Floodlit Night Tournament Pitch" 
                             : isPetGroomingCategory
                             ? "e.g. Gentle Breed-Safe Pet Spa, Fear-Free Dog & Cat Grooming"
+                            : isBabysittingCategory
+                            ? "e.g. Verified Pediatric-Trained Caregivers • Safe & Loving Home Care"
                             : isYogaCategory
                             ? "e.g. Silent Bamboo Sanctuary, Post-Practice Ayurvedic Herbal Brew Included"
                             : isSalonCategory
@@ -3084,7 +3780,7 @@ export default function ListingEditorPage() {
                     2. Photos & Media
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 2 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory) ? 3 : 4}</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 2 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory || isBabysittingCategory) ? 3 : 4}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
@@ -3321,7 +4017,7 @@ export default function ListingEditorPage() {
                     3. Description & Inclusions
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 3 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory) ? 3 : 4}</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 3 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory || isBabysittingCategory) ? 3 : 4}</span>
               </div>
 
               <div>
@@ -3352,6 +4048,8 @@ export default function ListingEditorPage() {
                       ? "e.g. FIFA certified 50mm monofilament turf, high-intensity LED floodlights, professional dugout, complimentary match bibs and ball, shower facilities..."
                       : isPetGroomingCategory
                       ? "e.g. Warm herbal bath, gentle blow-dry, breed-specific haircut, nail clipping, ear cleaning, and coat conditioning by certified groomers..."
+                      : isBabysittingCategory
+                      ? "e.g. Experienced, background-verified caregiver for infants and toddlers. Handles feeding, nap routines, creative play, and live parent check-ins..."
                       : isYogaCategory
                         ? "e.g. Bamboo wooden flooring sanctuary with Tibetan singing bowls, pranayama breathwork, sound healing meditation, and post-practice tea ritual..."
                         : isFitnessCategory
@@ -3381,6 +4079,8 @@ export default function ListingEditorPage() {
                       ? '⚽ Complimentary / Included Playing Gear'
                       : isPetGroomingCategory
                       ? '🐾 Complimentary Pet Care Perks'
+                      : isBabysittingCategory
+                      ? 'Complimentary Childcare Perks'
                       : isYogaCategory
                       ? '🧘 Studio Inclusions & Shala Protocols'
                       : isFitnessCategory
@@ -3402,6 +4102,8 @@ export default function ListingEditorPage() {
                         ? "e.g. 2 Match Balls (Size 5), 14 Team Bibs (Neon Green & Orange), Goalkeeper Gloves"
                         : isPetGroomingCategory
                         ? "e.g. Organic Oatmeal Shampoo, Bow or Bandana, Post-Grooming Treat, Sanitized Clippers"
+                        : isBabysittingCategory
+                        ? "e.g. Age-Safe Activity Kit, Hourly Photo Updates, Meal Warming Support"
                         : isYogaCategory
                         ? "e.g. Natural Bamboo Flooring, Pre-Sanitized Eco Cork Mats & Blocks, Tibetan Bowls, Ayurvedic Tea"
                         : isFitnessCategory
@@ -3430,6 +4132,8 @@ export default function ListingEditorPage() {
                         ? 'Optional Turf Add-ons'
                         : isPetGroomingCategory
                         ? 'Optional Pet Care Add-ons'
+                        : isBabysittingCategory
+                        ? 'Optional Childcare Add-ons'
                         : isYogaCategory
                         ? 'Optional Shala / Wellness Add-ons'
                         : isFitnessCategory
@@ -3441,6 +4145,8 @@ export default function ListingEditorPage() {
                         ? 'Match Referee, Mineral Water Dispenser, Extra Match Ball, Video Recording'
                         : isPetGroomingCategory
                         ? 'Tick & Flea Treatment (+₹299), Undercoat De-shedding (+₹399), Teeth Brushing (+₹199), Paw Balm'
+                        : isBabysittingCategory
+                        ? 'Evening / Late-Night Extension (+₹200), Homework Tutoring (+₹150), Infant Care Specialist (+₹250)'
                         : isYogaCategory
                         ? 'Reserve Studio Cork Mat (+₹60), Organic Lavender Eye Pillow (+₹120), Herbal Detox Brew'
                         : isFitnessCategory
@@ -3482,6 +4188,8 @@ export default function ListingEditorPage() {
                                   ? "Add-on item (e.g. Match Referee / Video Recording / Energy Drinks)"
                                   : isPetGroomingCategory
                                   ? "Add-on item (e.g. Tick & Flea Bath / De-shedding / Teeth Brushing)"
+                                  : isBabysittingCategory
+                                  ? "Add-on service (e.g. Late-Night Extension / Homework Help / Infant Care)"
                                   : isYogaCategory
                                     ? "Add-on item (e.g. Reserve Studio Cork Mat / Organic Eye Pillow / Herbal Brew)"
                                     : isFitnessCategory
@@ -3637,7 +4345,7 @@ export default function ListingEditorPage() {
           </div>
 
           {/* Section 4: Category Details Dynamic Grid */}
-          {!isDining && !isWorkspaceCategory && !isStudioCategory && !isPetGroomingCategory && (
+          {!isDining && !isWorkspaceCategory && !isStudioCategory && !isPetGroomingCategory && !isBabysittingCategory && (
           <div className="bg-white dark:bg-[#0f1624] rounded-3xl border border-slate-200/90 dark:border-white/10 shadow-sm overflow-hidden transition-all hover:shadow-md">
             <div className="h-1.5 w-full bg-gradient-to-r from-purple-500 via-violet-600 to-indigo-600" />
             <div className="p-6 sm:p-8 space-y-6">
@@ -3739,7 +4447,7 @@ export default function ListingEditorPage() {
               <div
                 className="h-44 w-full relative rounded-xl overflow-hidden bg-cover bg-center bg-slate-800"
                 style={{
-                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isStudioCategory ? 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=800&auto=format&fit=crop&q=80' : isPetGroomingCategory ? 'https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
+                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isStudioCategory ? 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=800&auto=format&fit=crop&q=80' : isPetGroomingCategory ? 'https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?w=800&auto=format&fit=crop&q=80' : isBabysittingCategory ? 'https://images.unsplash.com/photo-1502086223501-7ea6ecd79368?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
                 }}
               >
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30 pointer-events-none" />
@@ -3748,6 +4456,8 @@ export default function ListingEditorPage() {
                   <span>
                     {isPetGroomingCategory
                       ? (metadata.petType === 'DOG' ? 'DOGS ONLY' : metadata.petType === 'CAT' ? 'CATS ONLY' : 'DOGS & CATS')
+                      : isBabysittingCategory
+                      ? (metadata.policeVerified !== false ? 'POLICE VERIFIED' : 'ID VERIFIED')
                       : metadata.totalUnits
                       ? `${metadata.totalUnits} ${isTurfCategory ? (Number(metadata.totalUnits) > 1 ? 'PITCHES OPEN' : 'PITCH AVAILABLE') : 'UNITS LEFT'}`
                       : (isTurfCategory ? 'PITCH AVAILABLE' : '3 UNITS LEFT')}
@@ -3780,6 +4490,8 @@ export default function ListingEditorPage() {
                       ? 'Acoustic soundproof recording room with broadcast mics, mixer & studio support.'
                       : isPetGroomingCategory
                       ? 'Gentle breed-safe bath, blow-dry, nail clipping, and coat care by certified pet groomers.'
+                      : isBabysittingCategory
+                      ? 'Background-verified babysitter for infants, toddlers & school-age kids with live parent updates.'
                       : isTurfCategory
                       ? 'FIFA certified astro turf with high-mast floodlights, dugout seating, and match ball gear.'
                       : 'Spacious modern unit featuring premium bedding, clean washroom, and essential hospitality amenities.')}
@@ -3830,6 +4542,33 @@ export default function ListingEditorPage() {
                     <div className="flex items-center gap-1">
                       <span>⏱️</span>
                       <span>Min {metadata.minHours || 1} hr Slot</span>
+                    </div>
+                  </>
+                ) : isBabysittingCategory ? (
+                  <>
+                    <div className="flex items-center gap-1">
+                      <Baby size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
+                      <span>Max {metadata.maxChildren || 3} Kids</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Home size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
+                      <span>
+                        {(metadata.careLocation || 'HOME_VISIT') === 'CARE_CENTER'
+                          ? 'Care Center'
+                          : (metadata.careLocation || 'HOME_VISIT') === 'BOTH'
+                          ? 'Home & Center'
+                          : Number(metadata.homeVisitFee || 0) > 0
+                          ? `Home (+₹${metadata.homeVisitFee})`
+                          : 'Free Home Visit'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <ShieldCheck size={12} className="text-emerald-600 shrink-0" />
+                      <span>{metadata.cprFirstAidCertified ? 'CPR & Verified' : 'ID & Police Checked'}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Users size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
+                      <span>{metadata.yearsExperience || 3}+ Yrs Exp</span>
                     </div>
                   </>
                 ) : isPetGroomingCategory ? (
@@ -4065,7 +4804,7 @@ export default function ListingEditorPage() {
                         ₹{basePrice ? Number(basePrice).toLocaleString() : '0'}
                       </span>
                       <span className="text-[10px] text-slate-400">
-                        {isPetGroomingCategory ? '/ session' : isPgOrHostel ? (priceUnit || 'monthly rent (all inclusive)') : isDining ? (priceUnit || 'per reservation') : (isTurfCategory || isStudioCategory || isWorkspaceCategory) ? '/ hour' : isFitnessCategory ? '/ pass' : archetype === 'ACCOMMODATION' ? (priceUnit || '/ night') : archetype === 'ASSET_RENTAL' ? '/ day' : archetype === 'APPOINTMENT' ? '/ consult' : '/ person'}
+                        {isPetGroomingCategory ? '/ session' : isBabysittingCategory ? ((metadata.careMode || 'HOURLY') === 'MONTHLY' ? '/ month' : metadata.careMode === 'FULL_DAY' ? '/ day' : '/ hr') : isPgOrHostel ? (priceUnit || 'monthly rent (all inclusive)') : isDining ? (priceUnit || 'per reservation') : (isTurfCategory || isStudioCategory || isWorkspaceCategory) ? '/ hour' : isFitnessCategory ? '/ pass' : archetype === 'ACCOMMODATION' ? (priceUnit || '/ night') : archetype === 'ASSET_RENTAL' ? '/ day' : archetype === 'APPOINTMENT' ? '/ consult' : '/ person'}
                       </span>
                     </div>
                   </div>
@@ -4075,7 +4814,7 @@ export default function ListingEditorPage() {
                     disabled
                     className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#ff6325] to-[#f4511e] text-white text-[11px] font-black uppercase tracking-wider shadow-sm opacity-90 cursor-default"
                   >
-                    {isPetGroomingCategory ? 'BOOK GROOMING →' : isWorkspaceCategory ? ((metadata.workspaceMode || 'SEAT_PASS') === 'ROOM_LEASE' ? 'RESERVE ROOM →' : metadata.workspaceMode === 'CABIN_LEASE' ? 'RESERVE CABIN →' : 'BOOK PASS →') : isPgOrHostel ? 'SELECT BED & BOOK →' : isTurfCategory ? 'BOOK SLOT →' : isFitnessCategory ? 'BOOK PASS →' : archetype === 'ACCOMMODATION' ? 'BOOK ROOM →' : archetype === 'APPOINTMENT' ? 'BOOK APPOINTMENT →' : archetype === 'DINING' ? 'RESERVE TABLE →' : archetype === 'ASSET_RENTAL' ? 'RENT NOW →' : 'BOOK NOW →'}
+                    {isPetGroomingCategory ? 'BOOK GROOMING →' : isBabysittingCategory ? 'BOOK SITTER →' : isWorkspaceCategory ? ((metadata.workspaceMode || 'SEAT_PASS') === 'ROOM_LEASE' ? 'RESERVE ROOM →' : metadata.workspaceMode === 'CABIN_LEASE' ? 'RESERVE CABIN →' : 'BOOK PASS →') : isPgOrHostel ? 'SELECT BED & BOOK →' : isTurfCategory ? 'BOOK SLOT →' : isFitnessCategory ? 'BOOK PASS →' : archetype === 'ACCOMMODATION' ? 'BOOK ROOM →' : archetype === 'APPOINTMENT' ? 'BOOK APPOINTMENT →' : archetype === 'DINING' ? 'RESERVE TABLE →' : archetype === 'ASSET_RENTAL' ? 'RENT NOW →' : 'BOOK NOW →'}
                   </button>
                 </div>
 
@@ -4091,12 +4830,12 @@ export default function ListingEditorPage() {
               <div
                 className="h-24 rounded-xl overflow-hidden relative shadow-inner border border-slate-200 dark:border-white/10 bg-cover bg-center"
                 style={{
-                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isStudioCategory ? 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=800&auto=format&fit=crop&q=80' : isPetGroomingCategory ? 'https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
+                  backgroundImage: `url("${imageUrl || (galleryImages.length > 0 ? galleryImages[0] : (isWorkspaceCategory ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80' : isStudioCategory ? 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=800&auto=format&fit=crop&q=80' : isPetGroomingCategory ? 'https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?w=800&auto=format&fit=crop&q=80' : isBabysittingCategory ? 'https://images.unsplash.com/photo-1502086223501-7ea6ecd79368?w=800&auto=format&fit=crop&q=80' : isTurfCategory ? 'https://images.unsplash.com/photo-1574629810360-7efbb49fec90?w=800&auto=format&fit=crop&q=80' : 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&auto=format&fit=crop&q=80'))}"), linear-gradient(135deg, ${isTurfCategory ? '#0d381e, #1a5632' : '#1e293b, #0f172a'})`
                 }}
               >
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent flex items-end p-2.5">
                   <span className="font-serif italic text-white text-xs font-bold drop-shadow-md">
-                    {bannerTagline.trim() ? bannerTagline : (isPetGroomingCategory ? 'Gentle Breed-Safe Pet Care & Spa' : isWorkspaceCategory ? 'Focused Workspaces & Executive Meeting Suites' : isDining ? 'Romantic Rooftop & Gourmet Dining Experience' : isTurfCategory ? 'Premier FIFA Astro Turf Arena' : 'Your Perfect Getaway Awaits')}
+                    {bannerTagline.trim() ? bannerTagline : (isPetGroomingCategory ? 'Gentle Breed-Safe Pet Care & Spa' : isBabysittingCategory ? 'Verified Pediatric-Trained Caregivers' : isWorkspaceCategory ? 'Focused Workspaces & Executive Meeting Suites' : isDining ? 'Romantic Rooftop & Gourmet Dining Experience' : isTurfCategory ? 'Premier FIFA Astro Turf Arena' : 'Your Perfect Getaway Awaits')}
                   </span>
                 </div>
               </div>
