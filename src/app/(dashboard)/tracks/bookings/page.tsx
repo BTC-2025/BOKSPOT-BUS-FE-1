@@ -1136,8 +1136,77 @@ export default function BookingsPage() {
                 </div>
               )}
 
+              {/* 1b. CAREGIVER (ELDER CARE / BABYSITTING) BOOKING DETAILS */}
+              {(selectedBooking.metadata?.careSpecializations || selectedBooking.metadata?.ageBrackets || selectedBooking.metadata?.careNotes || selectedBooking.metadata?.emergencyPhone) && (
+                <div className="p-5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-3 text-xs">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-[#ff6325]">
+                    Caregiver &amp; Care Instructions
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {selectedBooking.metadata?.careFor && (
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Care For</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.careFor}</span>
+                      </div>
+                    )}
+                    {(selectedBooking.metadata?.seniorAgeRange || selectedBooking.metadata?.ageBrackets) && (
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Age Group(s)</span>
+                        <span className="font-bold text-slate-900 dark:text-white">
+                          {selectedBooking.metadata.seniorAgeRange || selectedBooking.metadata.ageBrackets}
+                        </span>
+                      </div>
+                    )}
+                    {selectedBooking.metadata?.mobilityLevel && (
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Mobility Level</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.mobilityLevel}</span>
+                      </div>
+                    )}
+                    {selectedBooking.metadata?.careSpecializations && (
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Specializations</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.careSpecializations}</span>
+                      </div>
+                    )}
+                    {selectedBooking.metadata?.preferredGender && (
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Preferred Gender</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.preferredGender}</span>
+                      </div>
+                    )}
+                    {selectedBooking.metadata?.emergencyPhone && (
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Emergency Contact</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.emergencyPhone}</span>
+                      </div>
+                    )}
+                    {selectedBooking.metadata?.homeAddress && (
+                      <div className="sm:col-span-2">
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Home Address</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.homeAddress}</span>
+                      </div>
+                    )}
+                    {selectedBooking.metadata?.careNotes && (
+                      <div className="sm:col-span-2">
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Care / Medical Notes</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.careNotes}</span>
+                      </div>
+                    )}
+                    {Array.isArray(selectedBooking.metadata?.selectedAddons) && selectedBooking.metadata.selectedAddons.length > 0 && (
+                      <div className="sm:col-span-2">
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Selected Add-ons</span>
+                        <span className="font-bold text-[#ff6325]">
+                          {selectedBooking.metadata.selectedAddons.map((a: any) => `${a.name} (+₹${a.price})`).join(', ')}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* 2. VEHICLE & ASSET RENTAL HANDOVER & DEPOSIT TAB */}
-              {(currentMerchant.category?.toLowerCase().includes('rental') || currentMerchant.category?.toLowerCase().includes('bike') || currentMerchant.category?.toLowerCase().includes('car') || selectedBooking.metadata?.rentalBooking) && (
+              {(/\b(rental|bike|bikes|car|cars|vehicle)\b/i.test(currentMerchant.category || '') || selectedBooking.metadata?.rentalBooking) && (
                 <div className="p-5 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-amber-500 font-extrabold text-sm">

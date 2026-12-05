@@ -2127,10 +2127,10 @@ export default function ListingEditorPage() {
                             )}
                             <span className="truncate">
                               {(metadata.careLocation || 'HOME_VISIT') === 'CARE_CENTER'
-                                ? 'At Care Center / Creche'
+                                ? (isElderCareCategory ? 'Assisted Care Center' : 'At Care Center / Creche')
                                 : (metadata.careLocation || 'HOME_VISIT') === 'BOTH'
                                 ? 'Both (Home & Center)'
-                                : "At Parent's Home"}
+                                : (isElderCareCategory ? "At Senior's Home" : "At Parent's Home")}
                             </span>
                           </span>
                           <ChevronDown size={14} className={`text-slate-400 shrink-0 transition-transform ${petDropdown === 'CARE_MODE' ? 'rotate-180' : ''}`} />
@@ -2140,8 +2140,8 @@ export default function ListingEditorPage() {
                             <div className="fixed inset-0 z-40" onClick={() => setPetDropdown(null)} />
                             <div className="absolute left-0 top-full mt-1.5 w-full min-w-[220px] rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/15 shadow-2xl p-1.5 z-50 space-y-0.5">
                               {[
-                                { value: 'HOME_VISIT', label: "At Parent's Home" },
-                                { value: 'CARE_CENTER', label: 'At Care Center / Creche' },
+                                { value: 'HOME_VISIT', label: isElderCareCategory ? "At Senior's Home" : "At Parent's Home" },
+                                { value: 'CARE_CENTER', label: isElderCareCategory ? 'Assisted Care Center' : 'At Care Center / Creche' },
                                 { value: 'BOTH', label: 'Both (Home & Center)' },
                               ].map((opt) => {
                                 const isActive = (metadata.careLocation || 'HOME_VISIT') === opt.value;
@@ -2873,6 +2873,101 @@ export default function ListingEditorPage() {
                               );
                             })}
                           </div>
+                        </div>
+
+                        <div className="sm:col-span-2 space-y-1.5 pt-2 border-t border-slate-200/70 dark:border-white/10">
+                          <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                            Senior Age Groups Supported
+                          </label>
+                          {(() => {
+                            const presetAges = ['60–70 yrs', '70–80 yrs', '80+ yrs'];
+                            const curAges: string[] = Array.isArray(metadata.seniorAgeGroups) && metadata.seniorAgeGroups.length > 0
+                              ? metadata.seniorAgeGroups
+                              : presetAges;
+                            const customAges = curAges.filter((a) => !presetAges.includes(a));
+                            return (
+                              <div className="space-y-2">
+                                <div className="flex flex-wrap gap-1.5">
+                                  {presetAges.map((age) => {
+                                    const active = curAges.includes(age);
+                                    return (
+                                      <button
+                                        key={age}
+                                        type="button"
+                                        onClick={() => {
+                                          const next = active ? curAges.filter((a) => a !== age) : [...curAges, age];
+                                          if (next.length > 0) setMetadata({ ...metadata, seniorAgeGroups: next });
+                                        }}
+                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                                          active
+                                            ? 'bg-[#033266] text-white border-[#033266]'
+                                            : 'bg-white dark:bg-[#0f1624] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                                        }`}
+                                      >
+                                        {age}
+                                      </button>
+                                    );
+                                  })}
+                                  {customAges.map((age) => (
+                                    <span
+                                      key={age}
+                                      className="px-3 py-1.5 rounded-xl text-xs font-bold border bg-[#ff6325] text-white border-[#ff6325] flex items-center gap-1.5"
+                                    >
+                                      <span>{age}</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const next = curAges.filter((a) => a !== age);
+                                          if (next.length > 0) setMetadata({ ...metadata, seniorAgeGroups: next });
+                                        }}
+                                        className="hover:bg-white/20 rounded-full p-0.5 cursor-pointer"
+                                        title="Remove"
+                                      >
+                                        <X size={12} />
+                                      </button>
+                                    </span>
+                                  ))}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="text"
+                                    value={metadata._seniorAgeDraft || ''}
+                                    onChange={(e) => setMetadata({ ...metadata, _seniorAgeDraft: e.target.value })}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        const val = (metadata._seniorAgeDraft || '').trim();
+                                        if (!val) return;
+                                        setMetadata({
+                                          ...metadata,
+                                          seniorAgeGroups: curAges.includes(val) ? curAges : [...curAges, val],
+                                          _seniorAgeDraft: '',
+                                        });
+                                      }
+                                    }}
+                                    placeholder="Add custom senior age group (e.g. 55–60 yrs, 90+ yrs)..."
+                                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const val = (metadata._seniorAgeDraft || '').trim();
+                                      if (!val) return;
+                                      setMetadata({
+                                        ...metadata,
+                                        seniorAgeGroups: curAges.includes(val) ? curAges : [...curAges, val],
+                                        _seniorAgeDraft: '',
+                                      });
+                                    }}
+                                    className="px-3.5 py-2 rounded-xl bg-[#033266] hover:bg-[#02244a] text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                                  >
+                                    <Plus size={13} />
+                                    <span>Add</span>
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       </div>
                     )}
@@ -4728,6 +4823,8 @@ export default function ListingEditorPage() {
                       ? 'Background-verified babysitter for infants, toddlers & school-age kids with live parent updates.'
                       : isTurfCategory
                       ? 'FIFA certified astro turf with high-mast floodlights, dugout seating, and match ball gear.'
+                      : isElderCareCategory
+                      ? 'Experienced geriatric caregiver for seniors. Handles vitals monitoring, medication reminders, mobility support, and post-surgery recovery.'
                       : 'Spacious modern unit featuring premium bedding, clean washroom, and essential hospitality amenities.')}
                 </p>
               </div>
