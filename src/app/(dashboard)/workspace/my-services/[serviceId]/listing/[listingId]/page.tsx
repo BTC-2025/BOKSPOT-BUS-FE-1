@@ -340,6 +340,12 @@ export default function ListingEditorPage() {
 
   const isCaregiverCategory = isBabysittingCategory || isElderCareCategory;
 
+  const isEventOrganizerCategory = !isWorkspaceCategory && !isStudioCategory && !isPetGroomingCategory && !isCaregiverCategory && (
+    /event[\s-]?organizer|event[\s-]?planner|wedding[\s-]?planner|party[\s-]?planner/i.test(categoryDisplayName || '') ||
+    /event[\s-]?organizer|event[\s-]?planner/i.test(category.category || '') ||
+    /event[\s-]?organizer|event[\s-]?planner/i.test(currentMerchant?.category || '')
+  );
+
   const salonRegex = /\b(salon|spa|hair|beauty|grooming|wellness)\b/i;
   const isSalonCategory = !isWorkspaceCategory && !isStudioCategory && !isPetGroomingCategory && (
     salonRegex.test(categoryDisplayName || '') ||
@@ -662,7 +668,7 @@ export default function ListingEditorPage() {
                     1. Unit Overview & Pricing
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 1 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory || isCaregiverCategory) ? 3 : 4}</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 1 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory || isCaregiverCategory || isEventOrganizerCategory) ? 3 : 4}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -676,6 +682,8 @@ export default function ListingEditorPage() {
                       ? 'Grooming Package Title'
                       : isElderCareCategory
                       ? 'Elder Care / Senior Support Package Title'
+                      : isEventOrganizerCategory
+                      ? 'Event Package Title'
                       : isBabysittingCategory
                       ? 'Childcare / Babysitting Package Title'
                       : isYogaCategory
@@ -701,6 +709,8 @@ export default function ListingEditorPage() {
                       ? 'Grooming Package Title'
                       : isElderCareCategory
                       ? 'e.g. Certified Post-Surgery Nurse, 12h Senior Companion, Dementia Care'
+                      : isEventOrganizerCategory
+                      ? 'e.g. Royal Wedding Full Planning, Corporate Summit Production, Kids Birthday Bash'
                       : isBabysittingCategory
                       ? 'e.g. Certified Infant & Toddler Sitter, Evening Date-Night Care, Full-Day Nanny'
                       : isYogaCategory
@@ -2105,6 +2115,684 @@ export default function ListingEditorPage() {
                       </div>
                     </div>
                   </div>
+                ) : isEventOrganizerCategory ? (
+                  <div className="md:col-span-2 space-y-5">
+                    {/* 1. Service Scope, Base Guests, Max Guests & Crew */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Planning Scope *
+                        </label>
+                        {(() => {
+                          const defaultScopes = [
+                            { value: 'FULL_PLANNING', label: 'Full End-to-End' },
+                            { value: 'DECOR_ONLY', label: 'Decor & Theme Setup' },
+                            { value: 'DAY_OF', label: 'Day-Of Coordination' },
+                          ];
+                          const customScopes: string[] = Array.isArray(metadata.customEventScopes) ? metadata.customEventScopes : [];
+                          const addCustomScope = () => {
+                            const val = (metadata._scopeDraft || '').trim().slice(0, 30);
+                            if (!val || customScopes.length >= 10) return;
+                            const exists = defaultScopes.some((d) => d.label.toLowerCase() === val.toLowerCase()) || customScopes.some((c) => c.toLowerCase() === val.toLowerCase());
+                            setMetadata({
+                              ...metadata,
+                              customEventScopes: exists ? customScopes : [...customScopes, val],
+                              eventScope: val,
+                              _scopeDraft: '',
+                            });
+                          };
+                          return (
+                            <div className="space-y-1.5">
+                              <div className="flex flex-col gap-1.5">
+                                {defaultScopes.map((sc) => {
+                                  const active = (metadata.eventScope || 'FULL_PLANNING') === sc.value;
+                                  return (
+                                    <button
+                                      key={sc.value}
+                                      type="button"
+                                      onClick={() => setMetadata({ ...metadata, eventScope: sc.value })}
+                                      className={`px-3 py-2 rounded-xl text-xs font-bold border text-left cursor-pointer transition-colors ${
+                                        active
+                                          ? 'bg-[#033266] text-white border-[#033266]'
+                                          : 'bg-slate-50 dark:bg-[#162033] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                                      }`}
+                                    >
+                                      {sc.label}
+                                    </button>
+                                  );
+                                })}
+                                {customScopes.map((cs) => {
+                                  const active = metadata.eventScope === cs;
+                                  return (
+                                    <div
+                                      key={cs}
+                                      className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-between gap-1.5 ${
+                                        active
+                                          ? 'bg-[#033266] text-white border-[#033266]'
+                                          : 'bg-slate-50 dark:bg-[#162033] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                                      }`}
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() => setMetadata({ ...metadata, eventScope: cs })}
+                                        className="flex-1 text-left truncate cursor-pointer"
+                                      >
+                                        {cs}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const next = customScopes.filter((x) => x !== cs);
+                                          setMetadata({
+                                            ...metadata,
+                                            customEventScopes: next,
+                                            eventScope: active ? 'FULL_PLANNING' : metadata.eventScope,
+                                          });
+                                        }}
+                                        className="hover:bg-white/20 rounded-full p-0.5 cursor-pointer"
+                                      >
+                                        <X size={11} />
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  maxLength={30}
+                                  value={metadata._scopeDraft || ''}
+                                  onChange={(e) => setMetadata({ ...metadata, _scopeDraft: e.target.value })}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      addCustomScope();
+                                    }
+                                  }}
+                                  placeholder="Custom scope..."
+                                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-[11px] font-semibold outline-none focus:border-[#ff6325]"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={addCustomScope}
+                                  className="px-3 py-1.5 rounded-lg bg-[#033266] hover:bg-[#02244a] active:scale-95 text-white text-[11px] font-bold cursor-pointer shrink-0 transition-all"
+                                >
+                                  + Add
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })()}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Base Guests Included
+                        </label>
+                        <input
+                          type="number"
+                          min="10"
+                          value={metadata.baseGuestsIncluded ?? 100}
+                          onChange={(e) => setMetadata({ ...metadata, baseGuestsIncluded: Math.max(1, Number(e.target.value) || 100) })}
+                          className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-black text-xs focus:border-[#ff6325] outline-none"
+                        />
+                        <span className="text-[10px] text-slate-400 block">Guests covered in base price</span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Max Guest Capacity
+                        </label>
+                        <input
+                          type="number"
+                          min="10"
+                          value={metadata.maxGuests ?? 500}
+                          onChange={(e) => setMetadata({ ...metadata, maxGuests: Math.max(10, Number(e.target.value) || 500) })}
+                          className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-black text-xs focus:border-[#ff6325] outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          On-Site Crew Size
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={metadata.crewSize ?? 4}
+                          onChange={(e) => setMetadata({ ...metadata, crewSize: Math.max(1, Number(e.target.value) || 4) })}
+                          className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#162033] text-slate-900 dark:text-white font-black text-xs focus:border-[#ff6325] outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 2. Event Types Covered */}
+                    <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-3">
+                      <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                        Event Types Covered <span className="text-red-500">*</span>
+                      </label>
+                      {(() => {
+                        const presetEvents = [
+                          'Wedding & Reception',
+                          'Birthday & Private Party',
+                          'Corporate & Conferences',
+                          'Engagement & Sangeet',
+                          'Baby Shower / Naming',
+                        ];
+                        const curEvents: string[] = Array.isArray(metadata.eventTypes) && metadata.eventTypes.length > 0
+                          ? metadata.eventTypes
+                          : ['Wedding & Reception', 'Birthday & Private Party'];
+                        const customEvents = curEvents.filter((ev) => !presetEvents.includes(ev));
+                        return (
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap gap-2">
+                              {presetEvents.map((ev) => {
+                                const active = curEvents.includes(ev);
+                                return (
+                                  <button
+                                    key={ev}
+                                    type="button"
+                                    onClick={() => {
+                                      const next = active ? curEvents.filter((x) => x !== ev) : [...curEvents, ev];
+                                      if (next.length > 0) setMetadata({ ...metadata, eventTypes: next });
+                                    }}
+                                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                                      active
+                                        ? 'bg-[#ff6325] text-white border-[#ff6325]'
+                                        : 'bg-white dark:bg-[#0f1624] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                                    }`}
+                                  >
+                                    {ev}
+                                  </button>
+                                );
+                              })}
+                              {customEvents.map((ev) => (
+                                <span
+                                  key={ev}
+                                  className="px-3.5 py-2 rounded-xl text-xs font-bold border bg-[#033266] text-white border-[#033266] flex items-center gap-1.5"
+                                >
+                                  <span>{ev}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setMetadata({ ...metadata, eventTypes: curEvents.filter((x) => x !== ev) })}
+                                    className="hover:bg-white/20 rounded-full p-0.5 cursor-pointer"
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                value={metadata._eventTypeDraft || ''}
+                                onChange={(e) => setMetadata({ ...metadata, _eventTypeDraft: e.target.value })}
+                                placeholder="Add custom event type (e.g. College Fest, Product Launch)..."
+                                className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const val = (metadata._eventTypeDraft || '').trim();
+                                  if (!val) return;
+                                  setMetadata({
+                                    ...metadata,
+                                    eventTypes: curEvents.includes(val) ? curEvents : [...curEvents, val],
+                                    _eventTypeDraft: '',
+                                  });
+                                }}
+                                className="px-4 py-2 rounded-xl bg-[#033266] hover:bg-[#02244a] text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                              >
+                                <Plus size={13} />
+                                <span>Add</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {/* 3. Venue Type, Services Offered & Pricing */}
+                    <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                            Venue Type
+                          </label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              { id: 'CLIENT_VENUE', label: 'Client Venue' },
+                              { id: 'OUR_VENUE', label: 'Our Venue' },
+                              { id: 'BOTH', label: 'Both' },
+                            ].map((v) => (
+                              <button
+                                key={v.id}
+                                type="button"
+                                onClick={() => setMetadata({ ...metadata, eventVenueType: v.id })}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                                  (metadata.eventVenueType || 'CLIENT_VENUE') === v.id
+                                    ? 'bg-[#033266] text-white border-[#033266]'
+                                    : 'bg-white dark:bg-[#0f1624] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                                }`}
+                              >
+                                {v.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                            Services Offered
+                          </label>
+                          {(() => {
+                            const presetServices = ['Decor', 'Catering', 'DJ & Sound', 'Photography', 'Lighting', 'MC / Host'];
+                            const list: string[] = Array.isArray(metadata.eventServicesOffered) ? metadata.eventServicesOffered : ['Decor', 'Lighting'];
+                            const customServices = list.filter((s) => !presetServices.includes(s));
+                            const addCustomService = () => {
+                              const val = (metadata._serviceDraft || '').trim().slice(0, 30);
+                              if (!val || customServices.length >= 10) return;
+                              if (!list.some((x) => x.toLowerCase() === val.toLowerCase())) {
+                                setMetadata({ ...metadata, eventServicesOffered: [...list, val], _serviceDraft: '' });
+                              } else {
+                                setMetadata({ ...metadata, _serviceDraft: '' });
+                              }
+                            };
+                            return (
+                              <div className="space-y-2">
+                                <div className="flex flex-wrap gap-1.5">
+                                  {presetServices.map((srv) => {
+                                    const active = list.includes(srv);
+                                    return (
+                                      <button
+                                        key={srv}
+                                        type="button"
+                                        onClick={() => {
+                                          const next = active ? list.filter((x) => x !== srv) : [...list, srv];
+                                          if (next.length > 0) setMetadata({ ...metadata, eventServicesOffered: next });
+                                        }}
+                                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                                          active
+                                            ? 'bg-[#ff6325] text-white border-[#ff6325]'
+                                            : 'bg-white dark:bg-[#0f1624] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                                        }`}
+                                      >
+                                        {srv}
+                                      </button>
+                                    );
+                                  })}
+                                  {customServices.map((cs) => (
+                                    <span key={cs} className="px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-[#033266] text-white border-[#033266] flex items-center gap-1">
+                                      <span>{cs}</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const next = list.filter((x) => x !== cs);
+                                          if (next.length > 0) setMetadata({ ...metadata, eventServicesOffered: next });
+                                        }}
+                                        className="hover:bg-white/20 rounded-full p-0.5 cursor-pointer"
+                                      >
+                                        <X size={11} />
+                                      </button>
+                                    </span>
+                                  ))}
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    type="text"
+                                    maxLength={30}
+                                    value={metadata._serviceDraft || ''}
+                                    onChange={(e) => setMetadata({ ...metadata, _serviceDraft: e.target.value })}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        addCustomService();
+                                      }
+                                    }}
+                                    placeholder="Add service (e.g. Mehendi, Photo Booth, Live Band)..."
+                                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-[11px] font-semibold outline-none focus:border-[#ff6325]"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={addCustomService}
+                                    className="px-3 py-1.5 rounded-lg bg-[#033266] hover:bg-[#02244a] active:scale-95 text-white text-[11px] font-bold cursor-pointer shrink-0 transition-all"
+                                  >
+                                    + Add
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200/70 dark:border-white/10">
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                            Base Package Price (₹) *
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={basePrice}
+                            onChange={(e) => setBasePrice(e.target.value)}
+                            placeholder="e.g. 45000"
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-sm font-black text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                            Offer Price (₹ Optional)
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={metadata.offerRate || ''}
+                            onChange={(e) => setMetadata({ ...metadata, offerRate: Math.max(0, Number(e.target.value) || 0) })}
+                            placeholder="e.g. 39999"
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">
+                            Extra Guest (+₹/guest)
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={metadata.extraGuestFee ?? ''}
+                            onChange={(e) => setMetadata({ ...metadata, extraGuestFee: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)) })}
+                            placeholder="e.g. 350"
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">
+                            Deal Label / Offer Badge
+                          </label>
+                          <input
+                            type="text"
+                            value={offerBadge}
+                            onChange={(e) => setOfferBadge(e.target.value)}
+                            placeholder="e.g. Early Bird 15% Off"
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Custom Extra Charges (+ Add Charge) */}
+                      <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase block">
+                              Extra Charges (Overtime, Peak Day, Setup Fee)
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              Required charges auto-add to total; Optional charges appear as checkboxes to customers.
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={(Array.isArray(metadata.customCharges) ? metadata.customCharges.length : 0) >= 10}
+                            onClick={() => {
+                              const list = Array.isArray(metadata.customCharges) ? metadata.customCharges : [];
+                              if (list.length >= 10) return;
+                              setMetadata({
+                                ...metadata,
+                                customCharges: [...list, { id: `chg-${Date.now()}`, label: '', amount: 0, unit: 'FLAT', required: true }],
+                              });
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-[#033266] disabled:opacity-40 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                          >
+                            <Plus size={12} />
+                            <span>Add Charge</span>
+                          </button>
+                        </div>
+
+                        {Array.isArray(metadata.customCharges) &&
+                          metadata.customCharges.map((chg: any, cIdx: number) => (
+                            <div key={chg.id || cIdx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-white dark:bg-[#0f1624] border border-slate-200 dark:border-white/10">
+                              <input
+                                type="text"
+                                maxLength={30}
+                                value={chg.label || ''}
+                                onChange={(e) => {
+                                  const next = [...metadata.customCharges];
+                                  next[cIdx] = { ...chg, label: e.target.value };
+                                  setMetadata({ ...metadata, customCharges: next });
+                                }}
+                                placeholder="Label (e.g. Overtime, Setup Fee)"
+                                className="sm:col-span-4 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900 text-xs font-semibold outline-none"
+                              />
+                              <input
+                                type="number"
+                                min="0"
+                                value={chg.amount ?? ''}
+                                onChange={(e) => {
+                                  const next = [...metadata.customCharges];
+                                  next[cIdx] = { ...chg, amount: Math.max(0, Number(e.target.value) || 0) };
+                                  setMetadata({ ...metadata, customCharges: next });
+                                }}
+                                placeholder="₹ Amount"
+                                className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900 text-xs font-black outline-none"
+                              />
+                              <div className="sm:col-span-4 flex flex-wrap gap-1">
+                                {[
+                                  { id: 'FLAT', label: 'Flat' },
+                                  { id: 'PER_GUEST', label: 'Guest' },
+                                  { id: 'PER_HOUR', label: 'Hr' },
+                                  { id: 'PER_DAY', label: 'Day' },
+                                ].map((u) => (
+                                  <button
+                                    key={u.id}
+                                    type="button"
+                                    onClick={() => {
+                                      const next = [...metadata.customCharges];
+                                      next[cIdx] = { ...chg, unit: u.id };
+                                      setMetadata({ ...metadata, customCharges: next });
+                                    }}
+                                    className={`px-2 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
+                                      (chg.unit || 'FLAT') === u.id
+                                        ? 'bg-[#ff6325] text-white border-[#ff6325]'
+                                        : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                                    }`}
+                                  >
+                                    {u.label}
+                                  </button>
+                                ))}
+                              </div>
+                              <div className="sm:col-span-2 flex items-center justify-end gap-2">
+                                <label className="flex items-center gap-1 text-[10px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={chg.required !== false}
+                                    onChange={(e) => {
+                                      const next = [...metadata.customCharges];
+                                      next[cIdx] = { ...chg, required: e.target.checked };
+                                      setMetadata({ ...metadata, customCharges: next });
+                                    }}
+                                    className="accent-[#ff6325]"
+                                  />
+                                  <span>Req</span>
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = metadata.customCharges.filter((_: any, i: number) => i !== cIdx);
+                                    setMetadata({ ...metadata, customCharges: next });
+                                  }}
+                                  className="text-slate-400 hover:text-red-500 p-0.5 cursor-pointer"
+                                >
+                                  <X size={13} />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+
+                    {/* 4. Availability, Event Policies & Booking Rules */}
+                    <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-1.5">
+                          <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                            Working Days
+                          </label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => {
+                              const days: string[] = Array.isArray(metadata.availableDays) && metadata.availableDays.length > 0
+                                ? metadata.availableDays
+                                : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                              const active = days.includes(day);
+                              return (
+                                <button
+                                  key={day}
+                                  type="button"
+                                  onClick={() => {
+                                    const next = active ? days.filter((d) => d !== day) : [...days, day];
+                                    if (next.length > 0) setMetadata({ ...metadata, availableDays: next });
+                                  }}
+                                  className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                                    active
+                                      ? 'bg-[#033266] text-white'
+                                      : 'bg-white dark:bg-[#0f1624] text-slate-500 border border-slate-200 dark:border-white/10'
+                                  }`}
+                                >
+                                  {day}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                            Max Events / Day
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="20"
+                            value={metadata.maxEventsPerDay ?? 2}
+                            onChange={(e) => setMetadata({ ...metadata, maxEventsPerDay: Math.max(1, Number(e.target.value) || 2) })}
+                            className="w-28 px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-black text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-200/70 dark:border-white/10">
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">Travel / Outstation (₹)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={metadata.travelCharge ?? ''}
+                            onChange={(e) => setMetadata({ ...metadata, travelCharge: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)) })}
+                            placeholder="0 = Free in city"
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">Event Duration (Hours)</label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="72"
+                            value={metadata.eventDurationHours ?? 12}
+                            onChange={(e) => setMetadata({ ...metadata, eventDurationHours: Math.max(1, Number(e.target.value) || 12) })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">Advance Payment (%)</label>
+                          <input
+                            type="number"
+                            min="10"
+                            max="100"
+                            value={metadata.advancePercent ?? 30}
+                            onChange={(e) => setMetadata({ ...metadata, advancePercent: Math.max(10, Math.min(100, Number(e.target.value) || 30)) })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">Min Notice (Days)</label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="90"
+                            value={metadata.minNoticeDays ?? 7}
+                            onChange={(e) => setMetadata({ ...metadata, minNoticeDays: Math.max(1, Number(e.target.value) || 7) })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">Base Service City</label>
+                          <input
+                            type="text"
+                            value={metadata.serviceCity ?? (currentMerchant?.city || 'Chennai')}
+                            onChange={(e) => setMetadata({ ...metadata, serviceCity: e.target.value })}
+                            placeholder="e.g. Chennai"
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">Service Radius (km)</label>
+                          <input
+                            type="number"
+                            min="5"
+                            max="500"
+                            value={metadata.serviceRadiusKm ?? 50}
+                            onChange={(e) => setMetadata({ ...metadata, serviceRadiusKm: Math.max(5, Number(e.target.value) || 50) })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">Full Refund (Days Before)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            max="180"
+                            value={metadata.freeCancelDays ?? 30}
+                            onChange={(e) => setMetadata({ ...metadata, freeCancelDays: Math.max(0, Number(e.target.value) || 0) })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase">50% Refund (Days Before)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            max="180"
+                            value={metadata.partialCancelDays ?? 14}
+                            onChange={(e) => setMetadata({ ...metadata, partialCancelDays: Math.max(0, Number(e.target.value) || 0) })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : isEventOrganizerCategory ? (
+                  <>
+                    <div className="flex items-center gap-1">
+                      <Users size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
+                      <span>Up to {metadata.maxGuests || 500} guests</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Home size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
+                      <span>{metadata.eventVenueType === 'OUR_VENUE' ? 'Our Venue' : metadata.eventVenueType === 'BOTH' ? 'Client & Our Venue' : 'Client Venue'}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Clock size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
+                      <span>Min {metadata.minNoticeDays || 7} days notice</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Zap size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
+                      <span className="truncate">{(Array.isArray(metadata.eventServicesOffered) && metadata.eventServicesOffered.length > 0 ? metadata.eventServicesOffered : ['Decor', 'Lighting']).slice(0, 2).join(', ')}</span>
+                    </div>
+                  </>
                 ) : isCaregiverCategory ? (
                   <div className="md:col-span-2 space-y-5">
                     {/* 1. Care Mode, Shift Duration, Max Children & Experience */}
@@ -4109,7 +4797,7 @@ export default function ListingEditorPage() {
                     2. Photos & Media
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 2 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory || isCaregiverCategory) ? 3 : 4}</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 2 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory || isCaregiverCategory || isEventOrganizerCategory) ? 3 : 4}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
@@ -4346,7 +5034,7 @@ export default function ListingEditorPage() {
                     3. Description & Inclusions
                   </h2>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">Step 3 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory || isCaregiverCategory) ? 3 : 4}</span>
+                <span className="text-[11px] font-bold text-slate-400">Step 3 of {(isDining || isWorkspaceCategory || isStudioCategory || isPetGroomingCategory || isCaregiverCategory || isEventOrganizerCategory) ? 3 : 4}</span>
               </div>
 
               <div>
@@ -4674,7 +5362,7 @@ export default function ListingEditorPage() {
           </div>
 
           {/* Section 4: Category Details Dynamic Grid */}
-          {!isDining && !isWorkspaceCategory && !isStudioCategory && !isPetGroomingCategory && !isCaregiverCategory && (
+          {!isDining && !isWorkspaceCategory && !isStudioCategory && !isPetGroomingCategory && !isCaregiverCategory && !isEventOrganizerCategory && (
           <div className="bg-white dark:bg-[#0f1624] rounded-3xl border border-slate-200/90 dark:border-white/10 shadow-sm overflow-hidden transition-all hover:shadow-md">
             <div className="h-1.5 w-full bg-gradient-to-r from-purple-500 via-violet-600 to-indigo-600" />
             <div className="p-6 sm:p-8 space-y-6">
@@ -4873,6 +5561,25 @@ export default function ListingEditorPage() {
                     <div className="flex items-center gap-1">
                       <span>⏱️</span>
                       <span>Min {metadata.minHours || 1} hr Slot</span>
+                    </div>
+                  </>
+                ) : isEventOrganizerCategory ? (
+                  <>
+                    <div className="flex items-center gap-1">
+                      <Users size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
+                      <span>Up to {metadata.maxGuests || 500} guests</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Home size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
+                      <span>{metadata.eventVenueType === 'OUR_VENUE' ? 'Our Venue' : metadata.eventVenueType === 'BOTH' ? 'Client & Our Venue' : 'Client Venue'}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Clock size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
+                      <span>Min {metadata.minNoticeDays || 7} days notice</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Zap size={12} className="text-[#033266] dark:text-[#ff6325] shrink-0" />
+                      <span className="truncate">{(Array.isArray(metadata.eventServicesOffered) && metadata.eventServicesOffered.length > 0 ? metadata.eventServicesOffered : ['Decor', 'Lighting']).slice(0, 2).join(', ')}</span>
                     </div>
                   </>
                 ) : isCaregiverCategory ? (
@@ -5139,7 +5846,7 @@ export default function ListingEditorPage() {
                         ₹{basePrice ? Number(basePrice).toLocaleString() : '0'}
                       </span>
                       <span className="text-[10px] text-slate-400">
-                        {isPetGroomingCategory ? '/ session' : isCaregiverCategory ? ((metadata.careMode || 'HOURLY') === 'MONTHLY' ? '/ month' : metadata.careMode === 'FULL_DAY' ? '/ day' : '/ hr') : isPgOrHostel ? (priceUnit || 'monthly rent (all inclusive)') : isDining ? (priceUnit || 'per reservation') : (isTurfCategory || isStudioCategory || isWorkspaceCategory) ? '/ hour' : isFitnessCategory ? '/ pass' : archetype === 'ACCOMMODATION' ? (priceUnit || '/ night') : archetype === 'ASSET_RENTAL' ? '/ day' : archetype === 'APPOINTMENT' ? '/ consult' : '/ person'}
+                        {isPetGroomingCategory ? '/ session' : isEventOrganizerCategory ? '/ event' : isCaregiverCategory ? ((metadata.careMode || 'HOURLY') === 'MONTHLY' ? '/ month' : metadata.careMode === 'FULL_DAY' ? '/ day' : '/ hr') : isPgOrHostel ? (priceUnit || 'monthly rent (all inclusive)') : isDining ? (priceUnit || 'per reservation') : (isTurfCategory || isStudioCategory || isWorkspaceCategory) ? '/ hour' : isFitnessCategory ? '/ pass' : archetype === 'ACCOMMODATION' ? (priceUnit || '/ night') : archetype === 'ASSET_RENTAL' ? '/ day' : archetype === 'APPOINTMENT' ? '/ consult' : '/ person'}
                       </span>
                     </div>
                   </div>
@@ -5149,7 +5856,7 @@ export default function ListingEditorPage() {
                     disabled
                     className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#ff6325] to-[#f4511e] text-white text-[11px] font-black uppercase tracking-wider shadow-sm opacity-90 cursor-default"
                   >
-                    {isPetGroomingCategory ? 'BOOK GROOMING →' : isElderCareCategory ? 'BOOK CAREGIVER →' : isBabysittingCategory ? 'BOOK SITTER →' : isWorkspaceCategory ? ((metadata.workspaceMode || 'SEAT_PASS') === 'ROOM_LEASE' ? 'RESERVE ROOM →' : metadata.workspaceMode === 'CABIN_LEASE' ? 'RESERVE CABIN →' : 'BOOK PASS →') : isPgOrHostel ? 'SELECT BED & BOOK →' : isTurfCategory ? 'BOOK SLOT →' : isFitnessCategory ? 'BOOK PASS →' : archetype === 'ACCOMMODATION' ? 'BOOK ROOM →' : archetype === 'APPOINTMENT' ? 'BOOK APPOINTMENT →' : archetype === 'DINING' ? 'RESERVE TABLE →' : archetype === 'ASSET_RENTAL' ? 'RENT NOW →' : 'BOOK NOW →'}
+                    {isPetGroomingCategory ? 'BOOK GROOMING →' : isEventOrganizerCategory ? 'BOOK EVENT PLANNER →' : isElderCareCategory ? 'BOOK CAREGIVER →' : isBabysittingCategory ? 'BOOK SITTER →' : isWorkspaceCategory ? ((metadata.workspaceMode || 'SEAT_PASS') === 'ROOM_LEASE' ? 'RESERVE ROOM →' : metadata.workspaceMode === 'CABIN_LEASE' ? 'RESERVE CABIN →' : 'BOOK PASS →') : isPgOrHostel ? 'SELECT BED & BOOK →' : isTurfCategory ? 'BOOK SLOT →' : isFitnessCategory ? 'BOOK PASS →' : archetype === 'ACCOMMODATION' ? 'BOOK ROOM →' : archetype === 'APPOINTMENT' ? 'BOOK APPOINTMENT →' : archetype === 'DINING' ? 'RESERVE TABLE →' : archetype === 'ASSET_RENTAL' ? 'RENT NOW →' : 'BOOK NOW →'}
                   </button>
                 </div>
 
@@ -5170,7 +5877,7 @@ export default function ListingEditorPage() {
               >
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent flex items-end p-2.5">
                   <span className="font-serif italic text-white text-xs font-bold drop-shadow-md">
-                    {bannerTagline.trim() ? bannerTagline : (isPetGroomingCategory ? 'Gentle Breed-Safe Pet Care & Spa' : isElderCareCategory ? 'Verified Senior Care & Nursing Support' : isBabysittingCategory ? 'Verified Pediatric-Trained Caregivers' : isWorkspaceCategory ? 'Focused Workspaces & Executive Meeting Suites' : isDining ? 'Romantic Rooftop & Gourmet Dining Experience' : isTurfCategory ? 'Premier FIFA Astro Turf Arena' : 'Your Perfect Getaway Awaits')}
+                    {bannerTagline.trim() ? bannerTagline : (isPetGroomingCategory ? 'Gentle Breed-Safe Pet Care & Spa' : isEventOrganizerCategory ? 'Your Dream Event, Perfectly Planned' : isElderCareCategory ? 'Verified Senior Care & Nursing Support' : isBabysittingCategory ? 'Verified Pediatric-Trained Caregivers' : isWorkspaceCategory ? 'Focused Workspaces & Executive Meeting Suites' : isDining ? 'Romantic Rooftop & Gourmet Dining Experience' : isTurfCategory ? 'Premier FIFA Astro Turf Arena' : 'Your Perfect Getaway Awaits')}
                   </span>
                 </div>
               </div>

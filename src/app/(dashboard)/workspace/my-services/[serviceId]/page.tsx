@@ -40,6 +40,8 @@ export default function ServiceListingsPage() {
   const [salonCloseTime, setSalonCloseTime] = useState<string>('21:00');
   const [salonSlotInterval, setSalonSlotInterval] = useState<number>(30);
   const [salonCapacity, setSalonCapacity] = useState<number>(2);
+  const [eventBufferDays, setEventBufferDays] = useState<number>(0);
+  const [eventBlockedDates, setEventBlockedDates] = useState<string[]>([]);
   const [manageSlotsOpen, setManageSlotsOpen] = useState(false);
   const todayIso = new Date().toISOString().split('T')[0];
   const tomorrowIso = new Date(Date.now() + 86400000).toISOString().split('T')[0];
@@ -312,7 +314,7 @@ export default function ServiceListingsPage() {
           <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
             <span className="capitalize">{displayName}</span>
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#ff6325]/10 text-[#ff6325] font-bold">
-              {listings.length} {isPetGrooming ? (listings.length === 1 ? 'Package' : 'Packages') : isHomeService ? (listings.length === 1 ? 'Service' : 'Services') : isStudio ? (listings.length === 1 ? 'Studio Floor' : 'Studio Floors') : isWorkspace ? (listings.length === 1 ? 'Space / Room' : 'Spaces & Rooms') : `Bookable ${listings.length === 1 ? 'Batch' : 'Batches'}`}
+              {listings.length} {isPetGrooming ? (listings.length === 1 ? 'Package' : 'Packages') : /event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '') ? (listings.length === 1 ? 'Event Package' : 'Event Packages') : isHomeService ? (listings.length === 1 ? 'Service' : 'Services') : isStudio ? (listings.length === 1 ? 'Studio Floor' : 'Studio Floors') : isWorkspace ? (listings.length === 1 ? 'Space / Room' : 'Spaces & Rooms') : `Bookable ${listings.length === 1 ? 'Batch' : 'Batches'}`}
             </span>
           </h1>
         </div>
@@ -327,7 +329,7 @@ export default function ServiceListingsPage() {
             <Building2 size={14} className="text-[#ff6325]" />
             <span>Venue Profile</span>
           </button>
-          {(isFitnessOrYoga || isDoctorClinic || isStudio || isWorkspace || isPetGrooming || (category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (
+          {(isFitnessOrYoga || isDoctorClinic || isStudio || isWorkspace || isPetGrooming || /event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '') || (category.category || '').toLowerCase().includes('salon') || (category.category || '').toLowerCase().includes('spa') || (category.name || '').toLowerCase().includes('salon') || (category.name || '').toLowerCase().includes('spa')) && (
             <button
               type="button"
               onClick={() => {
@@ -337,7 +339,7 @@ export default function ServiceListingsPage() {
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0a3161] hover:bg-[#ff6325] text-white font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
             >
               <Calendar size={14} />
-              <span>Manage Slots</span>
+              <span>{/event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '') ? 'Manage Availability' : 'Manage Slots'}</span>
             </button>
           )}
           {activeTab === 'LISTINGS' && isFitnessOrYoga && !(category.category || category.name || '').toLowerCase().includes('yoga') ? (
@@ -387,7 +389,7 @@ export default function ServiceListingsPage() {
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#ff6325] to-[#e04e13] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
               title={isDoctorClinic ? 'Add a new Doctor' : isHomeService ? 'Add a new Service' : isStudio ? 'Add a new Studio Floor' : isWorkspace ? 'Add a new Space or Room' : isPetGrooming ? 'Add a new Grooming Package' : `Add a new batch under ${displayName}`}
             >
-              <Plus size={15} /> {isDoctorClinic ? 'Add Doctor' : isHomeService ? 'Add Service' : isStudio ? 'Add Studio Floor' : isWorkspace ? 'Add Space / Room' : isPetGrooming ? 'Add Package' : 'Add Batch'}
+              <Plus size={15} /> {isDoctorClinic ? 'Add Doctor' : isHomeService ? 'Add Service' : isStudio ? 'Add Studio Floor' : isWorkspace ? 'Add Space / Room' : (isPetGrooming || /event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '')) ? 'Add Package' : 'Add Batch'}
             </button>
           )}
           {activeTab === 'PASSES' && (
@@ -1271,7 +1273,7 @@ export default function ServiceListingsPage() {
               <div className="h-12 w-12 bg-white dark:bg-[#162033] rounded-2xl flex items-center justify-center mb-3 text-[#ff6325] shadow-sm border border-slate-200 dark:border-white/10">
                 <ImageIcon size={24} />
               </div>
-              <h3 className="text-base font-black text-slate-900 dark:text-white mb-1">{isHomeService ? 'No Services Yet' : isStudio ? 'No Studio Floors Yet' : isWorkspace ? 'No Workspaces or Rooms Yet' : 'No Batches Yet'}</h3>
+              <h3 className="text-base font-black text-slate-900 dark:text-white mb-1">{isHomeService ? 'No Services Yet' : isStudio ? 'No Studio Floors Yet' : isWorkspace ? 'No Workspaces or Rooms Yet' : /event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '') ? 'No Event Packages Yet' : 'No Batches Yet'}</h3>
               <p className="text-slate-400 max-w-sm text-xs mb-4">
                 Click below to add the first {isHomeService ? 'service' : isStudio ? 'studio floor' : isWorkspace ? 'desk pass or meeting room' : 'daily batch'} for <strong className="text-slate-700 dark:text-white capitalize">{displayName}</strong>.
               </p>
@@ -1299,7 +1301,7 @@ export default function ServiceListingsPage() {
                 }}
                 className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#ff6325] to-[#e04e13] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
               >
-                {isHomeService ? '+ Add First Service' : isStudio ? '+ Add First Floor' : isWorkspace ? '+ Add First Space / Room' : '+ Add First Batch'}
+                {isHomeService ? '+ Add First Service' : isStudio ? '+ Add First Floor' : isWorkspace ? '+ Add First Space / Room' : /event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '') ? '+ Add First Package' : '+ Add First Batch'}
               </button>
             </div>
           )}
@@ -2541,10 +2543,16 @@ export default function ServiceListingsPage() {
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                   <Clock size={16} className="text-[#ff6325] shrink-0" />
-                  <span>Manage {isWorkspace ? 'Workspace & Room Slots' : isStudio ? ((displayName || '').toLowerCase().includes('podcast') ? 'Podcast & Recording Room Slots' : `${displayName} Slots`) : isPetGrooming ? 'Pet Grooming Slots' : isDoctorClinic ? 'Doctor & Clinic Slots' : 'Salon & Spa Slots'}</span>
+                  <span>
+                    {/event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '')
+                      ? 'Manage Availability'
+                      : `Manage ${isWorkspace ? 'Workspace & Room Slots' : isStudio ? ((displayName || '').toLowerCase().includes('podcast') ? 'Podcast & Recording Room Slots' : `${displayName} Slots`) : isPetGrooming ? 'Pet Grooming Slots' : isDoctorClinic ? 'Doctor & Clinic Slots' : 'Salon & Spa Slots'}`}
+                  </span>
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Set operating hours, interval, breakfast/lunch breaks, and block slots for 1 or multiple days at once.
+                  {/event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '')
+                    ? 'Block dates, set events per day and buffer days for one or many days at once.'
+                    : 'Set operating hours, interval, breakfast/lunch breaks, and block slots for 1 or multiple days at once.'}
                 </p>
               </div>
               <button
@@ -2555,6 +2563,209 @@ export default function ServiceListingsPage() {
                 <X size={14} /> Close
               </button>
             </div>
+
+            {/event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '') ? (
+              <div className="space-y-4">
+                {/* Apply to Package */}
+                {listings.length > 0 && (
+                  <div className="bg-slate-50 dark:bg-white/5 p-3.5 rounded-2xl border border-slate-200/70 dark:border-white/10">
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1.5">
+                      Apply Availability to Package
+                    </label>
+                    <select
+                      value={slotTargetListingId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setSlotTargetListingId(nextId);
+                        loadScheduleForTarget(nextId);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325] cursor-pointer"
+                    >
+                      <option value="ALL">All Packages (Event Organizer Default)</option>
+                      {listings.map((l: any) => (
+                        <option key={l.id} value={l.id}>{l.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* From / To Date & Quick Buttons */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-slate-50 dark:bg-white/5 p-3.5 rounded-2xl border border-slate-200/70 dark:border-white/10">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">From Date</label>
+                    <input
+                      type="date"
+                      value={slotFromDate}
+                      min={todayIso}
+                      onChange={(e) => setSlotFromDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">To Date</label>
+                    <input
+                      type="date"
+                      value={slotToDate}
+                      min={slotFromDate}
+                      onChange={(e) => setSlotToDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {[
+                      { label: 'Today', days: 0 },
+                      { label: '7 Days', days: 6 },
+                      { label: '30 Days', days: 29 },
+                    ].map((p) => {
+                      const base = new Date();
+                      base.setDate(base.getDate() + p.days);
+                      const targetIso = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+                      const active = slotFromDate === todayIso && slotToDate === targetIso;
+                      return (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => {
+                            setSlotFromDate(todayIso);
+                            setSlotToDate(targetIso);
+                          }}
+                          className={`flex-1 py-2 px-2 rounded-xl text-[11px] font-bold border cursor-pointer transition-colors ${
+                            active
+                              ? 'bg-[#ff6325] text-white border-[#ff6325]'
+                              : 'bg-white dark:bg-[#0f1624] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Events / Day & Buffer Days */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 dark:bg-white/5 p-3.5 rounded-2xl border border-slate-200/70 dark:border-white/10">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Events / Day</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="20"
+                      value={salonCapacity}
+                      onChange={(e) => setSalonCapacity(Math.max(1, Number(e.target.value) || 1))}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1624] text-xs font-black text-slate-900 dark:text-white outline-none focus:border-[#ff6325]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Buffer Days After Each Event</label>
+                    <div className="flex gap-2">
+                      {[0, 1, 2].map((b) => (
+                        <button
+                          key={b}
+                          type="button"
+                          onClick={() => setEventBufferDays(b)}
+                          className={`flex-1 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                            eventBufferDays === b
+                              ? 'bg-[#0a3161] text-white border-[#0a3161]'
+                              : 'bg-white dark:bg-[#0f1624] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                          }`}
+                        >
+                          {b} {b === 1 ? 'Day' : 'Days'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Date Preview Grid (max 60 days) */}
+                {(() => {
+                  const parseLocalYmd = (ymd: string) => {
+                    const [y, m, d] = (ymd || todayIso).split('-').map(Number);
+                    return new Date(y, (m || 1) - 1, d || 1);
+                  };
+                  const formatLocalYmd = (dt: Date) =>
+                    `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                  const dates: string[] = [];
+                  const cur = parseLocalYmd(slotFromDate || todayIso);
+                  const end = parseLocalYmd(slotToDate || slotFromDate || todayIso);
+                  while (cur <= end && dates.length < 60) {
+                    dates.push(formatLocalYmd(cur));
+                    cur.setDate(cur.getDate() + 1);
+                  }
+                  const targetListing = slotTargetListingId === 'ALL' ? listings[0] : listings.find((l: any) => l.id === slotTargetListingId);
+                  const existingBlocked: string[] = Array.isArray(targetListing?.metadata?.blockedDates) ? targetListing.metadata.blockedDates : [];
+                  return (
+                    <div className="space-y-2">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
+                        Date Preview ({dates.length} Days) — Click Any Date to Block / Unblock
+                      </span>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-56 overflow-y-auto pr-1">
+                        {dates.map((dStr) => {
+                          const isBlocked = eventBlockedDates.includes(dStr) || existingBlocked.includes(dStr);
+                          return (
+                            <button
+                              key={dStr}
+                              type="button"
+                              onClick={() => {
+                                setEventBlockedDates((prev: string[]) =>
+                                  prev.includes(dStr) ? prev.filter((x: string) => x !== dStr) : [...prev, dStr]
+                                );
+                              }}
+                              className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
+                                isBlocked
+                                  ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-300 dark:border-rose-500/40 text-rose-700 dark:text-rose-300'
+                                  : 'bg-white dark:bg-[#0f1624] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200 hover:border-[#ff6325]'
+                              }`}
+                            >
+                              <span className="text-xs font-black block">{dStr}</span>
+                              <span className={`text-[10px] font-bold ${isBlocked ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                {isBlocked ? 'Blocked' : 'Available'}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setManageSlotsOpen(false)}
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const updatedListings = (category.listings || []).map((l: any) => {
+                        if (slotTargetListingId !== 'ALL' && l.id !== slotTargetListingId) return l;
+                        return {
+                          ...l,
+                          metadata: {
+                            ...(l.metadata || {}),
+                            maxEventsPerDay: salonCapacity,
+                            bufferDays: eventBufferDays,
+                            blockedDates: eventBlockedDates,
+                          },
+                        };
+                      });
+                      await updateService({
+                        ...category,
+                        listings: updatedListings,
+                        metadata: { ...(category.metadata || {}), listings: updatedListings },
+                      });
+                      setManageSlotsOpen(false);
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-[#ff6325] hover:brightness-110 text-white text-xs font-black cursor-pointer"
+                  >
+                    Save &amp; Apply to Selected Dates
+                  </button>
+                </div>
+              </div>
+            ) : (
+            <>
 
             {/* 0. Target Unit / Room / Doctor Selector (Doctor, Workspace, Studio/Podcast & Pet Grooming) */}
             {(isDoctorClinic || isWorkspace || isStudio || isPetGrooming) && listings.length > 0 && (
@@ -2693,7 +2904,7 @@ export default function ServiceListingsPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isFitnessOrYoga ? 'Batch Capacity' : isDoctorClinic ? 'Consultation Rooms' : isPetGrooming ? 'Groomers / Bays' : isStudio ? ((displayName || '').toLowerCase().includes('podcast') ? 'Recording Rooms' : 'Studio Floors') : isWorkspace ? 'Desks / Rooms' : 'Chairs / Rooms'}</label>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{isFitnessOrYoga ? 'Batch Capacity' : isDoctorClinic ? 'Consultation Rooms' : isPetGrooming ? 'Groomers / Bays' : /event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '') ? 'Events / Day' : isStudio ? ((displayName || '').toLowerCase().includes('podcast') ? 'Recording Rooms' : 'Studio Floors') : isWorkspace ? 'Desks / Rooms' : 'Chairs / Rooms'}</label>
                 <input
                   type="number"
                   min={1}
@@ -2922,6 +3133,8 @@ export default function ServiceListingsPage() {
                 Save &amp; Apply to Selected Dates
               </button>
             </div>
+            </>
+            )}
           </div>
         </div>
       )}
