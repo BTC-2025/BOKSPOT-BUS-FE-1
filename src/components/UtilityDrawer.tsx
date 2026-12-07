@@ -16,8 +16,8 @@ interface UtilityDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   isVendor?: boolean;
-  activeTab?: 'beta' | 'calendar' | 'calc' | 'tasks' | 'contacts' | 'weather' | 'keyboard' | null;
-  setActiveTab?: (tab: 'beta' | 'calendar' | 'calc' | 'tasks' | 'contacts' | 'weather' | 'keyboard' | null) => void;
+  activeTab?: 'beta' | 'calendar' | 'calc' | 'tasks' | 'contacts' | 'gtasks' | 'keyboard' | null;
+  setActiveTab?: (tab: 'beta' | 'calendar' | 'calc' | 'tasks' | 'contacts' | 'gtasks' | 'keyboard' | null) => void;
 }
 
 interface CompareItem {
@@ -35,7 +35,12 @@ export function UtilityDrawer({
   setActiveTab: propSetActiveTab
 }: UtilityDrawerProps) {
   const { bookings, currentMerchant } = useVendorStore();
-  const [localActiveTab, setLocalActiveTab] = useState<'beta' | 'calendar' | 'calc' | 'tasks' | 'contacts' | 'weather' | 'keyboard' | null>(null);
+  const [localActiveTab, setLocalActiveTab] = useState<'beta' | 'calendar' | 'calc' | 'tasks' | 'contacts' | 'gtasks' | 'keyboard' | null>(null);
+  const [gTasks, setGTasks] = useState<{ id: string; text: string; done: boolean; starred?: boolean }[]>([
+    { id: 'gt-1', text: 'Review today’s pending bookings', done: false, starred: true },
+    { id: 'gt-2', text: 'Update weekend slot availability', done: false, starred: false },
+  ]);
+  const [newGTask, setNewGTask] = useState('');
 
   const activeTab = propActiveTab !== undefined ? propActiveTab : localActiveTab;
   const setActiveTab = propSetActiveTab !== undefined ? propSetActiveTab : setLocalActiveTab;
@@ -480,1576 +485,1633 @@ export function UtilityDrawer({
                   transition={{ type: 'spring', damping: 28, stiffness: 240 }}
                   className="h-full bg-white dark:bg-[#0b0e14] border-l border-slate-200/80 dark:border-white/10 flex flex-col overflow-hidden select-none shrink-0 overscroll-contain"
                 >
-                <div key={activeTab} className="h-full w-full flex flex-col overflow-hidden animate-fade-in">
-                {/* 1. CALENDAR TAB POPUP */}
-                {activeTab === 'calendar' && (
-                  <div className="h-full flex flex-col overflow-y-auto custom-scrollbar text-slate-800 dark:text-slate-200 font-sans bg-[#fbfcfd] dark:bg-[#0b0e14]">
-                    {/* Header */}
-                    <div className="h-10 px-4 border-b border-[#dbe3eb] dark:border-white/10 flex items-center justify-between shrink-0 bg-white dark:bg-[#0e121a]">
-                      <h3 className="text-xs font-semibold tracking-widest text-[#0a192f] dark:text-white uppercase">
-                        CALENDAR
-                      </h3>
-                      <button
-                        onClick={() => setActiveTab(null)}
-                        className="w-7 h-7 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-                        title="Close"
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-
-                    <div className="p-4 space-y-4">
-                      {/* Month Navigation Pill Card */}
-                      <div className="bg-white dark:bg-[#121722] rounded-2xl border border-slate-200/70 dark:border-slate-800 p-2.5 flex items-center justify-between shadow-2xs">
-                        <button
-                          type="button"
-                          onClick={() => navigateMonth('prev')}
-                          className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
-                        >
-                          <ChevronLeft size={16} />
-                        </button>
-
-                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">
-                          {months[currentMonthDate.getMonth()]} {currentMonthDate.getFullYear()}
-                        </h4>
-
-                        <button
-                          type="button"
-                          onClick={() => navigateMonth('next')}
-                          className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
-                        >
-                          <ChevronRight size={16} />
-                        </button>
-                      </div>
-
-                      {/* Clean Month Grid Card */}
-                      <div className="bg-white dark:bg-[#121722] rounded-3xl border border-slate-200/70 dark:border-slate-800 p-4 shadow-2xs space-y-3">
-                        {/* Day of Week Headers */}
-                        <div className="grid grid-cols-7 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                          {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
-                            <div key={d} className="py-1">{d}</div>
-                          ))}
-                        </div>
-
-                        {/* Calendar Day Numbers Grid */}
-                        <div className="grid grid-cols-7 gap-y-2 text-center text-xs">
-                          {emptyCells.map((_, i) => (
-                            <div key={`empty-${i}`} className="h-8" />
-                          ))}
-                          {daysArray.map((day) => {
-                            const isSelected = selectedDate.getDate() === day &&
-                              selectedDate.getMonth() === currentMonthDate.getMonth() &&
-                              selectedDate.getFullYear() === currentMonthDate.getFullYear();
-                            const isToday = new Date().getDate() === day &&
-                              new Date().getMonth() === currentMonthDate.getMonth() &&
-                              new Date().getFullYear() === currentMonthDate.getFullYear();
-
-                            return (
-                              <div key={day} className="flex items-center justify-center">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const newD = new Date(currentMonthDate.getFullYear(), currentMonthDate.getMonth(), day);
-                                    setSelectedDate(newD);
-                                  }}
-                                  className={`w-8 h-8 rounded-full flex items-center justify-center font-medium text-xs transition-all cursor-pointer ${isSelected
-                                      ? 'bg-[#ff6325] text-white shadow-md shadow-orange-500/30'
-                                      : isToday
-                                        ? 'border border-[#ff6325] text-[#ff6325] font-semibold'
-                                        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                                    }`}
-                                >
-                                  {day}
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Schedule for Selected Date Section */}
-                      <div className="space-y-2.5 pt-1">
-                        <div className="flex items-center justify-between">
-                          <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                            SCHEDULE FOR {selectedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}
-                          </h4>
+                  <div key={activeTab} className="h-full w-full flex flex-col overflow-hidden animate-fade-in">
+                    {/* 1. CALENDAR TAB POPUP */}
+                    {activeTab === 'calendar' && (
+                      <div className="h-full flex flex-col overflow-y-auto custom-scrollbar text-slate-800 dark:text-slate-200 font-sans bg-[#fbfcfd] dark:bg-[#0b0e14]">
+                        {/* Header */}
+                        <div className="h-10 px-4 border-b border-[#dbe3eb] dark:border-white/10 flex items-center justify-between shrink-0 bg-white dark:bg-[#0e121a]">
+                          <h3 className="text-xs font-semibold tracking-widest text-[#0a192f] dark:text-white uppercase">
+                            CALENDAR
+                          </h3>
                           <button
-                            type="button"
-                            onClick={() => {
-                              const title = prompt('Enter quick booking note or schedule reminder:');
-                              if (title && title.trim()) {
-                                setNotesList((prev) => [
-                                  {
-                                    id: Math.random().toString(),
-                                    title: title.trim(),
-                                    content: `Scheduled for ${selectedDate.toLocaleDateString()}`,
-                                    date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-                                  },
-                                  ...prev
-                                ]);
-                              }
-                            }}
-                            className="px-2.5 py-1 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-[#ff6325] hover:bg-orange-100 dark:hover:bg-orange-900/50 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                            onClick={() => setActiveTab(null)}
+                            className="w-7 h-7 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                            title="Close"
                           >
-                            <Plus size={12} />
-                            <span>Add</span>
+                            <X size={14} />
                           </button>
                         </div>
 
-                        {/* Events list / Bookings list */}
-                        {dailyBookings.length > 0 ? (
-                          <div className="space-y-2">
-                            {dailyBookings.map((b) => (
-                              <div
-                                key={b.id}
-                                className="p-3 rounded-2xl bg-white dark:bg-[#121722] border border-orange-200/70 dark:border-orange-900/30 shadow-2xs flex items-center justify-between gap-3"
+                        <div className="p-4 space-y-4">
+                          {/* Month Navigation Pill Card */}
+                          <div className="bg-white dark:bg-[#121722] rounded-2xl border border-slate-200/70 dark:border-slate-800 p-2.5 flex items-center justify-between shadow-2xs">
+                            <button
+                              type="button"
+                              onClick={() => navigateMonth('prev')}
+                              className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              <ChevronLeft size={16} />
+                            </button>
+
+                            <h4 className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">
+                              {months[currentMonthDate.getMonth()]} {currentMonthDate.getFullYear()}
+                            </h4>
+
+                            <button
+                              type="button"
+                              onClick={() => navigateMonth('next')}
+                              className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              <ChevronRight size={16} />
+                            </button>
+                          </div>
+
+                          {/* Clean Month Grid Card */}
+                          <div className="bg-white dark:bg-[#121722] rounded-3xl border border-slate-200/70 dark:border-slate-800 p-4 shadow-2xs space-y-3">
+                            {/* Day of Week Headers */}
+                            <div className="grid grid-cols-7 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                              {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
+                                <div key={d} className="py-1">{d}</div>
+                              ))}
+                            </div>
+
+                            {/* Calendar Day Numbers Grid */}
+                            <div className="grid grid-cols-7 gap-y-2 text-center text-xs">
+                              {emptyCells.map((_, i) => (
+                                <div key={`empty-${i}`} className="h-8" />
+                              ))}
+                              {daysArray.map((day) => {
+                                const isSelected = selectedDate.getDate() === day &&
+                                  selectedDate.getMonth() === currentMonthDate.getMonth() &&
+                                  selectedDate.getFullYear() === currentMonthDate.getFullYear();
+                                const isToday = new Date().getDate() === day &&
+                                  new Date().getMonth() === currentMonthDate.getMonth() &&
+                                  new Date().getFullYear() === currentMonthDate.getFullYear();
+
+                                return (
+                                  <div key={day} className="flex items-center justify-center">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const newD = new Date(currentMonthDate.getFullYear(), currentMonthDate.getMonth(), day);
+                                        setSelectedDate(newD);
+                                      }}
+                                      className={`w-8 h-8 rounded-full flex items-center justify-center font-medium text-xs transition-all cursor-pointer ${isSelected
+                                        ? 'bg-[#ff6325] text-white shadow-md shadow-orange-500/30'
+                                        : isToday
+                                          ? 'border border-[#ff6325] text-[#ff6325] font-semibold'
+                                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                        }`}
+                                    >
+                                      {day}
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {/* Schedule for Selected Date Section */}
+                          <div className="space-y-2.5 pt-1">
+                            <div className="flex items-center justify-between">
+                              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                SCHEDULE FOR {selectedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}
+                              </h4>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const title = prompt('Enter quick booking note or schedule reminder:');
+                                  if (title && title.trim()) {
+                                    setNotesList((prev) => [
+                                      {
+                                        id: Math.random().toString(),
+                                        title: title.trim(),
+                                        content: `Scheduled for ${selectedDate.toLocaleDateString()}`,
+                                        date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                                      },
+                                      ...prev
+                                    ]);
+                                  }
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-[#ff6325] hover:bg-orange-100 dark:hover:bg-orange-900/50 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
                               >
-                                <div className="min-w-0">
-                                  <h5 className="text-xs font-medium text-slate-900 dark:text-white truncate">
-                                    {b.customerName || b.merchantName}
-                                  </h5>
-                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                    {b.serviceName}
+                                <Plus size={12} />
+                                <span>Add</span>
+                              </button>
+                            </div>
+
+                            {/* Events list / Bookings list */}
+                            {dailyBookings.length > 0 ? (
+                              <div className="space-y-2">
+                                {dailyBookings.map((b) => (
+                                  <div
+                                    key={b.id}
+                                    className="p-3 rounded-2xl bg-white dark:bg-[#121722] border border-orange-200/70 dark:border-orange-900/30 shadow-2xs flex items-center justify-between gap-3"
+                                  >
+                                    <div className="min-w-0">
+                                      <h5 className="text-xs font-medium text-slate-900 dark:text-white truncate">
+                                        {b.customerName || b.merchantName}
+                                      </h5>
+                                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                        {b.serviceName}
+                                      </p>
+                                    </div>
+                                    <span className="px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950 text-[#ff6325] text-[10px] font-medium font-mono shrink-0">
+                                      {b.time}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="p-6 rounded-2xl border border-dashed border-slate-200/80 dark:border-slate-800 text-center flex items-center justify-center">
+                                <p className="text-xs text-slate-400 dark:text-slate-500 font-medium">
+                                  No customer appointments on this day.
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 2. CALCULATOR / KEEP TAB POPUP (BETA CALC from bit-tool.com) */}
+                    {activeTab === 'calc' && (
+                      <div className="h-full flex flex-col overflow-hidden bg-white dark:bg-[#0c121e] text-slate-800 dark:text-slate-100 font-sans select-none">
+                        {/* Header: # BETA CALC with circular action pills */}
+                        <div className="h-10 px-4 bg-white dark:bg-[#0c121e] border-b border-[#dbe3eb] dark:border-white/10 flex items-center justify-between shrink-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[#00875a] dark:text-[#00a86b] font-semibold text-lg leading-none">#</span>
+                            <span className="text-sm font-semibold text-slate-900 dark:text-white uppercase tracking-wider font-sans">
+                              BETA CALC
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setCalcHistory([])}
+                              className="w-8 h-8 rounded-full bg-slate-50 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+                              title="History"
+                            >
+                              <History size={14} className="stroke-[1.75]" />
+                            </button>
+                            <button
+                              type="button"
+                              className="w-8 h-8 rounded-full bg-slate-50 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+                              title="Share"
+                            >
+                              <Share2 size={14} className="stroke-[1.75]" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCalcInput('');
+                                setCalcResult(null);
+                                setCalcOperator('');
+                              }}
+                              className="w-8 h-8 rounded-full bg-red-50 hover:bg-red-100 dark:bg-red-950/30 flex items-center justify-center text-red-500 transition-colors cursor-pointer"
+                              title="Clear Output"
+                            >
+                              <Trash2 size={14} className="stroke-[1.75]" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab(null)}
+                              className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors cursor-pointer"
+                              title="Close"
+                            >
+                              <X size={16} className="stroke-[1.75]" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Middle Scrollable Section: Tape / Recording area */}
+                        <div className="flex-1 flex flex-col justify-center items-center px-4 py-3 bg-[#f8fafc]/50 dark:bg-slate-950/20 border-t border-b border-slate-100 dark:border-white/5 overflow-y-auto">
+                          {calcHistory.length > 0 ? (
+                            <div className="w-full h-full max-h-32 overflow-y-auto space-y-1.5 custom-scrollbar text-right font-mono text-xs pr-1">
+                              {calcHistory.map((h, i) => (
+                                <div key={i} className="text-slate-400 dark:text-slate-500 hover:text-slate-700 transition-colors">
+                                  {h}
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="flex flex-col items-center justify-center text-center py-6 select-none">
+                              <RotateCcw size={22} className="text-slate-300 dark:text-slate-600 mb-2 stroke-[1.75]" />
+                              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500">
+                                Start typing to record Tape
+                              </p>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* SET BASE & Main Screen Display */}
+                        <div className="px-5 py-3 bg-[#f1f5f9]/50 dark:bg-slate-900/30 flex items-center justify-between border-b border-slate-100 dark:border-white/5">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            SET BASE
+                          </span>
+                          <span className="text-2xl font-semibold text-slate-900 dark:text-white font-mono tracking-tight">
+                            {calcInput || (calcResult !== null ? calcResult : '0')}
+                          </span>
+                        </div>
+
+                        {/* Quick Formula Pills: % GST, Discount, INR, Compare */}
+                        <div className="px-4 py-2.5 grid grid-cols-4 gap-2 bg-white dark:bg-[#0c121e]">
+                          <button
+                            type="button"
+                            onClick={handleAddGst}
+                            className="py-1.5 px-2 rounded-xl border border-[#00875a]/30 hover:border-[#00875a] bg-white dark:bg-slate-900 text-[#00875a] dark:text-[#00a86b] text-[10.5px] font-medium transition-all flex items-center justify-center gap-1 shadow-2xs hover:scale-[1.02] cursor-pointer"
+                          >
+                            <span className="text-[10px] font-semibold">%</span> GST
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleAddDiscount}
+                            className="py-1.5 px-2 rounded-xl border border-amber-400/40 hover:border-amber-500 bg-white dark:bg-slate-900 text-amber-500 dark:text-amber-400 text-[10.5px] font-medium transition-all flex items-center justify-center gap-1 shadow-2xs hover:scale-[1.02] cursor-pointer"
+                          >
+                            <Tag size={11} className="stroke-[1.75]" /> Discount
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCurrencySymbol((prev) => (prev === '₹' ? '$' : '₹'))}
+                            className="py-1.5 px-2 rounded-xl border border-slate-200 dark:border-white/10 hover:border-slate-300 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[10.5px] font-medium transition-all flex items-center justify-center gap-1 shadow-2xs hover:scale-[1.02] cursor-pointer"
+                          >
+                            <Globe size={11} className="stroke-[1.75]" /> INR
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCompareMode(!compareMode)}
+                            className={`py-1.5 px-2 rounded-xl border text-[10.5px] font-medium transition-all flex items-center justify-center gap-1 shadow-2xs hover:scale-[1.02] cursor-pointer ${compareMode
+                              ? 'bg-[#00875a] text-white border-[#00875a]'
+                              : 'border-slate-200 dark:border-white/10 hover:border-slate-300 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200'
+                              }`}
+                          >
+                            <ArrowUpDown size={11} className="stroke-[1.75]" /> Compare
+                          </button>
+                        </div>
+
+                        {/* Compare Ledger if active */}
+                        {compareMode && (
+                          <div className="px-4 py-2 border-t border-slate-100 dark:border-white/5 max-h-40 overflow-y-auto">
+                            <div className="flex justify-between items-center pb-1">
+                              <span className="font-semibold uppercase text-[9px] tracking-wider text-slate-500">Price Compare Ledger</span>
+                              <button
+                                type="button"
+                                onClick={handleClearCompare}
+                                className="text-red-500 hover:text-red-400 font-medium text-[10px] cursor-pointer"
+                              >
+                                Clear
+                              </button>
+                            </div>
+                            <div className="space-y-1 font-mono text-[11px]">
+                              {compareItems.map((item) => (
+                                <div key={item.id} className="flex justify-between border-b border-slate-100 dark:border-slate-800/40 py-0.5">
+                                  <span>{item.description}</span>
+                                  <span>{currencySymbol}{item.valA} vs {currencySymbol}{item.valB}</span>
+                                </div>
+                              ))}
+                            </div>
+                            <form onSubmit={handleAddCompareItem} className="grid grid-cols-3 gap-1 pt-1.5">
+                              <input
+                                type="text"
+                                required
+                                value={compDesc}
+                                onChange={(e) => setCompDesc(e.target.value)}
+                                placeholder="Item"
+                                className="col-span-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2 py-0.5 text-[10px]"
+                              />
+                              <input
+                                type="number"
+                                required
+                                step="any"
+                                value={compValA}
+                                onChange={(e) => setCompValA(e.target.value)}
+                                placeholder="Side A"
+                                className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-1.5 py-0.5 text-[10px] font-mono"
+                              />
+                              <input
+                                type="number"
+                                required
+                                step="any"
+                                value={compValB}
+                                onChange={(e) => setCompValB(e.target.value)}
+                                placeholder="Side B"
+                                className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-1.5 py-0.5 text-[10px] font-mono"
+                              />
+                              <button
+                                type="submit"
+                                className="bg-[#00875a] text-white rounded flex items-center justify-center font-medium"
+                              >
+                                <Plus size={12} />
+                              </button>
+                            </form>
+                          </div>
+                        )}
+
+                        {/* Numeric Keypad Matrix (clean medium font weight matching screenshot) */}
+                        <div className="p-4 pt-1 grid grid-cols-4 gap-2.5 bg-white dark:bg-[#0c121e]">
+                          {/* Row 1: ↺, ⌫, /, x */}
+                          <button
+                            type="button"
+                            onClick={() => handleCalcBtn('C')}
+                            className="h-12 rounded-[16px] bg-[#fff1f2] dark:bg-rose-950/20 text-[#f43f5e] hover:bg-[#ffe4e6] flex items-center justify-center transition-all active:scale-95 shadow-2xs cursor-pointer"
+                            title="Clear / Reset"
+                          >
+                            <RotateCcw size={16} className="stroke-[1.75]" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCalcBtn('⌫')}
+                            className="h-12 rounded-[16px] bg-[#f0f4f8] dark:bg-slate-800/60 text-[#334155] dark:text-slate-300 hover:bg-[#e2e8f0] flex items-center justify-center transition-all active:scale-95 shadow-2xs cursor-pointer"
+                            title="Backspace"
+                          >
+                            <Delete size={17} className="stroke-[1.8]" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCalcBtn('/')}
+                            className="h-12 rounded-[16px] bg-[#e6fbf2] dark:bg-emerald-950/30 text-[#00875a] dark:text-[#00a86b] hover:bg-[#cbf7e3] text-lg font-medium transition-all active:scale-95 shadow-2xs cursor-pointer"
+                          >
+                            /
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCalcBtn('*')}
+                            className="h-12 rounded-[16px] bg-[#e6fbf2] dark:bg-emerald-950/30 text-[#00875a] dark:text-[#00a86b] hover:bg-[#cbf7e3] text-base font-medium transition-all active:scale-95 shadow-2xs cursor-pointer"
+                          >
+                            x
+                          </button>
+
+                          {/* Row 2: 7, 8, 9, - */}
+                          {['7', '8', '9'].map((k) => (
+                            <button
+                              key={k}
+                              type="button"
+                              onClick={() => handleCalcBtn(k)}
+                              className="h-12 rounded-[16px] bg-[#f8fafc] dark:bg-slate-900 hover:bg-[#f1f5f9] text-[#1e293b] dark:text-slate-100 text-lg font-medium font-sans transition-all active:scale-95 shadow-2xs cursor-pointer"
+                            >
+                              {k}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => handleCalcBtn('-')}
+                            className="h-12 rounded-[16px] bg-[#e6fbf2] dark:bg-emerald-950/30 text-[#00875a] dark:text-[#00a86b] hover:bg-[#cbf7e3] text-xl font-medium transition-all active:scale-95 shadow-2xs cursor-pointer"
+                          >
+                            -
+                          </button>
+
+                          {/* Row 3: 4, 5, 6, + */}
+                          {['4', '5', '6'].map((k) => (
+                            <button
+                              key={k}
+                              type="button"
+                              onClick={() => handleCalcBtn(k)}
+                              className="h-12 rounded-[16px] bg-[#f8fafc] dark:bg-slate-900 hover:bg-[#f1f5f9] text-[#1e293b] dark:text-slate-100 text-lg font-medium font-sans transition-all active:scale-95 shadow-2xs cursor-pointer"
+                            >
+                              {k}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => handleCalcBtn('+')}
+                            className="h-12 rounded-[16px] bg-[#e6fbf2] dark:bg-emerald-950/30 text-[#00875a] dark:text-[#00a86b] hover:bg-[#cbf7e3] text-xl font-medium transition-all active:scale-95 shadow-2xs cursor-pointer"
+                          >
+                            +
+                          </button>
+
+                          {/* Row 4 & 5: 1, 2, 3 and '=' spanning 2 rows */}
+                          <div className="col-span-3 grid grid-cols-3 gap-2.5">
+                            {['1', '2', '3'].map((k) => (
+                              <button
+                                key={k}
+                                type="button"
+                                onClick={() => handleCalcBtn(k)}
+                                className="h-12 rounded-[16px] bg-[#f8fafc] dark:bg-slate-900 hover:bg-[#f1f5f9] text-[#1e293b] dark:text-slate-100 text-lg font-medium font-sans transition-all active:scale-95 shadow-2xs cursor-pointer"
+                              >
+                                {k}
+                              </button>
+                            ))}
+
+                            <button
+                              type="button"
+                              className="h-12 rounded-[16px] bg-[#f0f4f8] dark:bg-slate-800/60 text-[#334155] dark:text-slate-300 hover:bg-[#e2e8f0] text-xs font-medium uppercase tracking-wider transition-all active:scale-95 shadow-2xs cursor-pointer flex items-center justify-center"
+                            >
+                              SCI
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCalcBtn('0')}
+                              className="h-12 rounded-[16px] bg-[#f8fafc] dark:bg-slate-900 hover:bg-[#f1f5f9] text-[#1e293b] dark:text-slate-100 text-lg font-medium font-sans transition-all active:scale-95 shadow-2xs cursor-pointer"
+                            >
+                              0
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCalcBtn('.')}
+                              className="h-12 rounded-[16px] bg-[#f8fafc] dark:bg-slate-900 hover:bg-[#f1f5f9] text-[#1e293b] dark:text-slate-100 text-lg font-medium font-sans transition-all active:scale-95 shadow-2xs cursor-pointer"
+                            >
+                              .
+                            </button>
+                          </div>
+
+                          {/* Equal Button: Tall Solid Green Button matching screenshot */}
+                          <button
+                            type="button"
+                            onClick={() => handleCalcBtn('=')}
+                            className="col-span-1 h-[106px] rounded-[18px] bg-[#00875a] hover:bg-[#00704a] text-white text-2xl font-medium transition-all active:scale-95 flex items-center justify-center shadow-[0_4px_14px_rgba(0,135,90,0.35)] cursor-pointer"
+                          >
+                            =
+                          </button>
+                        </div>
+
+                        {/* Dark Solid Navy Tape Running Total Footer matching screenshot */}
+                        <div className="mt-auto bg-[#0a1120] text-white px-5 py-3.5 flex flex-col justify-center border-t border-slate-800">
+                          <span className="text-[9px] font-semibold tracking-widest uppercase text-slate-400">
+                            TAPE RUNNING TOTAL
+                          </span>
+                          <span className="text-xl font-semibold font-mono text-[#00c781] tracking-tight leading-tight mt-0.5">
+                            {currencySymbol}{(calcResult !== null ? calcResult : parseFloat(calcInput || '0')).toFixed(2)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 3. NOTES TAB POPUP (NOTES from bit-tool.com) */}
+                    {activeTab === 'tasks' && (
+                      <div className="h-full flex flex-col overflow-hidden bg-white dark:bg-[#0c121e] text-slate-800 dark:text-slate-100 font-sans select-none relative">
+                        {/* Top App Header: NOTES & Close X */}
+                        <div className="h-10 px-4 bg-white dark:bg-[#0c121e] border-b border-[#dbe3eb] dark:border-white/10 flex items-center justify-between shrink-0">
+                          <span className="text-xs font-semibold tracking-wider text-[#0a1120] dark:text-white uppercase font-sans">
+                            NOTES
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab(null)}
+                            className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                            title="Close"
+                          >
+                            <X size={15} className="stroke-[1.75]" />
+                          </button>
+                        </div>
+
+                        {/* Subheader: My Notes title + blue '+ New Note' button */}
+                        <div className="px-5 pt-5 pb-3 flex items-center justify-between shrink-0">
+                          <h3 className="text-lg font-semibold text-[#0a3161] dark:text-white font-sans tracking-tight">
+                            My Notes
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => setShowAddNoteModal(true)}
+                            className="px-3.5 py-1.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-medium transition-all shadow-[0_2px_8px_rgba(37,99,235,0.3)] flex items-center gap-1.5 cursor-pointer hover:scale-[1.02] active:scale-95"
+                          >
+                            <Plus size={15} className="stroke-[1.75]" /> New Note
+                          </button>
+                        </div>
+
+                        {/* Content Section: Dashed empty state box or notes list */}
+                        <div className="flex-1 overflow-y-auto px-5 pb-5 custom-scrollbar">
+                          {notesList.length === 0 ? (
+                            <div className="mt-3 p-8 rounded-[22px] border border-dashed border-[#cbd5e1] dark:border-slate-800 flex items-center justify-center text-center">
+                              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 max-w-[200px] leading-relaxed">
+                                No notes yet. Click the button above to create one.
+                              </p>
+                            </div>
+                          ) : (
+                            <div className="space-y-3 pt-2">
+                              {notesList.map((n) => (
+                                <div
+                                  key={n.id}
+                                  className="p-3.5 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/60 dark:bg-white/5 space-y-1 shadow-2xs group hover:border-[#ff6325] transition-all"
+                                >
+                                  <div className="flex justify-between items-start">
+                                    <h4 className="font-medium text-xs text-[#0a3161] dark:text-white">
+                                      {n.title}
+                                    </h4>
+                                    <span className="text-[10px] text-slate-400 font-mono">
+                                      {n.date}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                                    {n.content}
                                   </p>
                                 </div>
-                                <span className="px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950 text-[#ff6325] text-[10px] font-medium font-mono shrink-0">
-                                  {b.time}
-                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* New Note Modal Popup */}
+                        {showAddNoteModal && (
+                          <div className="absolute inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+                            <div className="w-full bg-white dark:bg-[#0f172a] rounded-2xl border border-slate-200 dark:border-white/10 p-4 shadow-2xl space-y-3">
+                              <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-white/5">
+                                <h4 className="font-medium text-xs text-[#0a3161] dark:text-white uppercase tracking-wider">
+                                  Create New Note
+                                </h4>
+                                <button
+                                  type="button"
+                                  onClick={() => setShowAddNoteModal(false)}
+                                  className="text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                                >
+                                  <X size={15} />
+                                </button>
                               </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="p-6 rounded-2xl border border-dashed border-slate-200/80 dark:border-slate-800 text-center flex items-center justify-center">
-                            <p className="text-xs text-slate-400 dark:text-slate-500 font-medium">
-                              No customer appointments on this day.
-                            </p>
+                              <form onSubmit={handleAddNoteSubmit} className="space-y-2.5">
+                                <div>
+                                  <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider block mb-1">
+                                    Note Title *
+                                  </label>
+                                  <input
+                                    type="text"
+                                    required
+                                    value={newNoteTitle}
+                                    onChange={(e) => setNewNoteTitle(e.target.value)}
+                                    placeholder="e.g. Booking guidelines"
+                                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs outline-none text-slate-900 dark:text-white"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider block mb-1">
+                                    Note Content
+                                  </label>
+                                  <textarea
+                                    rows={3}
+                                    value={newNoteContent}
+                                    onChange={(e) => setNewNoteContent(e.target.value)}
+                                    placeholder="Write details here..."
+                                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs outline-none text-slate-900 dark:text-white"
+                                  />
+                                </div>
+                                <div className="flex gap-2 pt-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowAddNoteModal(false)}
+                                    className="flex-1 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="submit"
+                                    className="flex-1 py-1.5 rounded-xl bg-[#ff6325] hover:bg-[#e0531c] text-white text-xs font-medium shadow-xs"
+                                  >
+                                    Save Note
+                                  </button>
+                                </div>
+                              </form>
+                            </div>
                           </div>
                         )}
                       </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 2. CALCULATOR / KEEP TAB POPUP (BETA CALC from bit-tool.com) */}
-                {activeTab === 'calc' && (
-                  <div className="h-full flex flex-col overflow-hidden bg-white dark:bg-[#0c121e] text-slate-800 dark:text-slate-100 font-sans select-none">
-                    {/* Header: # BETA CALC with circular action pills */}
-                    <div className="h-10 px-4 bg-white dark:bg-[#0c121e] border-b border-[#dbe3eb] dark:border-white/10 flex items-center justify-between shrink-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[#00875a] dark:text-[#00a86b] font-semibold text-lg leading-none">#</span>
-                        <span className="text-sm font-semibold text-slate-900 dark:text-white uppercase tracking-wider font-sans">
-                          BETA CALC
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setCalcHistory([])}
-                          className="w-8 h-8 rounded-full bg-slate-50 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
-                          title="History"
-                        >
-                          <History size={14} className="stroke-[1.75]" />
-                        </button>
-                        <button
-                          type="button"
-                          className="w-8 h-8 rounded-full bg-slate-50 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
-                          title="Share"
-                        >
-                          <Share2 size={14} className="stroke-[1.75]" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCalcInput('');
-                            setCalcResult(null);
-                            setCalcOperator('');
-                          }}
-                          className="w-8 h-8 rounded-full bg-red-50 hover:bg-red-100 dark:bg-red-950/30 flex items-center justify-center text-red-500 transition-colors cursor-pointer"
-                          title="Clear Output"
-                        >
-                          <Trash2 size={14} className="stroke-[1.75]" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab(null)}
-                          className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors cursor-pointer"
-                          title="Close"
-                        >
-                          <X size={16} className="stroke-[1.75]" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Middle Scrollable Section: Tape / Recording area */}
-                    <div className="flex-1 flex flex-col justify-center items-center px-4 py-3 bg-[#f8fafc]/50 dark:bg-slate-950/20 border-t border-b border-slate-100 dark:border-white/5 overflow-y-auto">
-                      {calcHistory.length > 0 ? (
-                        <div className="w-full h-full max-h-32 overflow-y-auto space-y-1.5 custom-scrollbar text-right font-mono text-xs pr-1">
-                          {calcHistory.map((h, i) => (
-                            <div key={i} className="text-slate-400 dark:text-slate-500 hover:text-slate-700 transition-colors">
-                              {h}
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center justify-center text-center py-6 select-none">
-                          <RotateCcw size={22} className="text-slate-300 dark:text-slate-600 mb-2 stroke-[1.75]" />
-                          <p className="text-xs font-semibold text-slate-400 dark:text-slate-500">
-                            Start typing to record Tape
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* SET BASE & Main Screen Display */}
-                    <div className="px-5 py-3 bg-[#f1f5f9]/50 dark:bg-slate-900/30 flex items-center justify-between border-b border-slate-100 dark:border-white/5">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        SET BASE
-                      </span>
-                      <span className="text-2xl font-semibold text-slate-900 dark:text-white font-mono tracking-tight">
-                        {calcInput || (calcResult !== null ? calcResult : '0')}
-                      </span>
-                    </div>
-
-                    {/* Quick Formula Pills: % GST, Discount, INR, Compare */}
-                    <div className="px-4 py-2.5 grid grid-cols-4 gap-2 bg-white dark:bg-[#0c121e]">
-                      <button
-                        type="button"
-                        onClick={handleAddGst}
-                        className="py-1.5 px-2 rounded-xl border border-[#00875a]/30 hover:border-[#00875a] bg-white dark:bg-slate-900 text-[#00875a] dark:text-[#00a86b] text-[10.5px] font-medium transition-all flex items-center justify-center gap-1 shadow-2xs hover:scale-[1.02] cursor-pointer"
-                      >
-                        <span className="text-[10px] font-semibold">%</span> GST
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleAddDiscount}
-                        className="py-1.5 px-2 rounded-xl border border-amber-400/40 hover:border-amber-500 bg-white dark:bg-slate-900 text-amber-500 dark:text-amber-400 text-[10.5px] font-medium transition-all flex items-center justify-center gap-1 shadow-2xs hover:scale-[1.02] cursor-pointer"
-                      >
-                        <Tag size={11} className="stroke-[1.75]" /> Discount
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCurrencySymbol((prev) => (prev === '₹' ? '$' : '₹'))}
-                        className="py-1.5 px-2 rounded-xl border border-slate-200 dark:border-white/10 hover:border-slate-300 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[10.5px] font-medium transition-all flex items-center justify-center gap-1 shadow-2xs hover:scale-[1.02] cursor-pointer"
-                      >
-                        <Globe size={11} className="stroke-[1.75]" /> INR
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCompareMode(!compareMode)}
-                        className={`py-1.5 px-2 rounded-xl border text-[10.5px] font-medium transition-all flex items-center justify-center gap-1 shadow-2xs hover:scale-[1.02] cursor-pointer ${compareMode
-                            ? 'bg-[#00875a] text-white border-[#00875a]'
-                            : 'border-slate-200 dark:border-white/10 hover:border-slate-300 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200'
-                          }`}
-                      >
-                        <ArrowUpDown size={11} className="stroke-[1.75]" /> Compare
-                      </button>
-                    </div>
-
-                    {/* Compare Ledger if active */}
-                    {compareMode && (
-                      <div className="px-4 py-2 border-t border-slate-100 dark:border-white/5 max-h-40 overflow-y-auto">
-                        <div className="flex justify-between items-center pb-1">
-                          <span className="font-semibold uppercase text-[9px] tracking-wider text-slate-500">Price Compare Ledger</span>
-                          <button
-                            type="button"
-                            onClick={handleClearCompare}
-                            className="text-red-500 hover:text-red-400 font-medium text-[10px] cursor-pointer"
-                          >
-                            Clear
-                          </button>
-                        </div>
-                        <div className="space-y-1 font-mono text-[11px]">
-                          {compareItems.map((item) => (
-                            <div key={item.id} className="flex justify-between border-b border-slate-100 dark:border-slate-800/40 py-0.5">
-                              <span>{item.description}</span>
-                              <span>{currencySymbol}{item.valA} vs {currencySymbol}{item.valB}</span>
-                            </div>
-                          ))}
-                        </div>
-                        <form onSubmit={handleAddCompareItem} className="grid grid-cols-3 gap-1 pt-1.5">
-                          <input
-                            type="text"
-                            required
-                            value={compDesc}
-                            onChange={(e) => setCompDesc(e.target.value)}
-                            placeholder="Item"
-                            className="col-span-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-2 py-0.5 text-[10px]"
-                          />
-                          <input
-                            type="number"
-                            required
-                            step="any"
-                            value={compValA}
-                            onChange={(e) => setCompValA(e.target.value)}
-                            placeholder="Side A"
-                            className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-1.5 py-0.5 text-[10px] font-mono"
-                          />
-                          <input
-                            type="number"
-                            required
-                            step="any"
-                            value={compValB}
-                            onChange={(e) => setCompValB(e.target.value)}
-                            placeholder="Side B"
-                            className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded px-1.5 py-0.5 text-[10px] font-mono"
-                          />
-                          <button
-                            type="submit"
-                            className="bg-[#00875a] text-white rounded flex items-center justify-center font-medium"
-                          >
-                            <Plus size={12} />
-                          </button>
-                        </form>
-                      </div>
                     )}
 
-                    {/* Numeric Keypad Matrix (clean medium font weight matching screenshot) */}
-                    <div className="p-4 pt-1 grid grid-cols-4 gap-2.5 bg-white dark:bg-[#0c121e]">
-                      {/* Row 1: ↺, ⌫, /, x */}
-                      <button
-                        type="button"
-                        onClick={() => handleCalcBtn('C')}
-                        className="h-12 rounded-[16px] bg-[#fff1f2] dark:bg-rose-950/20 text-[#f43f5e] hover:bg-[#ffe4e6] flex items-center justify-center transition-all active:scale-95 shadow-2xs cursor-pointer"
-                        title="Clear / Reset"
-                      >
-                        <RotateCcw size={16} className="stroke-[1.75]" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleCalcBtn('⌫')}
-                        className="h-12 rounded-[16px] bg-[#f0f4f8] dark:bg-slate-800/60 text-[#334155] dark:text-slate-300 hover:bg-[#e2e8f0] flex items-center justify-center transition-all active:scale-95 shadow-2xs cursor-pointer"
-                        title="Backspace"
-                      >
-                        <Delete size={17} className="stroke-[1.8]" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleCalcBtn('/')}
-                        className="h-12 rounded-[16px] bg-[#e6fbf2] dark:bg-emerald-950/30 text-[#00875a] dark:text-[#00a86b] hover:bg-[#cbf7e3] text-lg font-medium transition-all active:scale-95 shadow-2xs cursor-pointer"
-                      >
-                        /
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleCalcBtn('*')}
-                        className="h-12 rounded-[16px] bg-[#e6fbf2] dark:bg-emerald-950/30 text-[#00875a] dark:text-[#00a86b] hover:bg-[#cbf7e3] text-base font-medium transition-all active:scale-95 shadow-2xs cursor-pointer"
-                      >
-                        x
-                      </button>
-
-                      {/* Row 2: 7, 8, 9, - */}
-                      {['7', '8', '9'].map((k) => (
-                        <button
-                          key={k}
-                          type="button"
-                          onClick={() => handleCalcBtn(k)}
-                          className="h-12 rounded-[16px] bg-[#f8fafc] dark:bg-slate-900 hover:bg-[#f1f5f9] text-[#1e293b] dark:text-slate-100 text-lg font-medium font-sans transition-all active:scale-95 shadow-2xs cursor-pointer"
-                        >
-                          {k}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => handleCalcBtn('-')}
-                        className="h-12 rounded-[16px] bg-[#e6fbf2] dark:bg-emerald-950/30 text-[#00875a] dark:text-[#00a86b] hover:bg-[#cbf7e3] text-xl font-medium transition-all active:scale-95 shadow-2xs cursor-pointer"
-                      >
-                        -
-                      </button>
-
-                      {/* Row 3: 4, 5, 6, + */}
-                      {['4', '5', '6'].map((k) => (
-                        <button
-                          key={k}
-                          type="button"
-                          onClick={() => handleCalcBtn(k)}
-                          className="h-12 rounded-[16px] bg-[#f8fafc] dark:bg-slate-900 hover:bg-[#f1f5f9] text-[#1e293b] dark:text-slate-100 text-lg font-medium font-sans transition-all active:scale-95 shadow-2xs cursor-pointer"
-                        >
-                          {k}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => handleCalcBtn('+')}
-                        className="h-12 rounded-[16px] bg-[#e6fbf2] dark:bg-emerald-950/30 text-[#00875a] dark:text-[#00a86b] hover:bg-[#cbf7e3] text-xl font-medium transition-all active:scale-95 shadow-2xs cursor-pointer"
-                      >
-                        +
-                      </button>
-
-                      {/* Row 4 & 5: 1, 2, 3 and '=' spanning 2 rows */}
-                      <div className="col-span-3 grid grid-cols-3 gap-2.5">
-                        {['1', '2', '3'].map((k) => (
+                    {/* 4. CONTACTS TAB POPUP (GLOBAL CONTACTS from bit-tool.com) */}
+                    {activeTab === 'contacts' && (
+                      <div className="h-full flex flex-col overflow-hidden bg-white dark:bg-[#0c121e] text-slate-800 dark:text-slate-100 font-sans select-none relative">
+                        {/* Top App Header: GLOBAL CONTACTS & Close X */}
+                        <div className="h-10 px-4 bg-white dark:bg-[#0c121e] border-b border-[#dbe3eb] dark:border-white/10 flex items-center justify-between shrink-0">
+                          <span className="text-xs font-semibold tracking-wider text-[#0a1120] dark:text-white uppercase font-sans">
+                            GLOBAL CONTACTS
+                          </span>
                           <button
-                            key={k}
                             type="button"
-                            onClick={() => handleCalcBtn(k)}
-                            className="h-12 rounded-[16px] bg-[#f8fafc] dark:bg-slate-900 hover:bg-[#f1f5f9] text-[#1e293b] dark:text-slate-100 text-lg font-medium font-sans transition-all active:scale-95 shadow-2xs cursor-pointer"
+                            onClick={() => setActiveTab(null)}
+                            className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                            title="Close"
                           >
-                            {k}
+                            <X size={15} className="stroke-[1.75]" />
                           </button>
-                        ))}
-
-                        <button
-                          type="button"
-                          className="h-12 rounded-[16px] bg-[#f0f4f8] dark:bg-slate-800/60 text-[#334155] dark:text-slate-300 hover:bg-[#e2e8f0] text-xs font-medium uppercase tracking-wider transition-all active:scale-95 shadow-2xs cursor-pointer flex items-center justify-center"
-                        >
-                          SCI
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleCalcBtn('0')}
-                          className="h-12 rounded-[16px] bg-[#f8fafc] dark:bg-slate-900 hover:bg-[#f1f5f9] text-[#1e293b] dark:text-slate-100 text-lg font-medium font-sans transition-all active:scale-95 shadow-2xs cursor-pointer"
-                        >
-                          0
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleCalcBtn('.')}
-                          className="h-12 rounded-[16px] bg-[#f8fafc] dark:bg-slate-900 hover:bg-[#f1f5f9] text-[#1e293b] dark:text-slate-100 text-lg font-medium font-sans transition-all active:scale-95 shadow-2xs cursor-pointer"
-                        >
-                          .
-                        </button>
-                      </div>
-
-                      {/* Equal Button: Tall Solid Green Button matching screenshot */}
-                      <button
-                        type="button"
-                        onClick={() => handleCalcBtn('=')}
-                        className="col-span-1 h-[106px] rounded-[18px] bg-[#00875a] hover:bg-[#00704a] text-white text-2xl font-medium transition-all active:scale-95 flex items-center justify-center shadow-[0_4px_14px_rgba(0,135,90,0.35)] cursor-pointer"
-                      >
-                        =
-                      </button>
-                    </div>
-
-                    {/* Dark Solid Navy Tape Running Total Footer matching screenshot */}
-                    <div className="mt-auto bg-[#0a1120] text-white px-5 py-3.5 flex flex-col justify-center border-t border-slate-800">
-                      <span className="text-[9px] font-semibold tracking-widest uppercase text-slate-400">
-                        TAPE RUNNING TOTAL
-                      </span>
-                      <span className="text-xl font-semibold font-mono text-[#00c781] tracking-tight leading-tight mt-0.5">
-                        {currencySymbol}{(calcResult !== null ? calcResult : parseFloat(calcInput || '0')).toFixed(2)}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* 3. NOTES TAB POPUP (NOTES from bit-tool.com) */}
-                {activeTab === 'tasks' && (
-                  <div className="h-full flex flex-col overflow-hidden bg-white dark:bg-[#0c121e] text-slate-800 dark:text-slate-100 font-sans select-none relative">
-                    {/* Top App Header: NOTES & Close X */}
-                    <div className="h-10 px-4 bg-white dark:bg-[#0c121e] border-b border-[#dbe3eb] dark:border-white/10 flex items-center justify-between shrink-0">
-                      <span className="text-xs font-semibold tracking-wider text-[#0a1120] dark:text-white uppercase font-sans">
-                        NOTES
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab(null)}
-                        className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                        title="Close"
-                      >
-                        <X size={15} className="stroke-[1.75]" />
-                      </button>
-                    </div>
-
-                    {/* Subheader: My Notes title + blue '+ New Note' button */}
-                    <div className="px-5 pt-5 pb-3 flex items-center justify-between shrink-0">
-                      <h3 className="text-lg font-semibold text-[#0a3161] dark:text-white font-sans tracking-tight">
-                        My Notes
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => setShowAddNoteModal(true)}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-medium transition-all shadow-[0_2px_8px_rgba(37,99,235,0.3)] flex items-center gap-1.5 cursor-pointer hover:scale-[1.02] active:scale-95"
-                      >
-                        <Plus size={15} className="stroke-[1.75]" /> New Note
-                      </button>
-                    </div>
-
-                    {/* Content Section: Dashed empty state box or notes list */}
-                    <div className="flex-1 overflow-y-auto px-5 pb-5 custom-scrollbar">
-                      {notesList.length === 0 ? (
-                        <div className="mt-3 p-8 rounded-[22px] border border-dashed border-[#cbd5e1] dark:border-slate-800 flex items-center justify-center text-center">
-                          <p className="text-sm font-medium text-slate-500 dark:text-slate-400 max-w-[200px] leading-relaxed">
-                            No notes yet. Click the button above to create one.
-                          </p>
                         </div>
-                      ) : (
-                        <div className="space-y-3 pt-2">
-                          {notesList.map((n) => (
-                            <div
-                              key={n.id}
-                              className="p-3.5 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/60 dark:bg-white/5 space-y-1 shadow-2xs group hover:border-[#ff6325] transition-all"
-                            >
-                              <div className="flex justify-between items-start">
-                                <h4 className="font-medium text-xs text-[#0a3161] dark:text-white">
-                                  {n.title}
-                                </h4>
-                                <span className="text-[10px] text-slate-400 font-mono">
-                                  {n.date}
-                                </span>
-                              </div>
-                              <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
-                                {n.content}
+
+                        {/* Subheader: Global Contacts title + blue '+ Add Contact' button */}
+                        <div className="px-5 pt-5 pb-3 flex items-center justify-between shrink-0">
+                          <h3 className="text-lg font-semibold text-slate-900 dark:text-white font-sans tracking-tight">
+                            Global Contacts
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => setShowAddContactModal(true)}
+                            className="px-3.5 py-1.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-medium transition-all shadow-[0_2px_8px_rgba(37,99,235,0.3)] flex items-center gap-1.5 cursor-pointer hover:scale-[1.02] active:scale-95"
+                          >
+                            <Plus size={15} className="stroke-[1.75]" /> Add Contact
+                          </button>
+                        </div>
+
+                        {/* Search Bar matching screenshot */}
+                        <div className="px-5 pb-4 shrink-0">
+                          <div className="relative">
+                            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 stroke-[1.75]" />
+                            <input
+                              type="text"
+                              value={searchQuery}
+                              onChange={(e) => setSearchQuery(e.target.value)}
+                              placeholder="Search global contacts..."
+                              className="w-full bg-white dark:bg-slate-900/50 border border-slate-200/90 dark:border-white/10 rounded-2xl pl-10 pr-3.5 py-2.5 text-xs outline-none text-slate-800 dark:text-white placeholder:text-slate-400 focus:border-[#2563eb] transition-all shadow-2xs"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Contacts List or Empty State matching screenshot */}
+                        <div className="flex-1 overflow-y-auto px-5 pb-5 custom-scrollbar">
+                          {filteredContacts.length === 0 ? (
+                            <div className="h-full min-h-[220px] flex items-center justify-center text-center">
+                              <p className="text-sm font-medium text-slate-400 dark:text-slate-500">
+                                No contacts found.
                               </p>
                             </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* New Note Modal Popup */}
-                    {showAddNoteModal && (
-                      <div className="absolute inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-                        <div className="w-full bg-white dark:bg-[#0f172a] rounded-2xl border border-slate-200 dark:border-white/10 p-4 shadow-2xl space-y-3">
-                          <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-white/5">
-                            <h4 className="font-medium text-xs text-[#0a3161] dark:text-white uppercase tracking-wider">
-                              Create New Note
-                            </h4>
-                            <button
-                              type="button"
-                              onClick={() => setShowAddNoteModal(false)}
-                              className="text-slate-400 hover:text-slate-600 dark:hover:text-white"
-                            >
-                              <X size={15} />
-                            </button>
-                          </div>
-                          <form onSubmit={handleAddNoteSubmit} className="space-y-2.5">
-                            <div>
-                              <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider block mb-1">
-                                Note Title *
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                value={newNoteTitle}
-                                onChange={(e) => setNewNoteTitle(e.target.value)}
-                                placeholder="e.g. Booking guidelines"
-                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs outline-none text-slate-900 dark:text-white"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider block mb-1">
-                                Note Content
-                              </label>
-                              <textarea
-                                rows={3}
-                                value={newNoteContent}
-                                onChange={(e) => setNewNoteContent(e.target.value)}
-                                placeholder="Write details here..."
-                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs outline-none text-slate-900 dark:text-white"
-                              />
-                            </div>
-                            <div className="flex gap-2 pt-1">
-                              <button
-                                type="button"
-                                onClick={() => setShowAddNoteModal(false)}
-                                className="flex-1 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="submit"
-                                className="flex-1 py-1.5 rounded-xl bg-[#ff6325] hover:bg-[#e0531c] text-white text-xs font-medium shadow-xs"
-                              >
-                                Save Note
-                              </button>
-                            </div>
-                          </form>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 4. CONTACTS TAB POPUP (GLOBAL CONTACTS from bit-tool.com) */}
-                {activeTab === 'contacts' && (
-                  <div className="h-full flex flex-col overflow-hidden bg-white dark:bg-[#0c121e] text-slate-800 dark:text-slate-100 font-sans select-none relative">
-                    {/* Top App Header: GLOBAL CONTACTS & Close X */}
-                    <div className="h-10 px-4 bg-white dark:bg-[#0c121e] border-b border-[#dbe3eb] dark:border-white/10 flex items-center justify-between shrink-0">
-                      <span className="text-xs font-semibold tracking-wider text-[#0a1120] dark:text-white uppercase font-sans">
-                        GLOBAL CONTACTS
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab(null)}
-                        className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                        title="Close"
-                      >
-                        <X size={15} className="stroke-[1.75]" />
-                      </button>
-                    </div>
-
-                    {/* Subheader: Global Contacts title + blue '+ Add Contact' button */}
-                    <div className="px-5 pt-5 pb-3 flex items-center justify-between shrink-0">
-                      <h3 className="text-lg font-semibold text-slate-900 dark:text-white font-sans tracking-tight">
-                        Global Contacts
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => setShowAddContactModal(true)}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-medium transition-all shadow-[0_2px_8px_rgba(37,99,235,0.3)] flex items-center gap-1.5 cursor-pointer hover:scale-[1.02] active:scale-95"
-                      >
-                        <Plus size={15} className="stroke-[1.75]" /> Add Contact
-                      </button>
-                    </div>
-
-                    {/* Search Bar matching screenshot */}
-                    <div className="px-5 pb-4 shrink-0">
-                      <div className="relative">
-                        <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 stroke-[1.75]" />
-                        <input
-                          type="text"
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="Search global contacts..."
-                          className="w-full bg-white dark:bg-slate-900/50 border border-slate-200/90 dark:border-white/10 rounded-2xl pl-10 pr-3.5 py-2.5 text-xs outline-none text-slate-800 dark:text-white placeholder:text-slate-400 focus:border-[#2563eb] transition-all shadow-2xs"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Contacts List or Empty State matching screenshot */}
-                    <div className="flex-1 overflow-y-auto px-5 pb-5 custom-scrollbar">
-                      {filteredContacts.length === 0 ? (
-                        <div className="h-full min-h-[220px] flex items-center justify-center text-center">
-                          <p className="text-sm font-medium text-slate-400 dark:text-slate-500">
-                            No contacts found.
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          {filteredContacts.map((c) => (
-                            <div
-                              key={c.id}
-                              className="p-3 rounded-2xl border border-slate-200/80 dark:border-white/10 hover:border-blue-400 dark:hover:border-blue-500 bg-slate-50/50 dark:bg-white/5 transition-all shadow-2xs group"
-                            >
-                              <div className="flex justify-between items-start">
-                                <h4 className="font-medium text-xs text-slate-900 dark:text-white truncate">
-                                  {c.name}
-                                </h4>
-                                <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-[#2563eb] dark:text-blue-400">
-                                  {c.role || 'Contact'}
-                                </span>
-                              </div>
-                              {c.phone && (
-                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
-                                  {c.phone}
-                                </p>
-                              )}
-                              {c.email && (
-                                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
-                                  {c.email}
-                                </p>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Add Contact Modal Popup */}
-                    {showAddContactModal && (
-                      <div className="absolute inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-                        <div className="w-full bg-white dark:bg-[#0f172a] rounded-2xl border border-slate-200 dark:border-white/10 p-4 shadow-2xl space-y-3">
-                          <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-white/5">
-                            <h4 className="font-medium text-xs text-slate-900 dark:text-white uppercase tracking-wider">
-                              New Global Contact
-                            </h4>
-                            <button
-                              type="button"
-                              onClick={() => setShowAddContactModal(false)}
-                              className="text-slate-400 hover:text-slate-600 dark:hover:text-white"
-                            >
-                              <X size={15} />
-                            </button>
-                          </div>
-                          <form onSubmit={handleAddContactSubmit} className="space-y-2.5">
-                            <div>
-                              <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider block mb-1">
-                                Full Name *
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                value={newContactName}
-                                onChange={(e) => setNewContactName(e.target.value)}
-                                placeholder="e.g. Ramesh Kumar"
-                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs outline-none text-slate-900 dark:text-white"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider block mb-1">
-                                Phone Number
-                              </label>
-                              <input
-                                type="tel"
-                                value={newContactPhone}
-                                onChange={(e) => setNewContactPhone(e.target.value)}
-                                placeholder="+91 98765 43210"
-                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs outline-none font-mono text-slate-900 dark:text-white"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider block mb-1">
-                                Email Address
-                              </label>
-                              <input
-                                type="email"
-                                value={newContactEmail}
-                                onChange={(e) => setNewContactEmail(e.target.value)}
-                                placeholder="name@domain.com"
-                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs outline-none font-mono text-slate-900 dark:text-white"
-                              />
-                            </div>
-                            <div className="flex gap-2 pt-1">
-                              <button
-                                type="button"
-                                onClick={() => setShowAddContactModal(false)}
-                                className="flex-1 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="submit"
-                                className="flex-1 py-1.5 rounded-xl bg-[#2563eb] text-white text-xs font-medium hover:bg-[#1d4ed8] shadow-xs"
-                              >
-                                Save Contact
-                              </button>
-                            </div>
-                          </form>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 5. Weather Panel (from bit-tool.com) */}
-                {activeTab === 'weather' && (
-                  <div className="flex-1 flex flex-col h-full bg-white dark:bg-[#0c121e]">
-                    <div className="flex items-center justify-between h-10 px-4 border-b border-[#dbe3eb] dark:border-white/10 shrink-0">
-                      <div className="flex items-center gap-2">
-                        <div className="h-6 w-6 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-600 flex items-center justify-center">
-                          <CloudSun size={14} />
-                        </div>
-                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-800 dark:text-white">
-                          LOCAL WEATHER FORECAST
-                        </span>
-                      </div>
-                      <button
-                        onClick={() => setActiveTab(null)}
-                        className="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500"
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
-
-                    <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar text-left">
-                      {/* Main Weather Card */}
-                      <div className="p-4 rounded-2xl bg-gradient-to-br from-teal-500/10 via-sky-500/5 to-transparent border border-teal-550/20 text-center relative overflow-hidden">
-                        <div className="flex items-center justify-center gap-2 text-xs font-medium text-teal-600 dark:text-teal-400 mb-1">
-                          <MapPin size={12} />
-                          <span>{currentMerchant?.city || 'Chennai'}, India</span>
-                        </div>
-                        <div className="text-4xl font-semibold text-slate-800 dark:text-white tracking-tight my-2">
-                          31°C
-                        </div>
-                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                          Partly Cloudy • Optimal for Outdoor Turf & Pool
-                        </p>
-                        <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-200/60 dark:border-slate-800/60 text-center">
-                          <div>
-                            <span className="text-[10px] text-slate-400 block font-medium uppercase">Humidity</span>
-                            <span className="text-xs font-medium text-slate-700 dark:text-slate-200">68%</span>
-                          </div>
-                          <div>
-                            <span className="text-[10px] text-slate-400 block font-medium uppercase">Wind</span>
-                            <span className="text-xs font-medium text-slate-700 dark:text-slate-200">14 km/h</span>
-                          </div>
-                          <div>
-                            <span className="text-[10px] text-slate-400 block font-medium uppercase">UV Index</span>
-                            <span className="text-xs font-medium text-slate-700 dark:text-slate-200">Moderate</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 3-Day Forecast */}
-                      <div className="space-y-2">
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">Upcoming Forecast</span>
-                        {[
-                          { day: 'Tomorrow', temp: '32°C / 26°C', cond: 'Sunny & Clear' },
-                          { day: 'Sunday', temp: '30°C / 25°C', cond: 'Passing Showers' },
-                          { day: 'Monday', temp: '31°C / 25°C', cond: 'Clear Skies' }
-                        ].map((f, i) => (
-                          <div key={i} className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-white/[0.02]">
-                            <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{f.day}</span>
-                            <span className="text-[11px] text-slate-500">{f.cond}</span>
-                            <span className="text-xs font-mono font-medium text-teal-600 dark:text-teal-400">{f.temp}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 6. Keyboard Shortcuts & Input Tools Panel (Rendered independently outside the drawer panel) */}
-
-                {/* 7. BETA APP LAUNCHER PANEL (Exact match to Beta Ecosystem screenshot) */}
-                {activeTab === 'beta' && (
-                  <div className="flex-1 flex flex-col h-full bg-white dark:bg-[#0c121e] text-left font-sans select-none overflow-hidden">
-                    {/* Header: BETA Logo + Edit Button + Close */}
-                    <div className="flex items-center justify-between h-10 px-4 border-b border-[#dbe3eb] dark:border-white/10 shrink-0">
-                      <div className="flex items-center gap-1.5">
-                        <h2 id="launcher-title" className="launcher-brand-title text-[28px] leading-none text-[#004aad] dark:text-[#38bdf8] tracking-wider select-none" style={{ fontFamily: '"Saira Stencil One", Anton, sans-serif' }}>
-                          BETA
-                        </h2>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setIsEditingBeta(!isEditingBeta)}
-                          className={`flex items-center gap-1 px-3 py-1 rounded-lg border text-[11px] font-medium shadow-2xs transition-all cursor-pointer ${isEditingBeta
-                              ? 'border-emerald-500 bg-emerald-50/80 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-600'
-                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50'
-                            }`}
-                        >
-                          {isEditingBeta ? (
-                            <>
-                              <Check size={12} className="stroke-[1.8] text-emerald-600 dark:text-emerald-400" />
-                              <span className="font-semibold text-[#00875a] dark:text-[#00c781]">Done</span>
-                            </>
                           ) : (
-                            <>
-                              <Edit3 size={11} />
-                              <span>Edit</span>
-                            </>
+                            <div className="space-y-2">
+                              {filteredContacts.map((c) => (
+                                <div
+                                  key={c.id}
+                                  className="p-3 rounded-2xl border border-slate-200/80 dark:border-white/10 hover:border-blue-400 dark:hover:border-blue-500 bg-slate-50/50 dark:bg-white/5 transition-all shadow-2xs group"
+                                >
+                                  <div className="flex justify-between items-start">
+                                    <h4 className="font-medium text-xs text-slate-900 dark:text-white truncate">
+                                      {c.name}
+                                    </h4>
+                                    <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-[#2563eb] dark:text-blue-400">
+                                      {c.role || 'Contact'}
+                                    </span>
+                                  </div>
+                                  {c.phone && (
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
+                                      {c.phone}
+                                    </p>
+                                  )}
+                                  {c.email && (
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                                      {c.email}
+                                    </p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
                           )}
-                        </button>
-                        <button
-                          onClick={() => {
-                            setIsEditingBeta(false);
-                            setActiveTab(null);
-                          }}
-                          className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors cursor-pointer"
-                        >
-                          <X size={15} />
-                        </button>
-                      </div>
-                    </div>
+                        </div>
 
-                    <div className="flex-1 overflow-y-auto px-3.5 py-2.5 space-y-3 custom-scrollbar flex flex-col justify-between">
-                      <div className="space-y-3">
-                        {/* Favorites / Recent Card Container */}
-                        <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3 bg-white dark:bg-slate-900/40 shadow-xs space-y-2.5">
-                          {/* Tabs: FAVORITES | RECENT with underline indicator */}
-                          <div className="flex items-center justify-between border-b border-slate-200/60 dark:border-slate-800/60 pb-1.5">
-                            <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider">
-                              <button
-                                type="button"
-                                onClick={() => setBetaSubTab('favorites')}
-                                className={`transition-all cursor-pointer pb-1 ${betaSubTab === 'favorites'
-                                    ? 'text-[#00875a] border-b-2 border-[#00875a] font-semibold'
-                                    : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 border-b-2 border-transparent'
-                                  }`}
-                              >
-                                FAVORITES
-                              </button>
-                              <span className="text-slate-300 dark:text-slate-700 font-normal pb-1">|</span>
-                              <button
-                                type="button"
-                                onClick={() => setBetaSubTab('recent')}
-                                className={`transition-all cursor-pointer pb-1 ${betaSubTab === 'recent'
-                                    ? 'text-[#00875a] border-b-2 border-[#00875a] font-semibold'
-                                    : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 border-b-2 border-transparent'
-                                  }`}
-                              >
-                                RECENT
-                              </button>
+                        {/* Add Contact Modal Popup */}
+                        {showAddContactModal && (
+                          <div className="absolute inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+                            <div className="w-full bg-white dark:bg-[#0f172a] rounded-2xl border border-slate-200 dark:border-white/10 p-4 shadow-2xl space-y-3">
+                              <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-white/5">
+                                <h4 className="font-medium text-xs text-slate-900 dark:text-white uppercase tracking-wider">
+                                  New Global Contact
+                                </h4>
+                                <button
+                                  type="button"
+                                  onClick={() => setShowAddContactModal(false)}
+                                  className="text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                                >
+                                  <X size={15} />
+                                </button>
+                              </div>
+                              <form onSubmit={handleAddContactSubmit} className="space-y-2.5">
+                                <div>
+                                  <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider block mb-1">
+                                    Full Name *
+                                  </label>
+                                  <input
+                                    type="text"
+                                    required
+                                    value={newContactName}
+                                    onChange={(e) => setNewContactName(e.target.value)}
+                                    placeholder="e.g. Ramesh Kumar"
+                                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs outline-none text-slate-900 dark:text-white"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider block mb-1">
+                                    Phone Number
+                                  </label>
+                                  <input
+                                    type="tel"
+                                    value={newContactPhone}
+                                    onChange={(e) => setNewContactPhone(e.target.value)}
+                                    placeholder="+91 98765 43210"
+                                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs outline-none font-mono text-slate-900 dark:text-white"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider block mb-1">
+                                    Email Address
+                                  </label>
+                                  <input
+                                    type="email"
+                                    value={newContactEmail}
+                                    onChange={(e) => setNewContactEmail(e.target.value)}
+                                    placeholder="name@domain.com"
+                                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs outline-none font-mono text-slate-900 dark:text-white"
+                                  />
+                                </div>
+                                <div className="flex gap-2 pt-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowAddContactModal(false)}
+                                    className="flex-1 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="submit"
+                                    className="flex-1 py-1.5 rounded-xl bg-[#2563eb] text-white text-xs font-medium hover:bg-[#1d4ed8] shadow-xs"
+                                  >
+                                    Save Contact
+                                  </button>
+                                </div>
+                              </form>
                             </div>
                           </div>
+                        )}
+                      </div>
+                    )}
 
-                          {/* Top Content: FAVORITES vs RECENT */}
-                          {betaSubTab === 'favorites' ? (
-                            <div className="grid grid-cols-3 gap-y-3 gap-x-2 pt-0.5 text-center">
-                              {/* Cliks */}
-                              {favoriteAppIds.includes('cliks') && (
-                                <div className={`relative flex flex-col items-center gap-1 group ${isEditingBeta ? 'animate-jiggle' : ''}`}>
-                                  {isEditingBeta && (
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleFavorite('cliks')}
-                                      className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#ef4444] text-white flex items-center justify-center shadow-md z-20 hover:scale-110 cursor-pointer animate-in zoom-in-75 duration-150"
-                                      title="Remove from favorites"
-                                    >
-                                      <X size={12} className="stroke-[1.8]" />
-                                    </button>
-                                  )}
-                                  <a
-                                    href={isEditingBeta ? undefined : "https://cliks.beta-softnet.com/"}
-                                    target={isEditingBeta ? undefined : "_blank"}
-                                    rel="noopener noreferrer"
-                                    onClick={() => !isEditingBeta && handleAppLaunch({ id: 'cliks', name: 'Cliks', url: 'https://cliks.beta-softnet.com/', icon: 'cliks', bg: 'bg-[#00875a]/10', color: 'text-[#00875a]' })}
-                                    className="flex flex-col items-center gap-1 cursor-pointer w-full"
-                                  >
-                                    <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 flex items-center justify-center transition-all group-hover:scale-105 shadow-2xs overflow-hidden p-1.5">
-                                      <img src="/tools/cliks.png" alt="Cliks" className="w-full h-full object-contain" />
-                                    </div>
-                                    <span className="launcher-mini-name text-[11px] font-bold text-slate-900 dark:text-slate-100 px-0.5">Cliks</span>
-                                  </a>
-                                </div>
-                              )}
-
-                              {/* BNXmail */}
-                              {favoriteAppIds.includes('bnxmail') && (
-                                <div className={`relative flex flex-col items-center gap-1 group ${isEditingBeta ? 'animate-jiggle-reverse' : ''}`}>
-                                  {isEditingBeta && (
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleFavorite('bnxmail')}
-                                      className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#ef4444] text-white flex items-center justify-center shadow-md z-20 hover:scale-110 cursor-pointer animate-in zoom-in-75 duration-150"
-                                      title="Remove from favorites"
-                                    >
-                                      <X size={12} className="stroke-[1.8]" />
-                                    </button>
-                                  )}
-                                  <a
-                                    href={isEditingBeta ? undefined : "https://www.bnxmail.com/login"}
-                                    target={isEditingBeta ? undefined : "_blank"}
-                                    rel="noopener noreferrer"
-                                    onClick={() => !isEditingBeta && handleAppLaunch({ id: 'bnxmail', name: 'BNXmail', url: 'https://www.bnxmail.com/login', icon: 'bnxmail', bg: 'bg-sky-500/10', color: 'text-[#0052cc]' })}
-                                    className="flex flex-col items-center gap-1 cursor-pointer w-full"
-                                  >
-                                    <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 flex items-center justify-center transition-all group-hover:scale-105 shadow-2xs overflow-hidden p-1.5">
-                                      <img src="/tools/bnxmail.png" alt="BNXmail" className="w-full h-full object-contain" />
-                                    </div>
-                                    <span className="launcher-mini-name text-[11px] font-bold text-slate-900 dark:text-slate-100 px-0.5">BNXmail</span>
-                                  </a>
-                                </div>
-                              )}
-
-                              {/* Bit-Tool */}
-                              {favoriteAppIds.includes('bit-tool') && (
-                                <div className={`relative flex flex-col items-center gap-1 group ${isEditingBeta ? 'animate-jiggle' : ''}`}>
-                                  {isEditingBeta && (
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleFavorite('bit-tool')}
-                                      className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#ef4444] text-white flex items-center justify-center shadow-md z-20 hover:scale-110 cursor-pointer animate-in zoom-in-75 duration-150"
-                                      title="Remove from favorites"
-                                    >
-                                      <X size={12} className="stroke-[1.8]" />
-                                    </button>
-                                  )}
-                                  <a
-                                    href={isEditingBeta ? undefined : "https://bit-tool.com/"}
-                                    target={isEditingBeta ? undefined : "_blank"}
-                                    rel="noopener noreferrer"
-                                    onClick={() => !isEditingBeta && handleAppLaunch({ id: 'bit-tool', name: 'Bit-Tool', url: 'https://bit-tool.com/', icon: 'sliders', bg: 'bg-blue-500/10', color: 'text-[#0052cc]' })}
-                                    className="flex flex-col items-center gap-1 cursor-pointer w-full"
-                                  >
-                                    <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 flex items-center justify-center transition-all group-hover:scale-105 shadow-2xs overflow-hidden p-1.5">
-                                      <img src="/tools/bit-tool.png" alt="Bit-Tool" className="w-full h-full object-contain" />
-                                    </div>
-                                    <span className="launcher-mini-name text-[11px] font-bold text-slate-900 dark:text-slate-100 px-0.5">Bit-Tool</span>
-                                  </a>
-                                </div>
-                              )}
-
-                              {/* B2Auth */}
-                              {favoriteAppIds.includes('b2auth') && (
-                                <div className={`relative flex flex-col items-center gap-1 group ${isEditingBeta ? 'animate-jiggle-reverse' : ''}`}>
-                                  {isEditingBeta && (
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleFavorite('b2auth')}
-                                      className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#ef4444] text-white flex items-center justify-center shadow-md z-20 hover:scale-110 cursor-pointer animate-in zoom-in-75 duration-150"
-                                      title="Remove from favorites"
-                                    >
-                                      <X size={12} className="stroke-[1.8]" />
-                                    </button>
-                                  )}
-                                  <a
-                                    href={isEditingBeta ? undefined : "https://www.b2auth.com/"}
-                                    target={isEditingBeta ? undefined : "_blank"}
-                                    rel="noopener noreferrer"
-                                    onClick={() => !isEditingBeta && handleAppLaunch({ id: 'b2auth', name: 'B2Auth', url: 'https://www.b2auth.com/', icon: 'b2auth', bg: 'bg-slate-100', color: 'text-slate-700' })}
-                                    className="flex flex-col items-center gap-1 cursor-pointer w-full"
-                                  >
-                                    <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 flex items-center justify-center transition-all group-hover:scale-105 shadow-2xs overflow-hidden p-1.5">
-                                      <img src="/tools/b2auth.png" alt="B2Auth" className="w-full h-full object-contain" />
-                                    </div>
-                                    <span className="launcher-mini-name text-[11px] font-bold text-slate-900 dark:text-slate-100 px-0.5">B2Auth</span>
-                                  </a>
-                                </div>
-                              )}
+                    {/* 5. Google Tasks-style Tasks Panel */}
+                    {activeTab === 'gtasks' && (
+                      <div className="flex-1 flex flex-col h-full bg-white dark:bg-[#0c121e]">
+                        <div className="flex items-center justify-between h-10 px-4 border-b border-[#dbe3eb] dark:border-white/10 shrink-0">
+                          <div className="flex items-center gap-2">
+                            <div className="h-6 w-6 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-[#1a73e8] flex items-center justify-center">
+                              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                                <circle cx="12" cy="12" r="9" />
+                                <path d="M9 12l2 2 4-4" />
+                              </svg>
                             </div>
-                          ) : (
-                            /* RECENT Apps view - Exactly matching the screenshot */
-                            <div className="pt-0.5">
-                              {recentApps.length === 0 ? (
-                                <div className="py-4 text-center text-[11px] text-slate-400">
-                                  No recent applications
+                            <span className="text-xs font-semibold uppercase tracking-wider text-slate-800 dark:text-white">
+                              TASKS • MY TASKS
+                            </span>
+                          </div>
+                          <button
+                            onClick={() => setActiveTab(null)}
+                            className="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500"
+                          >
+                            <X size={13} />
+                          </button>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-3.5 space-y-3 custom-scrollbar text-left">
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const t = newGTask.trim();
+                              if (!t) return;
+                              setGTasks((prev) => [{ id: `gt-${Date.now()}`, text: t, done: false, starred: false }, ...prev]);
+                              setNewGTask('');
+                            }}
+                            className="flex items-center gap-2"
+                          >
+                            <input
+                              type="text"
+                              value={newGTask}
+                              onChange={(e) => setNewGTask(e.target.value)}
+                              placeholder="Add a task..."
+                              className="flex-1 h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#1a73e8]"
+                            />
+                            <button
+                              type="submit"
+                              className="h-9 px-3 rounded-xl bg-[#1a73e8] text-white text-xs font-semibold hover:bg-blue-700 transition-colors shrink-0"
+                            >
+                              Add
+                            </button>
+                          </form>
+
+                          <div className="space-y-1.5">
+                            {gTasks.filter((t) => !t.done).map((task) => (
+                              <div
+                                key={task.id}
+                                className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60 group transition-colors"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => setGTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, done: true } : t)))}
+                                  className="w-4 h-4 rounded-full border-2 border-slate-400 hover:border-[#1a73e8] shrink-0 transition-colors"
+                                  aria-label="Mark task done"
+                                />
+                                <span className="flex-1 text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+                                  {task.text}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setGTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, starred: !t.starred } : t)))}
+                                  className={`text-xs px-1 ${task.starred ? 'text-amber-500' : 'text-slate-300 opacity-0 group-hover:opacity-100'} transition-opacity`}
+                                  aria-label="Star task"
+                                >
+                                  ★
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setGTasks((prev) => prev.filter((t) => t.id !== task.id))}
+                                  className="text-slate-400 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                                  aria-label="Delete task"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+
+                          {gTasks.some((t) => t.done) && (
+                            <div className="pt-2 border-t border-slate-200/70 dark:border-white/10 space-y-1">
+                              <div className="text-[11px] font-semibold text-slate-400 px-1">
+                                Completed ({gTasks.filter((t) => t.done).length})
+                              </div>
+                              {gTasks.filter((t) => t.done).map((task) => (
+                                <div
+                                  key={task.id}
+                                  className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60 group"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => setGTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, done: false } : t)))}
+                                    className="w-4 h-4 rounded-full bg-[#1a73e8] text-white flex items-center justify-center text-[10px] shrink-0"
+                                    aria-label="Mark task undone"
+                                  >
+                                    ✓
+                                  </button>
+                                  <span className="flex-1 text-xs text-slate-400 line-through truncate">
+                                    {task.text}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setGTasks((prev) => prev.filter((t) => t.id !== task.id))}
+                                    className="text-slate-400 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                                    aria-label="Delete task"
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 6. Keyboard Shortcuts & Input Tools Panel (Rendered independently outside the drawer panel) */}
+
+                    {/* 7. BETA APP LAUNCHER PANEL (Exact match to Beta Ecosystem screenshot) */}
+                    {activeTab === 'beta' && (
+                      <div className="flex-1 flex flex-col h-full bg-white dark:bg-[#0c121e] text-left font-sans select-none overflow-hidden">
+                        {/* Header: BETA Logo + Edit Button + Close */}
+                        <div className="flex items-center justify-between h-10 px-4 border-b border-[#dbe3eb] dark:border-white/10 shrink-0">
+                          <div className="flex items-center gap-1.5">
+                            <h2 id="launcher-title" className="launcher-brand-title text-[28px] leading-none text-[#004aad] dark:text-[#38bdf8] tracking-wider select-none" style={{ fontFamily: '"Saira Stencil One", Anton, sans-serif' }}>
+                              BETA
+                            </h2>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setIsEditingBeta(!isEditingBeta)}
+                              className={`flex items-center gap-1 px-3 py-1 rounded-lg border text-[11px] font-medium shadow-2xs transition-all cursor-pointer ${isEditingBeta
+                                ? 'border-emerald-500 bg-emerald-50/80 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-600'
+                                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50'
+                                }`}
+                            >
+                              {isEditingBeta ? (
+                                <>
+                                  <Check size={12} className="stroke-[1.8] text-emerald-600 dark:text-emerald-400" />
+                                  <span className="font-semibold text-[#00875a] dark:text-[#00c781]">Done</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Edit3 size={11} />
+                                  <span>Edit</span>
+                                </>
+                              )}
+                            </button>
+                            <button
+                              onClick={() => {
+                                setIsEditingBeta(false);
+                                setActiveTab(null);
+                              }}
+                              className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors cursor-pointer"
+                            >
+                              <X size={15} />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto px-3.5 py-2.5 space-y-3 custom-scrollbar flex flex-col justify-between">
+                          <div className="space-y-3">
+                            {/* Favorites / Recent Card Container */}
+                            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3 bg-white dark:bg-slate-900/40 shadow-xs space-y-2.5">
+                              {/* Tabs: FAVORITES | RECENT with underline indicator */}
+                              <div className="flex items-center justify-between border-b border-slate-200/60 dark:border-slate-800/60 pb-1.5">
+                                <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider">
+                                  <button
+                                    type="button"
+                                    onClick={() => setBetaSubTab('favorites')}
+                                    className={`transition-all cursor-pointer pb-1 ${betaSubTab === 'favorites'
+                                      ? 'text-[#00875a] border-b-2 border-[#00875a] font-semibold'
+                                      : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 border-b-2 border-transparent'
+                                      }`}
+                                  >
+                                    FAVORITES
+                                  </button>
+                                  <span className="text-slate-300 dark:text-slate-700 font-normal pb-1">|</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setBetaSubTab('recent')}
+                                    className={`transition-all cursor-pointer pb-1 ${betaSubTab === 'recent'
+                                      ? 'text-[#00875a] border-b-2 border-[#00875a] font-semibold'
+                                      : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 border-b-2 border-transparent'
+                                      }`}
+                                  >
+                                    RECENT
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* Top Content: FAVORITES vs RECENT */}
+                              {betaSubTab === 'favorites' ? (
+                                <div className="grid grid-cols-3 gap-y-3 gap-x-2 pt-0.5 text-center">
+                                  {/* Cliks */}
+                                  {favoriteAppIds.includes('cliks') && (
+                                    <div className={`relative flex flex-col items-center gap-1 group ${isEditingBeta ? 'animate-jiggle' : ''}`}>
+                                      {isEditingBeta && (
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleFavorite('cliks')}
+                                          className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#ef4444] text-white flex items-center justify-center shadow-md z-20 hover:scale-110 cursor-pointer animate-in zoom-in-75 duration-150"
+                                          title="Remove from favorites"
+                                        >
+                                          <X size={12} className="stroke-[1.8]" />
+                                        </button>
+                                      )}
+                                      <a
+                                        href={isEditingBeta ? undefined : "https://cliks.beta-softnet.com/"}
+                                        target={isEditingBeta ? undefined : "_blank"}
+                                        rel="noopener noreferrer"
+                                        onClick={() => !isEditingBeta && handleAppLaunch({ id: 'cliks', name: 'Cliks', url: 'https://cliks.beta-softnet.com/', icon: 'cliks', bg: 'bg-[#00875a]/10', color: 'text-[#00875a]' })}
+                                        className="flex flex-col items-center gap-1 cursor-pointer w-full"
+                                      >
+                                        <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 flex items-center justify-center transition-all group-hover:scale-105 shadow-2xs overflow-hidden p-1.5">
+                                          <img src="/tools/cliks.png" alt="Cliks" className="w-full h-full object-contain" />
+                                        </div>
+                                        <span className="launcher-mini-name text-[11px] font-bold text-slate-900 dark:text-slate-100 px-0.5">Cliks</span>
+                                      </a>
+                                    </div>
+                                  )}
+
+                                  {/* BNXmail */}
+                                  {favoriteAppIds.includes('bnxmail') && (
+                                    <div className={`relative flex flex-col items-center gap-1 group ${isEditingBeta ? 'animate-jiggle-reverse' : ''}`}>
+                                      {isEditingBeta && (
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleFavorite('bnxmail')}
+                                          className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#ef4444] text-white flex items-center justify-center shadow-md z-20 hover:scale-110 cursor-pointer animate-in zoom-in-75 duration-150"
+                                          title="Remove from favorites"
+                                        >
+                                          <X size={12} className="stroke-[1.8]" />
+                                        </button>
+                                      )}
+                                      <a
+                                        href={isEditingBeta ? undefined : "https://www.bnxmail.com/login"}
+                                        target={isEditingBeta ? undefined : "_blank"}
+                                        rel="noopener noreferrer"
+                                        onClick={() => !isEditingBeta && handleAppLaunch({ id: 'bnxmail', name: 'BNXmail', url: 'https://www.bnxmail.com/login', icon: 'bnxmail', bg: 'bg-sky-500/10', color: 'text-[#0052cc]' })}
+                                        className="flex flex-col items-center gap-1 cursor-pointer w-full"
+                                      >
+                                        <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 flex items-center justify-center transition-all group-hover:scale-105 shadow-2xs overflow-hidden p-1.5">
+                                          <img src="/tools/bnxmail.png" alt="BNXmail" className="w-full h-full object-contain" />
+                                        </div>
+                                        <span className="launcher-mini-name text-[11px] font-bold text-slate-900 dark:text-slate-100 px-0.5">BNXmail</span>
+                                      </a>
+                                    </div>
+                                  )}
+
+                                  {/* Bit-Tool */}
+                                  {favoriteAppIds.includes('bit-tool') && (
+                                    <div className={`relative flex flex-col items-center gap-1 group ${isEditingBeta ? 'animate-jiggle' : ''}`}>
+                                      {isEditingBeta && (
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleFavorite('bit-tool')}
+                                          className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#ef4444] text-white flex items-center justify-center shadow-md z-20 hover:scale-110 cursor-pointer animate-in zoom-in-75 duration-150"
+                                          title="Remove from favorites"
+                                        >
+                                          <X size={12} className="stroke-[1.8]" />
+                                        </button>
+                                      )}
+                                      <a
+                                        href={isEditingBeta ? undefined : "https://bit-tool.com/"}
+                                        target={isEditingBeta ? undefined : "_blank"}
+                                        rel="noopener noreferrer"
+                                        onClick={() => !isEditingBeta && handleAppLaunch({ id: 'bit-tool', name: 'Bit-Tool', url: 'https://bit-tool.com/', icon: 'sliders', bg: 'bg-blue-500/10', color: 'text-[#0052cc]' })}
+                                        className="flex flex-col items-center gap-1 cursor-pointer w-full"
+                                      >
+                                        <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 flex items-center justify-center transition-all group-hover:scale-105 shadow-2xs overflow-hidden p-1.5">
+                                          <img src="/tools/bit-tool.png" alt="Bit-Tool" className="w-full h-full object-contain" />
+                                        </div>
+                                        <span className="launcher-mini-name text-[11px] font-bold text-slate-900 dark:text-slate-100 px-0.5">Bit-Tool</span>
+                                      </a>
+                                    </div>
+                                  )}
+
+                                  {/* B2Auth */}
+                                  {favoriteAppIds.includes('b2auth') && (
+                                    <div className={`relative flex flex-col items-center gap-1 group ${isEditingBeta ? 'animate-jiggle-reverse' : ''}`}>
+                                      {isEditingBeta && (
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleFavorite('b2auth')}
+                                          className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#ef4444] text-white flex items-center justify-center shadow-md z-20 hover:scale-110 cursor-pointer animate-in zoom-in-75 duration-150"
+                                          title="Remove from favorites"
+                                        >
+                                          <X size={12} className="stroke-[1.8]" />
+                                        </button>
+                                      )}
+                                      <a
+                                        href={isEditingBeta ? undefined : "https://www.b2auth.com/"}
+                                        target={isEditingBeta ? undefined : "_blank"}
+                                        rel="noopener noreferrer"
+                                        onClick={() => !isEditingBeta && handleAppLaunch({ id: 'b2auth', name: 'B2Auth', url: 'https://www.b2auth.com/', icon: 'b2auth', bg: 'bg-slate-100', color: 'text-slate-700' })}
+                                        className="flex flex-col items-center gap-1 cursor-pointer w-full"
+                                      >
+                                        <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 flex items-center justify-center transition-all group-hover:scale-105 shadow-2xs overflow-hidden p-1.5">
+                                          <img src="/tools/b2auth.png" alt="B2Auth" className="w-full h-full object-contain" />
+                                        </div>
+                                        <span className="launcher-mini-name text-[11px] font-bold text-slate-900 dark:text-slate-100 px-0.5">B2Auth</span>
+                                      </a>
+                                    </div>
+                                  )}
                                 </div>
                               ) : (
-                                <div className="grid grid-cols-3 gap-y-3 gap-x-2 text-center">
-                                  {recentApps.map((app) => (
-                                    <a
-                                      key={app.id}
-                                      href={app.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      onClick={() => setActiveTab(null)}
-                                      className="flex flex-col items-center gap-1 group cursor-pointer"
-                                    >
-                                      <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 flex items-center justify-center transition-all group-hover:scale-105 shadow-2xs overflow-hidden p-1.5">
-                                        {app.id === 'bit-tool' ? (
-                                          <img src="/tools/bit-tool.png" alt="Bit-Tool" className="w-full h-full object-contain" />
-                                        ) : app.id === 'cliks' ? (
-                                          <img src="/tools/cliks.png" alt="Cliks" className="w-full h-full object-contain" />
-                                        ) : app.id === 'cliks-bus' ? (
-                                          <img src="/tools/cliks-business.png" alt="CliksBusiness" className="w-full h-full object-contain" />
-                                        ) : app.id === 'bnxmail' ? (
-                                          <img src="/tools/bnxmail.png" alt="BNXmail" className="w-full h-full object-contain" />
-                                        ) : (
-                                          <img src="/tools/b2auth.png" alt="B2Auth" className="w-full h-full object-contain" />
-                                        )}
-                                      </div>
-                                      <span className="launcher-mini-name text-[11px] font-bold text-slate-900 dark:text-slate-100 px-0.5">
-                                        {app.name}
-                                      </span>
-                                    </a>
-                                  ))}
+                                /* RECENT Apps view - Exactly matching the screenshot */
+                                <div className="pt-0.5">
+                                  {recentApps.length === 0 ? (
+                                    <div className="py-4 text-center text-[11px] text-slate-400">
+                                      No recent applications
+                                    </div>
+                                  ) : (
+                                    <div className="grid grid-cols-3 gap-y-3 gap-x-2 text-center">
+                                      {recentApps.map((app) => (
+                                        <a
+                                          key={app.id}
+                                          href={app.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          onClick={() => setActiveTab(null)}
+                                          className="flex flex-col items-center gap-1 group cursor-pointer"
+                                        >
+                                          <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 flex items-center justify-center transition-all group-hover:scale-105 shadow-2xs overflow-hidden p-1.5">
+                                            {app.id === 'bit-tool' ? (
+                                              <img src="/tools/bit-tool.png" alt="Bit-Tool" className="w-full h-full object-contain" />
+                                            ) : app.id === 'cliks' ? (
+                                              <img src="/tools/cliks.png" alt="Cliks" className="w-full h-full object-contain" />
+                                            ) : app.id === 'cliks-bus' ? (
+                                              <img src="/tools/cliks-business.png" alt="CliksBusiness" className="w-full h-full object-contain" />
+                                            ) : app.id === 'bnxmail' ? (
+                                              <img src="/tools/bnxmail.png" alt="BNXmail" className="w-full h-full object-contain" />
+                                            ) : (
+                                              <img src="/tools/b2auth.png" alt="B2Auth" className="w-full h-full object-contain" />
+                                            )}
+                                          </div>
+                                          <span className="launcher-mini-name text-[11px] font-bold text-slate-900 dark:text-slate-100 px-0.5">
+                                            {app.name}
+                                          </span>
+                                        </a>
+                                      ))}
+                                    </div>
+                                  )}
                                 </div>
                               )}
                             </div>
-                          )}
-                        </div>
 
-                        {/* BASE Section (Exact match to PUBLIC screenshot) */}
-                        {/* BASE Section (Exact match to all 3 screenshots: BASE, PUBLIC, and BUSINESS) */}
-                        <div className="space-y-3 pt-1">
-                          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider">
-                            <span
-                              onClick={() => setBaseFilter('all')}
-                              className="text-[#0a1120] dark:text-slate-100 font-semibold tracking-wide text-xs cursor-pointer select-none"
-                              title="Show all BASE apps"
-                            >
-                              BASE
-                            </span>
-                            <div className="flex items-center gap-2.5">
-                              <button
-                                type="button"
-                                onClick={() => setBaseFilter(prev => prev === 'public' ? 'all' : 'public')}
-                                className={`cursor-pointer transition-all pb-1 text-[11px] ${baseFilter === 'public'
-                                    ? 'text-[#00875a] dark:text-[#00c781] border-b-2 border-[#00875a] font-semibold'
-                                    : 'text-[#94a3b8] hover:text-slate-600 font-semibold border-b-2 border-transparent'
-                                  }`}
-                              >
-                                PUBLIC
-                              </button>
-                              <span className="text-[#cbd5e1] dark:text-slate-700 font-normal pb-1">|</span>
-                              <button
-                                type="button"
-                                onClick={() => setBaseFilter(prev => prev === 'business' ? 'all' : 'business')}
-                                className={`cursor-pointer transition-all pb-1 text-[11px] ${baseFilter === 'business'
-                                    ? 'text-[#00875a] dark:text-[#00c781] border-b-2 border-[#00875a] font-semibold'
-                                    : 'text-[#94a3b8] hover:text-slate-600 font-semibold border-b-2 border-transparent'
-                                  }`}
-                              >
-                                BUSINESS
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Base Apps Grid: When baseFilter is 'all', show Row 1 (4 apps) + Row 2 (CliksBusiness) exactly matching screenshot */}
-                          {baseFilter === 'business' ? (
-                            <div className="grid grid-cols-4 gap-2.5 text-center">
-                              {/* Cliks Business */}
-                              <div className="relative group">
-                                <div className="base-app-tooltip absolute -top-8 left-1/2 z-30 px-2.5 py-1 bg-[#10172a] text-white text-[11px] font-bold rounded-lg shadow-lg whitespace-nowrap">
-                                  CliksBusiness
-                                </div>
-                                <a
-                                  href="https://www.cliksbusiness.com/"
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={() => handleAppLaunch({ id: 'cliks-bus', name: 'CliksBusiness', url: 'https://www.cliksbusiness.com/', icon: 'cliks', bg: 'bg-[#00875a]/10', color: 'text-[#00875a]' })}
-                                  className="p-2.5 rounded-[18px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex flex-col items-center justify-center gap-1.5 hover:shadow-xs transition-all group hover:scale-[1.03] cursor-pointer"
+                            {/* BASE Section (Exact match to PUBLIC screenshot) */}
+                            {/* BASE Section (Exact match to all 3 screenshots: BASE, PUBLIC, and BUSINESS) */}
+                            <div className="space-y-3 pt-1">
+                              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider">
+                                <span
+                                  onClick={() => setBaseFilter('all')}
+                                  className="text-[#0a1120] dark:text-slate-100 font-semibold tracking-wide text-xs cursor-pointer select-none"
+                                  title="Show all BASE apps"
                                 >
-                                  <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden p-1">
-                                    <img src="/tools/cliks-business.png" alt="CliksBusiness" className="w-full h-full object-contain" />
-                                  </div>
-                                  <span className="launcher-mini-name text-[10px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tracking-tighter px-0.5">CliksBus...</span>
-                                </a>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="space-y-2.5">
-                              {/* Row 1: Cliks, BNXmail, Bit-Tool, B2Auth */}
-                              <div className="grid grid-cols-4 gap-2.5 text-center">
-                                {/* Cliks */}
-                                <div className={`relative group ${isEditingBeta ? 'animate-jiggle' : ''}`}>
-                                  <div className="base-app-tooltip absolute -top-8 left-1/2 z-30 px-2.5 py-1 bg-[#10172a] text-white text-[11px] font-bold rounded-lg shadow-lg whitespace-nowrap">
-                                    Cliks
-                                  </div>
-                                  {isEditingBeta && (
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleFavorite('cliks')}
-                                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center z-20 hover:scale-110 cursor-pointer transition-transform"
-                                      title={favoriteAppIds.includes('cliks') ? "Remove from Favorites" : "Add to Favorites"}
-                                    >
-                                      <span className="text-[#f59e0b] text-xs leading-none select-none">★</span>
-                                    </button>
-                                  )}
-                                  <a
-                                    href={isEditingBeta ? undefined : "https://cliks.beta-softnet.com/"}
-                                    target={isEditingBeta ? undefined : "_blank"}
-                                    rel="noopener noreferrer"
-                                    onClick={() => !isEditingBeta && handleAppLaunch({ id: 'cliks', name: 'Cliks', url: 'https://cliks.beta-softnet.com/', icon: 'cliks', bg: 'bg-[#00875a]/10', color: 'text-[#00875a]' })}
-                                    className="p-2.5 rounded-[18px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex flex-col items-center justify-center gap-1.5 hover:shadow-xs transition-all group hover:scale-[1.03] cursor-pointer w-full"
+                                  BASE
+                                </span>
+                                <div className="flex items-center gap-2.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setBaseFilter(prev => prev === 'public' ? 'all' : 'public')}
+                                    className={`cursor-pointer transition-all pb-1 text-[11px] ${baseFilter === 'public'
+                                      ? 'text-[#00875a] dark:text-[#00c781] border-b-2 border-[#00875a] font-semibold'
+                                      : 'text-[#94a3b8] hover:text-slate-600 font-semibold border-b-2 border-transparent'
+                                      }`}
                                   >
-                                    <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden p-1">
-                                      <img src="/tools/cliks.png" alt="Cliks" className="w-full h-full object-contain" />
-                                    </div>
-                                    <span className="launcher-mini-name text-[10.5px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tracking-tight">Cliks</span>
-                                  </a>
-                                </div>
-
-                                {/* BNXmail */}
-                                <div className={`relative group ${isEditingBeta ? 'animate-jiggle-reverse' : ''}`}>
-                                  <div className="base-app-tooltip absolute -top-8 left-1/2 z-30 px-2.5 py-1 bg-[#10172a] text-white text-[11px] font-bold rounded-lg shadow-lg whitespace-nowrap">
-                                    BNXmail
-                                  </div>
-                                  {isEditingBeta && (
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleFavorite('bnxmail')}
-                                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center z-20 hover:scale-110 cursor-pointer transition-transform"
-                                      title={favoriteAppIds.includes('bnxmail') ? "Remove from Favorites" : "Add to Favorites"}
-                                    >
-                                      <span className="text-[#f59e0b] text-xs leading-none select-none">★</span>
-                                    </button>
-                                  )}
-                                  <a
-                                    href={isEditingBeta ? undefined : "https://www.bnxmail.com/login"}
-                                    target={isEditingBeta ? undefined : "_blank"}
-                                    rel="noopener noreferrer"
-                                    onClick={() => !isEditingBeta && handleAppLaunch({ id: 'bnxmail', name: 'BNXmail', url: 'https://www.bnxmail.com/login', icon: 'bnxmail', bg: 'bg-sky-500/10', color: 'text-[#0052cc]' })}
-                                    className="p-2.5 rounded-[18px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex flex-col items-center justify-center gap-1.5 hover:shadow-xs transition-all group hover:scale-[1.03] cursor-pointer w-full"
+                                    PUBLIC
+                                  </button>
+                                  <span className="text-[#cbd5e1] dark:text-slate-700 font-normal pb-1">|</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setBaseFilter(prev => prev === 'business' ? 'all' : 'business')}
+                                    className={`cursor-pointer transition-all pb-1 text-[11px] ${baseFilter === 'business'
+                                      ? 'text-[#00875a] dark:text-[#00c781] border-b-2 border-[#00875a] font-semibold'
+                                      : 'text-[#94a3b8] hover:text-slate-600 font-semibold border-b-2 border-transparent'
+                                      }`}
                                   >
-                                    <div className="w-9 h-9 rounded-full bg-sky-50 dark:bg-sky-950/40 flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden p-1">
-                                      <img src="/tools/bnxmail.png" alt="BNXmail" className="w-full h-full object-contain" />
-                                    </div>
-                                    <span className="launcher-mini-name text-[10px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tracking-tight">BNXmail</span>
-                                  </a>
-                                </div>
-
-                                {/* Bit-Tool */}
-                                <div className={`relative group ${isEditingBeta ? 'animate-jiggle' : ''}`}>
-                                  <div className="base-app-tooltip absolute -top-8 left-1/2 z-30 px-2.5 py-1 bg-[#10172a] text-white text-[11px] font-bold rounded-lg shadow-lg whitespace-nowrap">
-                                    Bit-Tool
-                                  </div>
-                                  {isEditingBeta && (
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleFavorite('bit-tool')}
-                                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center z-20 hover:scale-110 cursor-pointer transition-transform"
-                                      title={favoriteAppIds.includes('bit-tool') ? "Remove from Favorites" : "Add to Favorites"}
-                                    >
-                                      <span className="text-[#f59e0b] text-xs leading-none select-none">★</span>
-                                    </button>
-                                  )}
-                                  <a
-                                    href={isEditingBeta ? undefined : "https://bit-tool.com/"}
-                                    target={isEditingBeta ? undefined : "_blank"}
-                                    rel="noopener noreferrer"
-                                    onClick={() => !isEditingBeta && handleAppLaunch({ id: 'bit-tool', name: 'Bit-Tool', url: 'https://bit-tool.com/', icon: 'sliders', bg: 'bg-blue-500/10', color: 'text-[#0052cc]' })}
-                                    className="p-2.5 rounded-[18px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex flex-col items-center justify-center gap-1.5 hover:shadow-xs transition-all group hover:scale-[1.03] cursor-pointer w-full"
-                                  >
-                                    <div className="w-9 h-9 rounded-full bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden p-1">
-                                      <img src="/tools/bit-tool.png" alt="Bit-Tool" className="w-full h-full object-contain" />
-                                    </div>
-                                    <span className="launcher-mini-name text-[10.5px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tracking-tight">Bit-Tool</span>
-                                  </a>
-                                </div>
-
-                                {/* B2Auth */}
-                                <div className={`relative group ${isEditingBeta ? 'animate-jiggle-reverse' : ''}`}>
-                                  <div className="base-app-tooltip absolute -top-8 left-1/2 z-30 px-2.5 py-1 bg-[#10172a] text-white text-[11px] font-bold rounded-lg shadow-lg whitespace-nowrap">
-                                    B2Auth
-                                  </div>
-                                  {isEditingBeta && (
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleFavorite('b2auth')}
-                                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center z-20 hover:scale-110 cursor-pointer transition-transform"
-                                      title={favoriteAppIds.includes('b2auth') ? "Remove from Favorites" : "Add to Favorites"}
-                                    >
-                                      <span className="text-[#f59e0b] text-xs leading-none select-none">★</span>
-                                    </button>
-                                  )}
-                                  <a
-                                    href={isEditingBeta ? undefined : "https://www.b2auth.com/"}
-                                    target={isEditingBeta ? undefined : "_blank"}
-                                    rel="noopener noreferrer"
-                                    onClick={() => !isEditingBeta && handleAppLaunch({ id: 'b2auth', name: 'B2Auth', url: 'https://www.b2auth.com/', icon: 'b2auth', bg: 'bg-slate-100', color: 'text-slate-700' })}
-                                    className="p-2.5 rounded-[18px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex flex-col items-center justify-center gap-1.5 hover:shadow-xs transition-all group hover:scale-[1.03] cursor-pointer w-full"
-                                  >
-                                    <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden p-1">
-                                      <img src="/tools/b2auth.png" alt="B2Auth" className="w-full h-full object-contain" />
-                                    </div>
-                                    <span className="launcher-mini-name text-[10.5px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tracking-tight">B2Auth</span>
-                                  </a>
+                                    BUSINESS
+                                  </button>
                                 </div>
                               </div>
 
-                              {/* Row 2: CliksBusiness (Visible when 'all' matching user screenshot) */}
-                              {baseFilter === 'all' && (
+                              {/* Base Apps Grid: When baseFilter is 'all', show Row 1 (4 apps) + Row 2 (CliksBusiness) exactly matching screenshot */}
+                              {baseFilter === 'business' ? (
                                 <div className="grid grid-cols-4 gap-2.5 text-center">
-                                  <div className={`relative group ${isEditingBeta ? 'animate-jiggle' : ''}`}>
+                                  {/* Cliks Business */}
+                                  <div className="relative group">
                                     <div className="base-app-tooltip absolute -top-8 left-1/2 z-30 px-2.5 py-1 bg-[#10172a] text-white text-[11px] font-bold rounded-lg shadow-lg whitespace-nowrap">
                                       CliksBusiness
                                     </div>
-                                    {isEditingBeta && (
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleFavorite('cliks-bus')}
-                                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center z-20 hover:scale-110 cursor-pointer transition-transform"
-                                        title={favoriteAppIds.includes('cliks-bus') ? "Remove from Favorites" : "Add to Favorites"}
-                                      >
-                                        <span className="text-[#f59e0b] text-xs leading-none select-none">★</span>
-                                      </button>
-                                    )}
                                     <a
-                                      href={isEditingBeta ? undefined : "https://www.cliksbusiness.com/"}
-                                      target={isEditingBeta ? undefined : "_blank"}
+                                      href="https://www.cliksbusiness.com/"
+                                      target="_blank"
                                       rel="noopener noreferrer"
-                                      onClick={() => !isEditingBeta && handleAppLaunch({ id: 'cliks-bus', name: 'CliksBusiness', url: 'https://www.cliksbusiness.com/', icon: 'cliks', bg: 'bg-[#00875a]/10', color: 'text-[#00875a]' })}
-                                      className="p-2.5 rounded-[18px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex flex-col items-center justify-center gap-1.5 hover:shadow-xs transition-all group hover:scale-[1.03] cursor-pointer w-full"
+                                      onClick={() => handleAppLaunch({ id: 'cliks-bus', name: 'CliksBusiness', url: 'https://www.cliksbusiness.com/', icon: 'cliks', bg: 'bg-[#00875a]/10', color: 'text-[#00875a]' })}
+                                      className="p-2.5 rounded-[18px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex flex-col items-center justify-center gap-1.5 hover:shadow-xs transition-all group hover:scale-[1.03] cursor-pointer"
                                     >
                                       <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden p-1">
                                         <img src="/tools/cliks-business.png" alt="CliksBusiness" className="w-full h-full object-contain" />
                                       </div>
-                                      <span className="launcher-mini-name text-[10px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tracking-tighter px-0.5">
-                                        CliksBus...
-                                      </span>
+                                      <span className="launcher-mini-name text-[10px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tracking-tighter px-0.5">CliksBus...</span>
                                     </a>
                                   </div>
                                 </div>
+                              ) : (
+                                <div className="space-y-2.5">
+                                  {/* Row 1: Cliks, BNXmail, Bit-Tool, B2Auth */}
+                                  <div className="grid grid-cols-4 gap-2.5 text-center">
+                                    {/* Cliks */}
+                                    <div className={`relative group ${isEditingBeta ? 'animate-jiggle' : ''}`}>
+                                      <div className="base-app-tooltip absolute -top-8 left-1/2 z-30 px-2.5 py-1 bg-[#10172a] text-white text-[11px] font-bold rounded-lg shadow-lg whitespace-nowrap">
+                                        Cliks
+                                      </div>
+                                      {isEditingBeta && (
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleFavorite('cliks')}
+                                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center z-20 hover:scale-110 cursor-pointer transition-transform"
+                                          title={favoriteAppIds.includes('cliks') ? "Remove from Favorites" : "Add to Favorites"}
+                                        >
+                                          <span className="text-[#f59e0b] text-xs leading-none select-none">★</span>
+                                        </button>
+                                      )}
+                                      <a
+                                        href={isEditingBeta ? undefined : "https://cliks.beta-softnet.com/"}
+                                        target={isEditingBeta ? undefined : "_blank"}
+                                        rel="noopener noreferrer"
+                                        onClick={() => !isEditingBeta && handleAppLaunch({ id: 'cliks', name: 'Cliks', url: 'https://cliks.beta-softnet.com/', icon: 'cliks', bg: 'bg-[#00875a]/10', color: 'text-[#00875a]' })}
+                                        className="p-2.5 rounded-[18px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex flex-col items-center justify-center gap-1.5 hover:shadow-xs transition-all group hover:scale-[1.03] cursor-pointer w-full"
+                                      >
+                                        <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden p-1">
+                                          <img src="/tools/cliks.png" alt="Cliks" className="w-full h-full object-contain" />
+                                        </div>
+                                        <span className="launcher-mini-name text-[10.5px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tracking-tight">Cliks</span>
+                                      </a>
+                                    </div>
+
+                                    {/* BNXmail */}
+                                    <div className={`relative group ${isEditingBeta ? 'animate-jiggle-reverse' : ''}`}>
+                                      <div className="base-app-tooltip absolute -top-8 left-1/2 z-30 px-2.5 py-1 bg-[#10172a] text-white text-[11px] font-bold rounded-lg shadow-lg whitespace-nowrap">
+                                        BNXmail
+                                      </div>
+                                      {isEditingBeta && (
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleFavorite('bnxmail')}
+                                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center z-20 hover:scale-110 cursor-pointer transition-transform"
+                                          title={favoriteAppIds.includes('bnxmail') ? "Remove from Favorites" : "Add to Favorites"}
+                                        >
+                                          <span className="text-[#f59e0b] text-xs leading-none select-none">★</span>
+                                        </button>
+                                      )}
+                                      <a
+                                        href={isEditingBeta ? undefined : "https://www.bnxmail.com/login"}
+                                        target={isEditingBeta ? undefined : "_blank"}
+                                        rel="noopener noreferrer"
+                                        onClick={() => !isEditingBeta && handleAppLaunch({ id: 'bnxmail', name: 'BNXmail', url: 'https://www.bnxmail.com/login', icon: 'bnxmail', bg: 'bg-sky-500/10', color: 'text-[#0052cc]' })}
+                                        className="p-2.5 rounded-[18px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex flex-col items-center justify-center gap-1.5 hover:shadow-xs transition-all group hover:scale-[1.03] cursor-pointer w-full"
+                                      >
+                                        <div className="w-9 h-9 rounded-full bg-sky-50 dark:bg-sky-950/40 flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden p-1">
+                                          <img src="/tools/bnxmail.png" alt="BNXmail" className="w-full h-full object-contain" />
+                                        </div>
+                                        <span className="launcher-mini-name text-[10px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tracking-tight">BNXmail</span>
+                                      </a>
+                                    </div>
+
+                                    {/* Bit-Tool */}
+                                    <div className={`relative group ${isEditingBeta ? 'animate-jiggle' : ''}`}>
+                                      <div className="base-app-tooltip absolute -top-8 left-1/2 z-30 px-2.5 py-1 bg-[#10172a] text-white text-[11px] font-bold rounded-lg shadow-lg whitespace-nowrap">
+                                        Bit-Tool
+                                      </div>
+                                      {isEditingBeta && (
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleFavorite('bit-tool')}
+                                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center z-20 hover:scale-110 cursor-pointer transition-transform"
+                                          title={favoriteAppIds.includes('bit-tool') ? "Remove from Favorites" : "Add to Favorites"}
+                                        >
+                                          <span className="text-[#f59e0b] text-xs leading-none select-none">★</span>
+                                        </button>
+                                      )}
+                                      <a
+                                        href={isEditingBeta ? undefined : "https://bit-tool.com/"}
+                                        target={isEditingBeta ? undefined : "_blank"}
+                                        rel="noopener noreferrer"
+                                        onClick={() => !isEditingBeta && handleAppLaunch({ id: 'bit-tool', name: 'Bit-Tool', url: 'https://bit-tool.com/', icon: 'sliders', bg: 'bg-blue-500/10', color: 'text-[#0052cc]' })}
+                                        className="p-2.5 rounded-[18px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex flex-col items-center justify-center gap-1.5 hover:shadow-xs transition-all group hover:scale-[1.03] cursor-pointer w-full"
+                                      >
+                                        <div className="w-9 h-9 rounded-full bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden p-1">
+                                          <img src="/tools/bit-tool.png" alt="Bit-Tool" className="w-full h-full object-contain" />
+                                        </div>
+                                        <span className="launcher-mini-name text-[10.5px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tracking-tight">Bit-Tool</span>
+                                      </a>
+                                    </div>
+
+                                    {/* B2Auth */}
+                                    <div className={`relative group ${isEditingBeta ? 'animate-jiggle-reverse' : ''}`}>
+                                      <div className="base-app-tooltip absolute -top-8 left-1/2 z-30 px-2.5 py-1 bg-[#10172a] text-white text-[11px] font-bold rounded-lg shadow-lg whitespace-nowrap">
+                                        B2Auth
+                                      </div>
+                                      {isEditingBeta && (
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleFavorite('b2auth')}
+                                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center z-20 hover:scale-110 cursor-pointer transition-transform"
+                                          title={favoriteAppIds.includes('b2auth') ? "Remove from Favorites" : "Add to Favorites"}
+                                        >
+                                          <span className="text-[#f59e0b] text-xs leading-none select-none">★</span>
+                                        </button>
+                                      )}
+                                      <a
+                                        href={isEditingBeta ? undefined : "https://www.b2auth.com/"}
+                                        target={isEditingBeta ? undefined : "_blank"}
+                                        rel="noopener noreferrer"
+                                        onClick={() => !isEditingBeta && handleAppLaunch({ id: 'b2auth', name: 'B2Auth', url: 'https://www.b2auth.com/', icon: 'b2auth', bg: 'bg-slate-100', color: 'text-slate-700' })}
+                                        className="p-2.5 rounded-[18px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex flex-col items-center justify-center gap-1.5 hover:shadow-xs transition-all group hover:scale-[1.03] cursor-pointer w-full"
+                                      >
+                                        <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden p-1">
+                                          <img src="/tools/b2auth.png" alt="B2Auth" className="w-full h-full object-contain" />
+                                        </div>
+                                        <span className="launcher-mini-name text-[10.5px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tracking-tight">B2Auth</span>
+                                      </a>
+                                    </div>
+                                  </div>
+
+                                  {/* Row 2: CliksBusiness (Visible when 'all' matching user screenshot) */}
+                                  {baseFilter === 'all' && (
+                                    <div className="grid grid-cols-4 gap-2.5 text-center">
+                                      <div className={`relative group ${isEditingBeta ? 'animate-jiggle' : ''}`}>
+                                        <div className="base-app-tooltip absolute -top-8 left-1/2 z-30 px-2.5 py-1 bg-[#10172a] text-white text-[11px] font-bold rounded-lg shadow-lg whitespace-nowrap">
+                                          CliksBusiness
+                                        </div>
+                                        {isEditingBeta && (
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleFavorite('cliks-bus')}
+                                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center z-20 hover:scale-110 cursor-pointer transition-transform"
+                                            title={favoriteAppIds.includes('cliks-bus') ? "Remove from Favorites" : "Add to Favorites"}
+                                          >
+                                            <span className="text-[#f59e0b] text-xs leading-none select-none">★</span>
+                                          </button>
+                                        )}
+                                        <a
+                                          href={isEditingBeta ? undefined : "https://www.cliksbusiness.com/"}
+                                          target={isEditingBeta ? undefined : "_blank"}
+                                          rel="noopener noreferrer"
+                                          onClick={() => !isEditingBeta && handleAppLaunch({ id: 'cliks-bus', name: 'CliksBusiness', url: 'https://www.cliksbusiness.com/', icon: 'cliks', bg: 'bg-[#00875a]/10', color: 'text-[#00875a]' })}
+                                          className="p-2.5 rounded-[18px] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex flex-col items-center justify-center gap-1.5 hover:shadow-xs transition-all group hover:scale-[1.03] cursor-pointer w-full"
+                                        >
+                                          <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden p-1">
+                                            <img src="/tools/cliks-business.png" alt="CliksBusiness" className="w-full h-full object-contain" />
+                                          </div>
+                                          <span className="launcher-mini-name text-[10px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tracking-tighter px-0.5">
+                                            CliksBus...
+                                          </span>
+                                        </a>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
                               )}
                             </div>
-                          )}
-                        </div>
-                      </div>
+                          </div>
 
-                      {/* Coming Soon Beta Labs Card - Centered with rolling spinning star */}
-                      <div className="relative pt-6 pb-2 my-auto">
-                        {/* Rolling/Spinning 4-pointed Ninja Star Sparkle Icon Badge */}
-                        <div className="absolute top-2 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white dark:bg-slate-800 border border-purple-200/90 dark:border-purple-800/60 shadow-xs flex items-center justify-center text-purple-600 z-10">
-                          <div className="animate-spin" style={{ animationDuration: '4s' }}>
-                            <svg
-                              className="launcher-labs-sparkles-icon text-[#7c3aed] dark:text-[#a855f7]"
-                              width="12"
-                              height="12"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2.2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M12 2C12 7.5 7.5 12 2 12C7.5 12 12 16.5 12 22C12 16.5 16.5 12 22 12C16.5 12 12 7.5 12 2Z" />
-                              <circle cx="5" cy="5" r="1.5" fill="currentColor" stroke="none" />
-                              <line x1="19" y1="17" x2="19" y2="21" strokeWidth="2.2" />
-                              <line x1="17" y1="19" x2="21" y2="19" strokeWidth="2.2" />
-                            </svg>
+                          {/* Coming Soon Beta Labs Card - Centered with rolling spinning star */}
+                          <div className="relative pt-6 pb-2 my-auto">
+                            {/* Rolling/Spinning 4-pointed Ninja Star Sparkle Icon Badge */}
+                            <div className="absolute top-2 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white dark:bg-slate-800 border border-purple-200/90 dark:border-purple-800/60 shadow-xs flex items-center justify-center text-purple-600 z-10">
+                              <div className="animate-spin" style={{ animationDuration: '4s' }}>
+                                <svg
+                                  className="launcher-labs-sparkles-icon text-[#7c3aed] dark:text-[#a855f7]"
+                                  width="12"
+                                  height="12"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2.2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <path d="M12 2C12 7.5 7.5 12 2 12C7.5 12 12 16.5 12 22C12 16.5 16.5 12 22 12C16.5 12 12 7.5 12 2Z" />
+                                  <circle cx="5" cy="5" r="1.5" fill="currentColor" stroke="none" />
+                                  <line x1="19" y1="17" x2="19" y2="21" strokeWidth="2.2" />
+                                  <line x1="17" y1="19" x2="21" y2="19" strokeWidth="2.2" />
+                                </svg>
+                              </div>
+                            </div>
+
+                            {/* Coming Soon Card Body */}
+                            <div className="rounded-[24px] border border-[#e0e7ff]/80 dark:border-purple-900/40 p-4 pt-6 text-center bg-white dark:bg-[#0c121e] flex flex-col items-center shadow-2xs">
+                              <div>
+                                <span className="px-3.5 py-1 rounded-full bg-[#f3e8ff] dark:bg-purple-950/60 text-[#8b5cf6] dark:text-purple-300 text-[10px] font-black uppercase tracking-wider inline-block font-sans">
+                                  BETA LABS RELEASE
+                                </span>
+                              </div>
+                              <h3 className="launcher-labs-title">
+                                COMING SOON
+                              </h3>
+                              <p className="launcher-labs-description">
+                                Building the next generation of Beta applications.
+                              </p>
+                            </div>
                           </div>
                         </div>
 
-                        {/* Coming Soon Card Body */}
-                        <div className="rounded-[24px] border border-[#e0e7ff]/80 dark:border-purple-900/40 p-4 pt-6 text-center bg-white dark:bg-[#0c121e] flex flex-col items-center shadow-2xs">
-                          <div>
-                            <span className="px-3.5 py-1 rounded-full bg-[#f3e8ff] dark:bg-purple-950/60 text-[#8b5cf6] dark:text-purple-300 text-[10px] font-black uppercase tracking-wider inline-block font-sans">
-                              BETA LABS RELEASE
-                            </span>
-                          </div>
-                          <h3 className="launcher-labs-title">
-                            COMING SOON
-                          </h3>
-                          <p className="launcher-labs-description">
-                            Building the next generation of Beta applications.
-                          </p>
+                        {/* Permanently Settled Bottom Footer - Exact match to screenshot */}
+                        <div className="py-3 px-4 bg-slate-50/60 dark:bg-slate-950/40 border-t border-slate-100 dark:border-white/5 shrink-0 text-center select-none">
+                          <span className="text-[10px] font-semibold tracking-widest text-[#94a3b8] dark:text-slate-500 uppercase">
+                            BETA ECOSYSTEM • FUTURE READY
+                          </span>
                         </div>
                       </div>
-                    </div>
-
-                    {/* Permanently Settled Bottom Footer - Exact match to screenshot */}
-                    <div className="py-3 px-4 bg-slate-50/60 dark:bg-slate-950/40 border-t border-slate-100 dark:border-white/5 shrink-0 text-center select-none">
-                      <span className="text-[10px] font-semibold tracking-widest text-[#94a3b8] dark:text-slate-500 uppercase">
-                        BETA ECOSYSTEM • FUTURE READY
-                      </span>
-                    </div>
+                    )}
                   </div>
-                )}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-          {/* Right Sidebar (56px wide) - Beta signature modern utility rail, unified team with B logo on top */}
-          <div className="w-[56px] h-full flex flex-col items-center pt-0 pb-3 overflow-y-auto custom-scrollbar bg-white dark:bg-[#0a0f1d] border-l border-slate-200/80 dark:border-white/10 shrink-0 select-none shadow-xs overscroll-contain">
-            {/* 1. Top Beta "B" Monogram Header Block - Perfectly aligned with subheader h-10 border */}
-            <div className="w-full h-10 flex items-center justify-center shrink-0 border-b border-[#dbe3eb] dark:border-white/10">
-              <button
-                type="button"
-                onClick={() => {
-                  if (isEditingPins) setIsEditingPins(false);
-                  setActiveTab(activeTab === 'beta' ? null : 'beta');
-                }}
-                className="relative group focus:outline-hidden cursor-pointer"
-                title="Beta Ecosystem Apps"
-              >
-                <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all ${
-                    activeTab === 'beta'
-                      ? 'bg-[#004aad]/10 dark:bg-[#004aad]/25 border-2 border-[#004aad] dark:border-[#38bdf8] shadow-xs scale-105'
-                      : 'bg-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60 border border-slate-200/90 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 hover:scale-105 shadow-2xs'
-                  }`}
+            {/* Right Sidebar (56px wide) - Beta signature modern utility rail, unified team with B logo on top */}
+            <div className="w-[56px] h-full flex flex-col items-center pt-0 pb-3 overflow-y-auto custom-scrollbar bg-white dark:bg-[#0a0f1d] border-l border-slate-200/80 dark:border-white/10 shrink-0 select-none shadow-xs overscroll-contain">
+              {/* 1. Top Beta "B" Monogram Header Block - Perfectly aligned with subheader h-10 border */}
+              <div className="w-full h-10 flex items-center justify-center shrink-0 border-b border-[#dbe3eb] dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isEditingPins) setIsEditingPins(false);
+                    setActiveTab(activeTab === 'beta' ? null : 'beta');
+                  }}
+                  className="relative group focus:outline-hidden cursor-pointer"
+                  title="Beta Ecosystem Apps"
                 >
-                  <img
-                    src="/beta-logo.png"
-                    alt="Beta"
-                    className="w-4.5 h-4.5 object-contain select-none pointer-events-none drop-shadow-none contrast-105 brightness-100 mix-blend-multiply dark:mix-blend-normal"
-                  />
-                </div>
-                {!activeTab && (
-                  <div className="absolute right-14 top-1/2 -translate-y-1/2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-medium px-2.5 py-1 rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
-                    Beta Apps Hub
-                  </div>
-                )}
-              </button>
-            </div>
-
-            {/* EDIT PINS Header Label - Only visible when editing pins */}
-            {isEditingPins && (
-              <div className="text-[8.5px] font-semibold tracking-tight text-[#8392a5] dark:text-slate-400 uppercase text-center mt-2 mb-1 whitespace-nowrap select-none font-sans leading-none animate-in fade-in duration-200">
-                EDIT PINS
-              </div>
-            )}
-
-            {/* List of active application icons stacked vertically */}
-            <div className="flex flex-col gap-2 items-center w-full pt-2">
-              {/* All available tools that can be pinned/unpinned */}
-              {[
-                {
-                  id: 'calendar',
-                  label: 'Calendar',
-                  icon: (
-                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="3" y="4" width="18" height="17" rx="3" />
-                      <line x1="16" y1="2" x2="16" y2="6" strokeWidth="2.2" />
-                      <line x1="8" y1="2" x2="8" y2="6" strokeWidth="2.2" />
-                      <line x1="3" y1="9" x2="21" y2="9" strokeWidth="2" />
-                    </svg>
-                  ),
-                  color: 'text-[#e69500] dark:text-[#f59e0b]',
-                  bg: 'bg-[#fffbeb] dark:bg-amber-950/20',
-                  border: 'border-transparent',
-                  activeBg: 'bg-[#f59e0b] text-white',
-                },
-                {
-                  id: 'calc',
-                  label: 'Calculator',
-                  icon: (
-                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="4" y="3" width="16" height="18" rx="3" />
-                      <line x1="8" y1="7" x2="16" y2="7" strokeWidth="2" />
-                      <circle cx="8.5" cy="11.5" r="0.75" fill="currentColor" stroke="none" />
-                      <circle cx="12" cy="11.5" r="0.75" fill="currentColor" stroke="none" />
-                      <circle cx="15.5" cy="11.5" r="0.75" fill="currentColor" stroke="none" />
-                      <circle cx="8.5" cy="14.5" r="0.75" fill="currentColor" stroke="none" />
-                      <circle cx="12" cy="14.5" r="0.75" fill="currentColor" stroke="none" />
-                      <line x1="15.5" y1="13.5" x2="15.5" y2="17.5" strokeWidth="2" />
-                      <circle cx="8.5" cy="17.5" r="0.75" fill="currentColor" stroke="none" />
-                      <circle cx="12" cy="17.5" r="0.75" fill="currentColor" stroke="none" />
-                    </svg>
-                  ),
-                  color: 'text-[#059669] dark:text-[#10b981]',
-                  bg: 'bg-[#ecfdf5] dark:bg-emerald-950/20',
-                  border: 'border-transparent',
-                  activeBg: 'bg-[#10b981] text-white',
-                },
-                {
-                  id: 'contacts',
-                  label: 'Contacts',
-                  icon: (
-                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="4" y="4" width="16" height="16" rx="3" />
-                      <line x1="9" y1="2" x2="9" y2="4.5" strokeWidth="2.2" />
-                      <line x1="15" y1="2" x2="15" y2="4.5" strokeWidth="2.2" />
-                      <circle cx="12" cy="10.5" r="2.2" strokeWidth="2" />
-                      <path d="M7.5 17c0-2.3 2-3.8 4.5-3.8s4.5 1.5 4.5 3.8" strokeWidth="2" />
-                    </svg>
-                  ),
-                  color: 'text-[#2563eb] dark:text-[#3b82f6]',
-                  bg: 'bg-[#eff6ff] dark:bg-blue-950/20',
-                  border: 'border-transparent',
-                  activeBg: 'bg-[#2563eb] text-white',
-                },
-                {
-                  id: 'keyboard',
-                  label: 'Keyboard & Hotkeys',
-                  icon: (
-                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="3" y="6" width="18" height="12" rx="3" />
-                      <circle cx="7" cy="10" r="0.75" fill="currentColor" stroke="none" />
-                      <circle cx="10.5" cy="10" r="0.75" fill="currentColor" stroke="none" />
-                      <circle cx="14" cy="10" r="0.75" fill="currentColor" stroke="none" />
-                      <circle cx="17" cy="10" r="0.75" fill="currentColor" stroke="none" />
-                      <line x1="7" y1="14" x2="17" y2="14" strokeWidth="2" />
-                    </svg>
-                  ),
-                  color: 'text-[#7c3aed] dark:text-[#8b5cf6]',
-                  bg: 'bg-[#f5f3ff] dark:bg-purple-950/20',
-                  border: 'border-transparent',
-                  activeBg: 'bg-[#7c3aed] text-white',
-                },
-                {
-                  id: 'tasks',
-                  label: 'Notes & Tasks',
-                  icon: (
-                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                      <polyline points="14 2 14 8 20 8" />
-                    </svg>
-                  ),
-                  color: 'text-[#db2777] dark:text-[#f43f5e]',
-                  bg: 'bg-[#fdf2f8] dark:bg-pink-950/20',
-                  border: 'border-transparent',
-                  activeBg: 'bg-[#db2777] text-white',
-                },
-                {
-                  id: 'weather',
-                  label: 'Weather',
-                  icon: <CloudSun size={19} className="stroke-[2.2]" />,
-                  color: 'text-teal-600 dark:text-teal-400',
-                  bg: 'bg-[#f0fdfa] dark:bg-teal-950/20',
-                  border: 'border-transparent',
-                  activeBg: 'bg-teal-600 text-white',
-                },
-              ].map((tool) => {
-                const isPinned = pinnedToolIds.includes(tool.id);
-                // When not in edit mode, STRICTLY ONLY show pinned items! Unpinned items are completely hidden!
-                if (!isEditingPins && !isPinned) return null;
-
-                return (
-                  <button
-                    key={tool.id}
-                    type="button"
-                    onClick={() => {
-                      if (isEditingPins) {
-                        togglePin(tool.id);
-                      } else {
-                        setActiveTab(activeTab === tool.id ? null : (tool.id as any));
-                      }
-                    }}
-                    className="relative group focus:outline-hidden cursor-pointer"
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all ${activeTab === 'beta'
+                        ? 'bg-[#004aad]/10 dark:bg-[#004aad]/25 border-2 border-[#004aad] dark:border-[#38bdf8] shadow-xs scale-105'
+                        : 'bg-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60 border border-slate-200/90 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 hover:scale-105 shadow-2xs'
+                      }`}
                   >
-                    <div
-                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${isEditingPins
+                    <img
+                      src="/beta-logo.png"
+                      alt="Beta"
+                      className="w-4.5 h-4.5 object-contain select-none pointer-events-none drop-shadow-none contrast-105 brightness-100 mix-blend-multiply dark:mix-blend-normal"
+                    />
+                  </div>
+                  {!activeTab && (
+                    <div className="absolute right-14 top-1/2 -translate-y-1/2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-medium px-2.5 py-1 rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
+                      Beta Apps Hub
+                    </div>
+                  )}
+                </button>
+              </div>
+
+              {/* EDIT PINS Header Label - Only visible when editing pins */}
+              {isEditingPins && (
+                <div className="text-[8.5px] font-semibold tracking-tight text-[#8392a5] dark:text-slate-400 uppercase text-center mt-2 mb-1 whitespace-nowrap select-none font-sans leading-none animate-in fade-in duration-200">
+                  EDIT PINS
+                </div>
+              )}
+
+              {/* List of active application icons stacked vertically */}
+              <div className="flex flex-col gap-2 items-center w-full pt-2">
+                {/* All available tools that can be pinned/unpinned */}
+                {[
+                  {
+                    id: 'calendar',
+                    label: 'Calendar',
+                    icon: (
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3" y="4" width="18" height="17" rx="3" />
+                        <line x1="16" y1="2" x2="16" y2="6" strokeWidth="2.2" />
+                        <line x1="8" y1="2" x2="8" y2="6" strokeWidth="2.2" />
+                        <line x1="3" y1="9" x2="21" y2="9" strokeWidth="2" />
+                      </svg>
+                    ),
+                    color: 'text-[#e69500] dark:text-[#f59e0b]',
+                    bg: 'bg-[#fffbeb] dark:bg-amber-950/20',
+                    border: 'border-transparent',
+                    activeBg: 'bg-[#f59e0b] text-white',
+                  },
+                  {
+                    id: 'calc',
+                    label: 'Calculator',
+                    icon: (
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="4" y="3" width="16" height="18" rx="3" />
+                        <line x1="8" y1="7" x2="16" y2="7" strokeWidth="2" />
+                        <circle cx="8.5" cy="11.5" r="0.75" fill="currentColor" stroke="none" />
+                        <circle cx="12" cy="11.5" r="0.75" fill="currentColor" stroke="none" />
+                        <circle cx="15.5" cy="11.5" r="0.75" fill="currentColor" stroke="none" />
+                        <circle cx="8.5" cy="14.5" r="0.75" fill="currentColor" stroke="none" />
+                        <circle cx="12" cy="14.5" r="0.75" fill="currentColor" stroke="none" />
+                        <line x1="15.5" y1="13.5" x2="15.5" y2="17.5" strokeWidth="2" />
+                        <circle cx="8.5" cy="17.5" r="0.75" fill="currentColor" stroke="none" />
+                        <circle cx="12" cy="17.5" r="0.75" fill="currentColor" stroke="none" />
+                      </svg>
+                    ),
+                    color: 'text-[#059669] dark:text-[#10b981]',
+                    bg: 'bg-[#ecfdf5] dark:bg-emerald-950/20',
+                    border: 'border-transparent',
+                    activeBg: 'bg-[#10b981] text-white',
+                  },
+                  {
+                    id: 'contacts',
+                    label: 'Contacts',
+                    icon: (
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="4" y="4" width="16" height="16" rx="3" />
+                        <line x1="9" y1="2" x2="9" y2="4.5" strokeWidth="2.2" />
+                        <line x1="15" y1="2" x2="15" y2="4.5" strokeWidth="2.2" />
+                        <circle cx="12" cy="10.5" r="2.2" strokeWidth="2" />
+                        <path d="M7.5 17c0-2.3 2-3.8 4.5-3.8s4.5 1.5 4.5 3.8" strokeWidth="2" />
+                      </svg>
+                    ),
+                    color: 'text-[#2563eb] dark:text-[#3b82f6]',
+                    bg: 'bg-[#eff6ff] dark:bg-blue-950/20',
+                    border: 'border-transparent',
+                    activeBg: 'bg-[#2563eb] text-white',
+                  },
+                  {
+                    id: 'keyboard',
+                    label: 'Keyboard & Hotkeys',
+                    icon: (
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3" y="6" width="18" height="12" rx="3" />
+                        <circle cx="7" cy="10" r="0.75" fill="currentColor" stroke="none" />
+                        <circle cx="10.5" cy="10" r="0.75" fill="currentColor" stroke="none" />
+                        <circle cx="14" cy="10" r="0.75" fill="currentColor" stroke="none" />
+                        <circle cx="17" cy="10" r="0.75" fill="currentColor" stroke="none" />
+                        <line x1="7" y1="14" x2="17" y2="14" strokeWidth="2" />
+                      </svg>
+                    ),
+                    color: 'text-[#7c3aed] dark:text-[#8b5cf6]',
+                    bg: 'bg-[#f5f3ff] dark:bg-purple-950/20',
+                    border: 'border-transparent',
+                    activeBg: 'bg-[#7c3aed] text-white',
+                  },
+                  {
+                    id: 'tasks',
+                    label: 'Notes & Tasks',
+                    icon: (
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                      </svg>
+                    ),
+                    color: 'text-[#db2777] dark:text-[#f43f5e]',
+                    bg: 'bg-[#fdf2f8] dark:bg-pink-950/20',
+                    border: 'border-transparent',
+                    activeBg: 'bg-[#db2777] text-white',
+                  },
+                  {
+                    id: 'gtasks',
+                    label: 'Tasks',
+                    icon: (
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M9 12l2 2 4-4" />
+                      </svg>
+                    ),
+                    color: 'text-[#1a73e8] dark:text-[#60a5fa]',
+                    bg: 'bg-[#eff6ff] dark:bg-blue-950/20',
+                    border: 'border-transparent',
+                    activeBg: 'bg-[#1a73e8] text-white',
+                  },
+                ].map((tool) => {
+                  const isPinned = pinnedToolIds.includes(tool.id);
+                  // When not in edit mode, STRICTLY ONLY show pinned items! Unpinned items are completely hidden!
+                  if (!isEditingPins && !isPinned) return null;
+
+                  return (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      onClick={() => {
+                        if (isEditingPins) {
+                          togglePin(tool.id);
+                        } else {
+                          setActiveTab(activeTab === tool.id ? null : (tool.id as any));
+                        }
+                      }}
+                      className="relative group focus:outline-hidden cursor-pointer"
+                    >
+                      <div
+                        className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${isEditingPins
                           ? isPinned
                             ? `${tool.bg} border-2 border-[#ff6325] ${tool.color} shadow-xs scale-100`
                             : 'border-2 border-dashed border-[#cbd5e1] dark:border-white/20 bg-transparent text-[#94a3b8] dark:text-slate-500 hover:border-[#ff6325] opacity-70'
                           : activeTab === tool.id
                             ? `${tool.activeBg} shadow-[0_4px_14px_rgba(0,0,0,0.15)] scale-105 border border-transparent`
                             : `${tool.bg} border border-transparent ${tool.color} hover:scale-105 shadow-xs`
-                        }`}
-                    >
-                      {tool.icon}
-                    </div>
-
-                    {/* Tooltip */}
-                    {!activeTab && (
-                      <div className="absolute right-14 top-1/2 -translate-y-1/2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-medium px-2.5 py-1 rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
-                        {isEditingPins ? (isPinned ? `Remove ${tool.label}` : `Add ${tool.label}`) : tool.label}
+                          }`}
+                      >
+                        {tool.icon}
                       </div>
-                    )}
-                  </button>
-                );
-              })}
 
-              {/* Single morphing button: '+' when closed, '✓' when editing pins */}
-              <button
-                type="button"
-                onClick={() => setIsEditingPins(!isEditingPins)}
-                className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer hover:scale-105 relative group mt-0.5 ${isEditingPins
+                      {/* Tooltip */}
+                      {!activeTab && (
+                        <div className="absolute right-14 top-1/2 -translate-y-1/2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-medium px-2.5 py-1 rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
+                          {isEditingPins ? (isPinned ? `Remove ${tool.label}` : `Add ${tool.label}`) : tool.label}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+
+                {/* Single morphing button: '+' when closed, '✓' when editing pins */}
+                <button
+                  type="button"
+                  onClick={() => setIsEditingPins(!isEditingPins)}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer hover:scale-105 relative group mt-0.5 ${isEditingPins
                     ? 'bg-[#ff6325] hover:bg-[#e0531c] text-white shadow-[0_4px_14px_rgba(255,99,37,0.4)] border border-[#ff6325]'
                     : 'border border-slate-200/90 dark:border-white/10 hover:border-[#ff6325] dark:hover:border-[#ff6325] bg-white dark:bg-white/5 hover:bg-orange-50/50 dark:hover:bg-orange-950/20 text-slate-500 hover:text-[#ff6325] dark:text-slate-400 dark:hover:text-[#ff6325] shadow-2xs'
-                  }`}
-                title={isEditingPins ? "Save Pinned Tools" : "Customize Pinned Tools"}
-              >
-                {isEditingPins ? (
-                  <Check size={20} className="stroke-[2.5]" />
-                ) : (
-                  <Plus size={18} className="stroke-[2]" />
-                )}
-                {!activeTab && (
-                  <div className="absolute right-14 top-1/2 -translate-y-1/2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-medium px-2.5 py-1 rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
-                    {isEditingPins ? "Done / Save Pins" : "Customize Pins"}
-                  </div>
-                )}
-              </button>
+                    }`}
+                  title={isEditingPins ? "Save Pinned Tools" : "Customize Pinned Tools"}
+                >
+                  {isEditingPins ? (
+                    <Check size={20} className="stroke-[2.5]" />
+                  ) : (
+                    <Plus size={18} className="stroke-[2]" />
+                  )}
+                  {!activeTab && (
+                    <div className="absolute right-14 top-1/2 -translate-y-1/2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-medium px-2.5 py-1 rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
+                      {isEditingPins ? "Done / Save Pins" : "Customize Pins"}
+                    </div>
+                  )}
+                </button>
+              </div>
+
+              {/* Bottom Actions: Pencil Icon to Edit Pins + Controls */}
+              <div className="mt-auto flex flex-col gap-2 items-center w-full">
+                {/* Subtle Divider */}
+                <div className="w-8 h-[1px] bg-slate-200/80 dark:bg-white/10 mb-0.5 shrink-0" />
+
+                {/* Pencil Icon Button */}
+                <button
+                  type="button"
+                  onClick={() => setIsEditingPins(!isEditingPins)}
+                  className="w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer hover:scale-105 active:scale-95 relative group border border-slate-200/90 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-slate-50 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 shadow-2xs"
+                  title={isEditingPins ? "Done Editing Pins" : "Edit Pinned Icons"}
+                >
+                  <svg className="w-5 h-5 stroke-[2] text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                  </svg>
+                  {!activeTab && (
+                    <div className="absolute right-14 top-1/2 -translate-y-1/2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-medium px-2.5 py-1 rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
+                      {isEditingPins ? "Done Editing" : "Edit Pins"}
+                    </div>
+                  )}
+                </button>
+
+                {/* Sliders / Utility Settings Button */}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-10 h-10 rounded-full bg-[#f8fafc] dark:bg-white/5 hover:bg-[#f1f5f9] dark:hover:bg-white/10 border border-[#cbd5e1]/70 dark:border-white/10 flex items-center justify-center text-[#475569] dark:text-slate-300 hover:text-[#0052cc] transition-all cursor-pointer shadow-xs hover:scale-105 relative group"
+                  title="Toggle Utility Panel"
+                >
+                  <svg className="w-5 h-5 stroke-[2] text-[#475569] dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="4" y1="21" x2="4" y2="14" />
+                    <line x1="4" y1="10" x2="4" y2="3" />
+                    <line x1="12" y1="21" x2="12" y2="12" />
+                    <line x1="12" y1="8" x2="12" y2="3" />
+                    <line x1="20" y1="21" x2="20" y2="16" />
+                    <line x1="20" y1="12" x2="20" y2="3" />
+                    <line x1="1" y1="14" x2="7" y2="14" />
+                    <line x1="9" y1="8" x2="15" y2="8" />
+                    <line x1="17" y1="16" x2="23" y2="16" />
+                  </svg>
+                  {!activeTab && (
+                    <div className="absolute right-14 top-1/2 -translate-y-1/2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-medium px-2.5 py-1 rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
+                      Close Rails
+                    </div>
+                  )}
+                </button>
+              </div>
             </div>
-
-            {/* Bottom Actions: Pencil Icon to Edit Pins + Controls */}
-            <div className="mt-auto flex flex-col gap-2 items-center w-full">
-              {/* Subtle Divider */}
-              <div className="w-8 h-[1px] bg-slate-200/80 dark:bg-white/10 mb-0.5 shrink-0" />
-
-              {/* Pencil Icon Button */}
-              <button
-                type="button"
-                onClick={() => setIsEditingPins(!isEditingPins)}
-                className="w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer hover:scale-105 active:scale-95 relative group border border-slate-200/90 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-slate-50 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 shadow-2xs"
-                title={isEditingPins ? "Done Editing Pins" : "Edit Pinned Icons"}
-              >
-                <svg className="w-5 h-5 stroke-[2] text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                </svg>
-                {!activeTab && (
-                  <div className="absolute right-14 top-1/2 -translate-y-1/2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-medium px-2.5 py-1 rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
-                    {isEditingPins ? "Done Editing" : "Edit Pins"}
-                  </div>
-                )}
-              </button>
-
-              {/* Sliders / Utility Settings Button */}
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-10 h-10 rounded-full bg-[#f8fafc] dark:bg-white/5 hover:bg-[#f1f5f9] dark:hover:bg-white/10 border border-[#cbd5e1]/70 dark:border-white/10 flex items-center justify-center text-[#475569] dark:text-slate-300 hover:text-[#0052cc] transition-all cursor-pointer shadow-xs hover:scale-105 relative group"
-                title="Toggle Utility Panel"
-              >
-                <svg className="w-5 h-5 stroke-[2] text-[#475569] dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="4" y1="21" x2="4" y2="14" />
-                  <line x1="4" y1="10" x2="4" y2="3" />
-                  <line x1="12" y1="21" x2="12" y2="12" />
-                  <line x1="12" y1="8" x2="12" y2="3" />
-                  <line x1="20" y1="21" x2="20" y2="16" />
-                  <line x1="20" y1="12" x2="20" y2="3" />
-                  <line x1="1" y1="14" x2="7" y2="14" />
-                  <line x1="9" y1="8" x2="15" y2="8" />
-                  <line x1="17" y1="16" x2="23" y2="16" />
-                </svg>
-                {!activeTab && (
-                  <div className="absolute right-14 top-1/2 -translate-y-1/2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-medium px-2.5 py-1 rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
-                    Close Rails
-                  </div>
-                )}
-              </button>
-            </div>
-          </div>
-        </motion.div>
-      )}
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {/* Floating Virtual Keyboard - Can drag anywhere across the screen, rendered independently without drawer side panel */}
@@ -2078,9 +2140,8 @@ export function UtilityDrawer({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ duration: 0.16 }}
-            className={`keyboard-floating-window fixed z-[10005] bottom-10 right-20 sm:right-28 w-[95vw] sm:w-[620px] max-w-[620px] bg-white dark:bg-[#0c121e] rounded-3xl border border-slate-200/90 dark:border-white/10 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.35)] overflow-hidden select-none flex flex-col font-sans ${
-              isKeyboardDragging ? 'cursor-grabbing' : ''
-            }`}
+            className={`keyboard-floating-window fixed z-[10005] bottom-10 right-20 sm:right-28 w-[95vw] sm:w-[620px] max-w-[620px] bg-white dark:bg-[#0c121e] rounded-3xl border border-slate-200/90 dark:border-white/10 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.35)] overflow-hidden select-none flex flex-col font-sans ${isKeyboardDragging ? 'cursor-grabbing' : ''
+              }`}
           >
             {/* Draggable Header - Explicit drag control handle */}
             <div
@@ -2091,9 +2152,8 @@ export function UtilityDrawer({
               onPointerUp={() => {
                 setIsKeyboardDragging(false);
               }}
-              className={`keyboard-drag-header h-12 px-5 bg-white dark:bg-[#0c121e] flex items-center justify-between select-none touch-none ${
-                isKeyboardDragging ? 'keyboard-dragging-active' : ''
-              }`}
+              className={`keyboard-drag-header h-12 px-5 bg-white dark:bg-[#0c121e] flex items-center justify-between select-none touch-none ${isKeyboardDragging ? 'keyboard-dragging-active' : ''
+                }`}
             >
               <div className="flex items-center gap-2.5 pointer-events-none select-none">
                 <div className="w-8 h-8 rounded-xl bg-blue-500/10 text-[#2563eb] flex items-center justify-center">
@@ -2153,20 +2213,18 @@ export function UtilityDrawer({
                           className="h-9 flex-1 min-w-[24px] rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161d2b] hover:bg-slate-50 dark:hover:bg-[#20293d] active:scale-95 flex flex-col items-center justify-center transition-all shadow-2xs cursor-pointer select-none"
                         >
                           <span
-                            className={`text-[9px] leading-none transition-colors ${
-                              isShiftActive
+                            className={`text-[9px] leading-none transition-colors ${isShiftActive
                                 ? 'text-[#0A3161] dark:text-blue-400 font-extrabold'
                                 : 'text-slate-400 dark:text-slate-500 font-semibold'
-                            }`}
+                              }`}
                           >
                             {k.shift}
                           </span>
                           <span
-                            className={`text-[11px] leading-none mt-0.5 transition-colors ${
-                              isShiftActive
+                            className={`text-[11px] leading-none mt-0.5 transition-colors ${isShiftActive
                                 ? 'text-slate-400 dark:text-slate-500 font-medium'
                                 : 'text-slate-800 dark:text-white font-bold'
-                            }`}
+                              }`}
                           >
                             {k.main}
                           </span>
@@ -2211,20 +2269,18 @@ export function UtilityDrawer({
                           className="h-9 flex-1 min-w-[24px] rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161d2b] hover:bg-slate-50 dark:hover:bg-[#20293d] active:scale-95 flex flex-col items-center justify-center transition-all shadow-2xs cursor-pointer select-none"
                         >
                           <span
-                            className={`text-[9px] leading-none transition-colors ${
-                              isShiftActive
+                            className={`text-[9px] leading-none transition-colors ${isShiftActive
                                 ? 'text-[#0A3161] dark:text-blue-400 font-extrabold'
                                 : 'text-slate-400 dark:text-slate-500 font-semibold'
-                            }`}
+                              }`}
                           >
                             {k.shift}
                           </span>
                           <span
-                            className={`text-[11px] leading-none mt-0.5 transition-colors ${
-                              isShiftActive
+                            className={`text-[11px] leading-none mt-0.5 transition-colors ${isShiftActive
                                 ? 'text-slate-400 dark:text-slate-500 font-medium'
                                 : 'text-slate-800 dark:text-white font-bold'
-                            }`}
+                              }`}
                           >
                             {k.main}
                           </span>
@@ -2237,11 +2293,10 @@ export function UtilityDrawer({
                       <button
                         type="button"
                         onClick={() => setIsCapsActive(!isCapsActive)}
-                        className={`h-9 px-3 rounded-full border text-xs font-bold transition-all shadow-2xs cursor-pointer select-none ${
-                          isCapsActive
+                        className={`h-9 px-3 rounded-full border text-xs font-bold transition-all shadow-2xs cursor-pointer select-none ${isCapsActive
                             ? 'bg-[#0A3161]/15 text-[#0A3161] border-[#0A3161]/40 dark:bg-[#0A3161]/30 dark:text-blue-300 dark:border-blue-400/50 shadow-xs'
                             : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#161d2b] hover:bg-slate-50 dark:hover:bg-[#20293d] text-slate-800 dark:text-slate-100 active:scale-95'
-                        }`}
+                          }`}
                       >
                         Caps Lock
                       </button>
@@ -2266,20 +2321,18 @@ export function UtilityDrawer({
                           className="h-9 flex-1 min-w-[24px] rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161d2b] hover:bg-slate-50 dark:hover:bg-[#20293d] active:scale-95 flex flex-col items-center justify-center transition-all shadow-2xs cursor-pointer select-none"
                         >
                           <span
-                            className={`text-[9px] leading-none transition-colors ${
-                              isShiftActive
+                            className={`text-[9px] leading-none transition-colors ${isShiftActive
                                 ? 'text-[#0A3161] dark:text-blue-400 font-extrabold'
                                 : 'text-slate-400 dark:text-slate-500 font-semibold'
-                            }`}
+                              }`}
                           >
                             {k.shift}
                           </span>
                           <span
-                            className={`text-[11px] leading-none mt-0.5 transition-colors ${
-                              isShiftActive
+                            className={`text-[11px] leading-none mt-0.5 transition-colors ${isShiftActive
                                 ? 'text-slate-400 dark:text-slate-500 font-medium'
                                 : 'text-slate-800 dark:text-white font-bold'
-                            }`}
+                              }`}
                           >
                             {k.main}
                           </span>
@@ -2299,11 +2352,10 @@ export function UtilityDrawer({
                       <button
                         type="button"
                         onClick={() => setIsShiftActive(!isShiftActive)}
-                        className={`h-9 px-3 rounded-full border text-xs font-bold transition-all shadow-2xs cursor-pointer select-none flex items-center gap-1 ${
-                          isShiftActive
+                        className={`h-9 px-3 rounded-full border text-xs font-bold transition-all shadow-2xs cursor-pointer select-none flex items-center gap-1 ${isShiftActive
                             ? 'bg-[#0A3161]/15 text-[#0A3161] border-[#0A3161]/40 dark:bg-[#0A3161]/30 dark:text-blue-300 dark:border-blue-400/50 shadow-xs'
                             : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#161d2b] hover:bg-slate-50 dark:hover:bg-[#20293d] text-slate-800 dark:text-slate-100 active:scale-95'
-                        }`}
+                          }`}
                       >
                         <span>↑</span>
                         <span>Shift</span>
@@ -2330,20 +2382,18 @@ export function UtilityDrawer({
                           className="h-9 flex-1 min-w-[24px] rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161d2b] hover:bg-slate-50 dark:hover:bg-[#20293d] active:scale-95 flex flex-col items-center justify-center transition-all shadow-2xs cursor-pointer select-none"
                         >
                           <span
-                            className={`text-[9px] leading-none transition-colors ${
-                              isShiftActive
+                            className={`text-[9px] leading-none transition-colors ${isShiftActive
                                 ? 'text-[#0A3161] dark:text-blue-400 font-extrabold'
                                 : 'text-slate-400 dark:text-slate-500 font-semibold'
-                            }`}
+                              }`}
                           >
                             {k.shift}
                           </span>
                           <span
-                            className={`text-[11px] leading-none mt-0.5 transition-colors ${
-                              isShiftActive
+                            className={`text-[11px] leading-none mt-0.5 transition-colors ${isShiftActive
                                 ? 'text-slate-400 dark:text-slate-500 font-medium'
                                 : 'text-slate-800 dark:text-white font-bold'
-                            }`}
+                              }`}
                           >
                             {k.main}
                           </span>
@@ -2352,11 +2402,10 @@ export function UtilityDrawer({
                       <button
                         type="button"
                         onClick={() => setIsShiftActive(!isShiftActive)}
-                        className={`h-9 px-3 rounded-full border text-xs font-bold transition-all shadow-2xs cursor-pointer select-none flex items-center gap-1 ${
-                          isShiftActive
+                        className={`h-9 px-3 rounded-full border text-xs font-bold transition-all shadow-2xs cursor-pointer select-none flex items-center gap-1 ${isShiftActive
                             ? 'bg-[#0A3161]/15 text-[#0A3161] border-[#0A3161]/40 dark:bg-[#0A3161]/30 dark:text-blue-300 dark:border-blue-400/50 shadow-xs'
                             : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#161d2b] hover:bg-slate-50 dark:hover:bg-[#20293d] text-slate-800 dark:text-slate-100 active:scale-95'
-                        }`}
+                          }`}
                       >
                         <span>↑</span>
                         <span>Shift</span>
