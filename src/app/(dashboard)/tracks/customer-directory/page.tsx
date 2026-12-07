@@ -17,7 +17,7 @@ interface CustomerRecord {
   totalBookings: number;
   totalSpend: number;
   lastBookingDate: string;
-  rating: number;
+  rating?: number;
   status: 'Loyal' | 'Frequent' | 'New' | 'Inactive';
   complaint?: string;
 }
@@ -26,6 +26,14 @@ export default function CustomersPage() {
   const { currentMerchant, bookings } = useVendorStore();
   const baseConfig = getArchetypeConfig(currentMerchant?.category || currentMerchant?.archetype || 'Service');
   const archetypeConfig = { ...baseConfig, ...(currentMerchant?.customDictionary || {}) };
+  const isEventOrganizerMerchant = currentMerchant?.archetype === 'Events' || currentMerchant?.category === 'Event Organizer Booking';
+  const dirLabel = isEventOrganizerMerchant ? 'Customer Roster' : archetypeConfig.customerDirLabel || 'Customer Directory';
+  const metricsHeader = isEventOrganizerMerchant ? 'BOOKINGS' : archetypeConfig.customerMetricsLabel || 'Sessions';
+  const fmtVisitLabel = (dateStr: string) => {
+    const d = dateStr ? new Date(dateStr) : null;
+    const isFuture = d && !isNaN(d.getTime()) && d >= new Date();
+    return isFuture ? `NEXT EVENT: ${dateStr}` : `LAST BOOKED: ${dateStr || '—'}`;
+  };
   const [searchTerm, setSearchTerm] = useState('');
   const [liveBookings, setLiveBookings] = useState<any[]>([]);
 
@@ -129,7 +137,6 @@ export default function CustomersPage() {
           totalBookings: 0,
           totalSpend: 0,
           lastBookingDate: '',
-          rating: 4.5,
           status: 'New',
           complaint: docMeta?.symptoms ? `Symptoms: ${docMeta.symptoms}` : undefined
         });
@@ -184,7 +191,7 @@ export default function CustomersPage() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-black uppercase tracking-wider text-text-primary">
-          {archetypeConfig.customerDirLabel || 'Customer Directory'}
+          {dirLabel}
         </h1>
         <p className="text-xs text-text-secondary">
           {archetypeConfig.customerDesc || 'Manage your customers and records.'}
@@ -200,7 +207,7 @@ export default function CustomersPage() {
           <div>
             <span className="text-[10px] text-text-secondary uppercase font-bold tracking-wider">
               {(() => {
-                const first = archetypeConfig.customerDirLabel ? archetypeConfig.customerDirLabel.split(' ')[0] : 'Client';
+                const first = dirLabel ? dirLabel.split(' ')[0] : 'Client';
                 return `Total ${first.endsWith('s') ? first : `${first}s`}`;
               })()}
             </span>
@@ -215,7 +222,7 @@ export default function CustomersPage() {
           <div>
             <span className="text-[10px] text-text-secondary uppercase font-bold tracking-wider">Total Bookings</span>
             <h3 className="text-xl font-black text-text-primary">
-              {totalBookingsVal} {archetypeConfig.customerMetricsLabel ? archetypeConfig.customerMetricsLabel.toLowerCase() : 'sessions'}
+              {totalBookingsVal} {isEventOrganizerMerchant ? 'bookings' : archetypeConfig.customerMetricsLabel ? archetypeConfig.customerMetricsLabel.toLowerCase() : 'sessions'}
             </h3>
           </div>
         </div>
@@ -253,12 +260,12 @@ export default function CustomersPage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-bg-tertiary/40 border-b border-border-brand text-[10px] uppercase font-bold tracking-wider text-text-secondary">
-                <th className="py-3 px-5">{(archetypeConfig.customerDirLabel ? archetypeConfig.customerDirLabel.split(' ')[0] : 'Client') + ' Name'}</th>
+                <th className="py-3 px-5">{isEventOrganizerMerchant ? 'Customer' : (archetypeConfig.customerDirLabel ? archetypeConfig.customerDirLabel.split(' ')[0] : 'Client') + ' Name'}</th>
                 <th className="py-3 px-5">Contact Info</th>
                 <th className="py-3 px-5">{archetypeConfig.customerTierLabel || 'Status'}</th>
-                <th className="py-3 px-5">{archetypeConfig.customerMetricsLabel || 'Sessions'}</th>
+                <th className="py-3 px-5">{metricsHeader}</th>
                 <th className="py-3 px-5">{archetypeConfig.customerSpendLabel || 'Total Spent'}</th>
-                <th className="py-3 px-5">Recent Visit</th>
+                <th className="py-3 px-5">{isEventOrganizerMerchant ? 'Next Event / Last Booked' : 'Recent Visit'}</th>
                 <th className="py-3 px-5">Feedback / Complaint</th>
               </tr>
             </thead>
@@ -274,8 +281,12 @@ export default function CustomersPage() {
                       <div>
                         <div className="font-bold text-text-primary">{cust.name}</div>
                         <div className="flex items-center gap-1 mt-0.5">
-                          <Star size={10} className="fill-amber-400 text-amber-400" />
-                          <span className="text-[10px] text-text-secondary font-bold">{cust.rating.toFixed(1)} rating</span>
+                          {cust.rating != null && (
+                            <>
+                              <Star size={10} className="fill-amber-400 text-amber-400" />
+                              <span className="text-[10px] text-text-secondary font-bold">{cust.rating.toFixed(1)} rating</span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -331,7 +342,7 @@ export default function CustomersPage() {
                   <td className="py-4 px-5">
                     <div className="flex items-center gap-1.5 text-text-secondary">
                       <Calendar size={12} />
-                      <span>{cust.lastBookingDate}</span>
+                      <span className="font-medium text-text-primary">{isEventOrganizerMerchant ? fmtVisitLabel(cust.lastBookingDate) : cust.lastBookingDate}</span>
                     </div>
                   </td>
 

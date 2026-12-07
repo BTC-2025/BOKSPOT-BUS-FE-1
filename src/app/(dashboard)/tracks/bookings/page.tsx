@@ -6,7 +6,7 @@ import { getArchetypeFromCategory } from '@/lib/archetypes';
 import { 
   Search, Clock, CheckCircle2, ChevronRight, X, Phone, 
   Activity, FileText, Pill, Stethoscope, ChevronDown, User, HeartPulse, ActivitySquare, TestTube2, AlertCircle, FileDigit, MonitorPlay, Zap, ShieldAlert, Flag, Tag,
-  Scissors, MapPin, Sparkles
+  Scissors, MapPin, Sparkles, Users as UsersIcon, DollarSign
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
@@ -76,6 +76,43 @@ export default function BookingsPage() {
   const activeBranchCategory = hasYogaServices
     ? 'Yoga'
     : (activeBranch.category || (isTurfBranch ? 'Football Turf' : (currentMerchant?.category || 'Resort Booking')));
+
+  const isDevMode = process.env.NODE_ENV === 'development' || process.env.NEXT_PUBLIC_DEV_MODE === 'true';
+  const isEventOrganizerBooking = (b: any) => {
+    const cat = String(b?.category || '').toLowerCase();
+    return cat === 'event-organizer' || b.metadata?.eventOrganizerBooking === true || Boolean(b.metadata?.eventType);
+  };
+  const fmtMoney = (v: number) => `₹${Number(v || 0).toLocaleString()}`;
+  const fmtDateTime = (iso: string | undefined) => {
+    if (!iso) return '—';
+    try {
+      return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+    } catch { return String(iso); }
+  };
+  const fmtChargeQty = (c: any) => {
+    if (!c) return '';
+    const q = Number(c.quantity ?? 1);
+    if (c.unit === 'PER_HOUR') return `${q} hr${q !== 1 ? 's' : ''}`;
+    if (c.unit === 'PER_DAY') return `${q} day${q !== 1 ? 's' : ''}`;
+    if (c.unit === 'PER_GUEST') return `${q} guest${q !== 1 ? 's' : ''}`;
+    return '';
+  };
+
+  // Single source of truth for payment status from the booking's real saved checkout data.
+  // Checkout saves: amount (total), payMode ('FULL_ONLINE'|'PARTIAL_ADVANCE'|'PAY_AT_VENUE'),
+  // advancePaid (amount paid online now), balanceAtVenue (remaining), plus split fields.
+  const getPaymentStatus = (b: any) => {
+    const total = Number(b.amount || 0);
+    const payMode = b.payMode || 'FULL_ONLINE';
+    const advancePaid = Number(b.advancePaid || 0);
+    const balanceAtVenue = Number(b.balanceAtVenue || Math.max(0, total - advancePaid));
+    const splitPaid = Number(b.splitPaidMembers || 0);
+    const splitCount = Number(b.splitCount || 1);
+    const allSplitPaid = b.isSplitEnabled && splitCount > 0 && splitPaid >= splitCount;
+    const paidInFull = payMode === 'FULL_ONLINE' || allSplitPaid || advancePaid >= total || balanceAtVenue <= 0;
+    const balanceDue = Math.max(0, total - advancePaid);
+    return { total, payMode, advancePaid, balanceAtVenue, balanceDue, paidInFull, splitPaid, splitCount };
+  };
 
   const baseConfig = getArchetypeConfig(activeBranchCategory || currentMerchant?.archetype || 'Service');
   const archetypeConfig = { ...baseConfig, ...(currentMerchant?.customDictionary || {}) };
@@ -362,23 +399,25 @@ export default function BookingsPage() {
               {(hasYogaServices && currentMerchant.merchantName?.toLowerCase().includes('gym'))
                 ? currentMerchant.merchantName.replace(/Gym Floor & Membership Booking/gi, 'Yoga Shala & Meditation Batches')
                 : currentMerchant.merchantName}
-            </strong> ({currentMerchant.id?.substring(0,8)}...)</span>
+            </strong>{isDevMode && ` (${currentMerchant.id?.substring(0, 8)}...)`}</span>
             <span>•</span>
             <span>Live Sync: <strong className="text-emerald-600 font-bold">{liveBookings.length}</strong> items</span>
-            <button 
-              onClick={async () => {
-                try {
-                  const res = await fetch(`http://localhost:9000/api/v1/bookings/sync?t=${Date.now()}`);
-                  const raw = await res.json();
-                  const items = Array.isArray(raw?.data) ? raw.data : (Array.isArray(raw) ? raw : []);
-                  const merchantOnly = items.filter(isMatch);
-                  setLiveBookings(merchantOnly);
-                } catch(e) {}
-              }} 
-              className="px-2 py-0.5 rounded bg-[#ff6325] text-white font-bold text-[10px] ml-2 hover:opacity-90 active:scale-95"
-            >
-              Force Sync
-            </button>
+            {isDevMode && (
+              <button 
+                onClick={async () => {
+                  try {
+                    const res = await fetch(`http://localhost:9000/api/v1/bookings/sync?t=${Date.now()}`);
+                    const raw = await res.json();
+                    const items = Array.isArray(raw?.data) ? raw.data : (Array.isArray(raw) ? raw : []);
+                    const merchantOnly = items.filter(isMatch);
+                    setLiveBookings(merchantOnly);
+                  } catch(e) {}
+                }} 
+                className="px-2 py-0.5 rounded bg-[#ff6325] text-white font-bold text-[10px] ml-2 hover:opacity-90 active:scale-95"
+              >
+                Force Sync
+              </button>
+            )}
           </div>
         </div>
         
@@ -402,9 +441,11 @@ export default function BookingsPage() {
         <div className="hidden md:grid grid-cols-12 gap-4 px-8 py-4 bg-bg-tertiary/40 border-b border-border-brand/40 text-[10px] font-black uppercase tracking-widest text-text-secondary">
           <div className="col-span-3">{archetypeConfig.bookingRefLabel || 'Ref & Name'}</div>
           <div className="col-span-2">Date / Time</div>
-          <div className="col-span-3">Service Type</div>
-          <div className="col-span-2">{archetypeConfig.bookingAssignedLabel || 'Assigned Staff'}</div>
-          <div className="col-span-2 text-right">Status</div>
+          <div className="col-span-2">Service Type</div>
+          <div className="col-span-1">Guests</div>
+          <div className="col-span-2 text-right">Payment</div>
+          <div className="col-span-1">{archetypeConfig.bookingAssignedLabel || 'Assigned Staff'}</div>
+          <div className="col-span-1 text-right">Status</div>
         </div>
 
         {/* Table Body */}
@@ -452,10 +493,11 @@ export default function BookingsPage() {
                 <div className="col-span-1 md:col-span-2">
                   <p className="text-xs font-black text-text-primary">{b.date}</p>
                   <p className="text-[10px] font-bold text-[#ff6325]">{b.time}</p>
+                  <p className="text-[9px] text-text-muted mt-0.5">Booked on {fmtDateTime(b.bookedAt || b.createdAt)}</p>
                 </div>
 
                 {/* Column 3: Service */}
-                <div className="col-span-1 md:col-span-3">
+                <div className="col-span-1 md:col-span-2">
                   <div className="flex items-center gap-1.5">
                     {(b.bookingType === 'PROPERTY_VISIT' || b.metadata?.isPropertyVisit) && (
                       <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 shrink-0">
@@ -472,7 +514,16 @@ export default function BookingsPage() {
                         🍽️ Table
                       </span>
                     )}
-                    <p className="text-xs font-bold text-text-primary line-clamp-1">{b.serviceName || (b as any).metadata?.homeService?.serviceTitle || b.category}</p>
+                    {(isEventOrganizerBooking(b)) && (
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-blue-500/15 text-blue-500 border border-blue-500/30 shrink-0">
+                        Event Organizer
+                      </span>
+                    )}
+                    {!isEventOrganizerBooking(b) && (
+                      <p className="text-xs font-bold text-text-primary line-clamp-1">
+                        {b.serviceName || (b as any).metadata?.homeService?.serviceTitle || b.category}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                     <p className="text-[10px] font-semibold text-text-secondary">{b.category || currentMerchant.category}</p>
@@ -484,8 +535,30 @@ export default function BookingsPage() {
                   </div>
                 </div>
 
-                {/* Column 4: Doctor/Staff Assign Selector */}
-                <div className="col-span-1 md:col-span-2" onClick={(e) => e.stopPropagation()}>
+                {/* Column 4: Guests */}
+                <div className="col-span-1 md:col-span-1 flex items-center gap-2">
+                  <span className="text-[10px] font-bold text-text-secondary flex items-center gap-1">
+                    <UsersIcon size={10} />
+                    {b.metadata?.guestCount || (b.metadata as any)?.diningBooking?.guests || '—'}
+                  </span>
+                </div>
+
+                {/* Column 5: Payment Status */}
+                <div className="col-span-1 md:col-span-2 flex justify-end items-center gap-2">
+                  {(function () {
+                    const p = getPaymentStatus(b);
+                    if (p.paidInFull) {
+                      return <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 font-black text-[10px] border border-emerald-500/30">Paid</span>;
+                    }
+                    if (p.advancePaid > 0) {
+                      return <span className="px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 font-black text-[10px] border border-amber-500/30">Advance</span>;
+                    }
+                    return <span className="px-2.5 py-0.5 rounded-full bg-red-500/10 text-red-400 font-black text-[10px] border border-red-500/30">Balance due</span>;
+                  })()}
+                </div>
+
+                {/* Column 6: Doctor/Staff Assign Selector */}
+                <div className="col-span-1 md:col-span-1" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center gap-2">
                     <div className="h-6 w-6 rounded-full bg-bg-tertiary border border-border-brand flex items-center justify-center shrink-0">
                       <EmptyIcon size={10} className='text-text-secondary' />
@@ -510,8 +583,8 @@ export default function BookingsPage() {
                   </div>
                 </div>
 
-                {/* Column 5: Status / Action */}
-                <div className="col-span-1 md:col-span-2 flex justify-end items-center gap-2">
+                {/* Column 7: Status / Action */}
+                <div className="col-span-1 md:col-span-1 flex justify-end items-center gap-2">
                   {b.status === 'SPLIT_PENDING' ? (
                     <div className="px-3.5 py-1.5 rounded-xl flex items-center justify-center gap-1.5 text-[10px] font-black uppercase tracking-wider bg-indigo-500/10 border border-indigo-500/30 text-indigo-400">
                       <span>👥 Split ({b.splitPaidMembers || 0}/{b.splitCount || 2})</span>
@@ -555,8 +628,10 @@ export default function BookingsPage() {
                 <div className="h-12 w-12 rounded-full flex items-center justify-center text-white shadow-md bg-[#0a3161] dark:bg-[#ff6325]">
                   <FileText size={20} />
                 </div>
-                <div>
-                  <h2 className="text-xl font-black text-text-primary">{archetypeConfig.drawerHeader}</h2>
+                  <div>
+                    <h2 className="text-xl font-black text-text-primary">
+                      {isEventOrganizerBooking(selectedBooking) ? 'Booking Details' : archetypeConfig.drawerHeader}
+                    </h2>
                   <p className="text-xs font-black tracking-widest uppercase mt-1 flex items-center gap-1.5 text-[#ff6325]">
                     <FileDigit size={12} /> REF ID: {selectedBooking.ref}
                   </p>
@@ -577,7 +652,13 @@ export default function BookingsPage() {
                 <div className="flex flex-wrap items-center gap-4 mt-2 text-xs font-semibold text-text-secondary">
                   <span className="flex items-center gap-1"><User size={14} className="text-text-muted" /> Booker: {selectedBooking.customerName}</span>
                   <span>•</span>
-                  <span className="flex items-center gap-1"><Phone size={14} className="text-text-muted" /> {selectedBooking.customerPhone || (selectedBooking.metadata as any)?.homeService?.contactPhone || (selectedBooking.metadata as any)?.studioBooking?.contactPhone || 'Not provided'}</span>
+                  <span className="flex items-center gap-1"><Phone size={14} className="text-text-muted" /> {(isEventOrganizerBooking(selectedBooking) ? (
+                    <a href={`tel:${selectedBooking.customerPhone}`} className="text-[#ff6325] underline font-bold text-slate-900 dark:text-white">
+                      {selectedBooking.customerPhone || (selectedBooking.metadata as any)?.emergencyPhone || 'Not provided'}
+                    </a>
+                  ) : (
+                    selectedBooking.customerPhone || (selectedBooking.metadata as any)?.homeService?.contactPhone || (selectedBooking.metadata as any)?.studioBooking?.contactPhone || 'Not provided'
+                  ))}</span>
                   {archetypeConfig.hasHealthVitals && (
                     <>
                       <span>•</span>
@@ -615,16 +696,25 @@ export default function BookingsPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-black uppercase tracking-wider text-text-secondary">Booking Details</span>
                   <div className="text-right">
-                    <span className="text-base font-black text-[#ff6325] block">
-                      ₹{Number(selectedBooking.amount || selectedBooking.price || selectedBooking.totalAmount || 0).toLocaleString()}
-                    </span>
-                    <span className={`text-[10px] font-bold uppercase tracking-widest ${
-                      selectedBooking.payMode === 'PARTIAL_ADVANCE' ? 'text-amber-500' : 'text-emerald-500'
-                    }`}>
-                      {selectedBooking.isSplitEnabled && (selectedBooking.splitPaidMembers || 0) < (selectedBooking.splitCount || 2)
-                        ? `Split In Progress (${selectedBooking.splitPaidMembers || 0}/${selectedBooking.splitCount || 2} Paid)`
-                        : selectedBooking.payMode === 'PARTIAL_ADVANCE' ? '30% Advance Paid (Venue Pay)' : 'Paid Online (100% UPI)'}
-                    </span>
+                    {(() => {
+                      const p = getPaymentStatus(selectedBooking);
+                      return (
+                        <>
+                          <span className="text-base font-black text-[#ff6325] block">
+                            ₹{Number(selectedBooking.amount || selectedBooking.price || selectedBooking.totalAmount || 0).toLocaleString()}
+                          </span>
+                          <span className={`text-[10px] font-bold uppercase tracking-widest ${
+                            p.paidInFull ? 'text-emerald-500' : p.payMode === 'PARTIAL_ADVANCE' ? 'text-amber-500' : 'text-[#ff6325]'
+                          }`}>
+                            {selectedBooking.isSplitEnabled && (selectedBooking.splitPaidMembers || 0) < (selectedBooking.splitCount || 2)
+                              ? `Split In Progress (${selectedBooking.splitPaidMembers || 0}/${selectedBooking.splitCount || 2} Paid)`
+                              : p.payMode === 'FULL_ONLINE' ? 'Paid Online (100% UPI)'
+                              : p.payMode === 'PARTIAL_ADVANCE' ? `Advance Paid ${fmtMoney(p.advancePaid)} / Balance ${fmtMoney(p.balanceDue)} on Event Date`
+                              : 'Pay at Venue (Cash / UPI on Arrival)'}
+                          </span>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-xs">
@@ -633,42 +723,44 @@ export default function BookingsPage() {
                     <span className="font-bold text-text-primary">{selectedBooking.serviceName || 'Custom Service'}</span>
                   </div>
                   <div>
-                    <span className="text-text-muted text-[10px] block font-semibold">Schedule Window</span>
+                    <span className="text-text-muted text-[10px] block font-semibold">Event</span>
                     <span className="font-bold text-text-primary">{selectedBooking.time || selectedBooking.date}</span>
                   </div>
                 </div>
 
                 {/* ── Partial Advance & Venue Pay Settlement Card (Only for non-split partial bookings) ── */}
-                {selectedBooking.payMode === 'PARTIAL_ADVANCE' && !selectedBooking.isSplitEnabled && (
-                  <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-black uppercase tracking-wider text-amber-500 flex items-center gap-1.5">
-                        <span>💰</span> Payment Mode: 30% Advance + Venue Pay
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-400 border border-amber-500/30">
-                        Collect at Venue
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
-                      <div className="p-2.5 rounded-xl bg-bg-secondary/70 border border-border-brand/40">
-                        <span className="text-[10px] text-emerald-400 font-bold block uppercase tracking-wider">Advance Paid Online</span>
-                        <span className="text-base font-black text-emerald-400">
-                          ₹{Number(selectedBooking.advancePaid || Math.round((selectedBooking.amount || 0) * 0.3)).toLocaleString()}
+                {selectedBooking.payMode === 'PARTIAL_ADVANCE' && !selectedBooking.isSplitEnabled && (() => {
+                  const p = getPaymentStatus(selectedBooking);
+                  return (
+                    <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-black uppercase tracking-wider text-amber-500 flex items-center gap-1.5">
+                          <span>💰</span> Payment Mode: Advance + Venue Pay
                         </span>
-                        <span className="text-[9px] text-text-muted block mt-0.5">✓ Received via Bokspot</span>
+                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                          Collect at Venue
+                        </span>
                       </div>
 
-                      <div className="p-2.5 rounded-xl bg-bg-secondary/70 border border-amber-500/30 flex flex-col justify-between">
-                        <div>
-                          <span className="text-[10px] text-amber-400 font-bold block uppercase tracking-wider">Balance to Collect at Venue</span>
-                          <span className="text-base font-black text-amber-400">
-                            {selectedBooking.venueBalanceCollected ? '₹0' : `₹${Number(selectedBooking.balanceAtVenue || ((selectedBooking.amount || 0) - Math.round((selectedBooking.amount || 0) * 0.3))).toLocaleString()}`}
+                      <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                        <div className="p-2.5 rounded-xl bg-bg-secondary/70 border border-border-brand/40">
+                          <span className="text-[10px] text-emerald-400 font-bold block uppercase tracking-wider">Advance Paid Online</span>
+                          <span className="text-base font-black text-emerald-400">
+                            ₹{p.advancePaid.toLocaleString()}
                           </span>
-                          <span className={`text-[9px] block mt-0.5 ${selectedBooking.venueBalanceCollected ? 'text-emerald-400 font-bold' : 'text-amber-300/80'}`}>
-                            {selectedBooking.venueBalanceCollected ? '✓ Fully Settled at Venue' : '⚠️ Collect cash/UPI on arrival'}
-                          </span>
+                          <span className="text-[9px] text-text-muted block mt-0.5">✓ Received via Bokspot</span>
                         </div>
+
+                        <div className="p-2.5 rounded-xl bg-bg-secondary/70 border border-amber-500/30 flex flex-col justify-between">
+                          <div>
+                            <span className="text-[10px] text-amber-400 font-bold block uppercase tracking-wider">Balance to Collect at Venue</span>
+                            <span className="text-base font-black text-amber-400">
+                              {selectedBooking.venueBalanceCollected ? '₹0' : `₹${p.balanceAtVenue.toLocaleString()}`}
+                            </span>
+                            <span className={`text-[9px] block mt-0.5 ${selectedBooking.venueBalanceCollected ? 'text-emerald-400 font-bold' : 'text-amber-300/80'}`}>
+                              {selectedBooking.venueBalanceCollected ? '✓ Fully Settled at Venue' : '⚠️ Collect cash/UPI on arrival'}
+                            </span>
+                          </div>
 
                         {!selectedBooking.venueBalanceCollected && (
                           <button
@@ -690,7 +782,7 @@ export default function BookingsPage() {
                                   body: JSON.stringify(updated),
                                 });
                               } catch (err) {}
-                              alert(`Collected ₹${Number(selectedBooking.balanceAtVenue || ((selectedBooking.amount || 0) - Math.round((selectedBooking.amount || 0) * 0.3))).toLocaleString()} balance at venue from ${selectedBooking.customerName}! Payment marked fully settled.`);
+                              alert(`Collected ₹${p.balanceAtVenue.toLocaleString()} balance at venue from ${selectedBooking.customerName}! Payment marked fully settled.`);
                             }}
                             className="mt-2 w-full py-1.5 px-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-white font-black text-[10px] uppercase tracking-wider rounded-lg shadow-sm transition-all cursor-pointer active:scale-95"
                           >
@@ -700,7 +792,7 @@ export default function BookingsPage() {
                       </div>
                     </div>
                   </div>
-                )}
+                ); })()}
 
                 {/* Accept / Status Action Inside Drawer */}
                 <div className="pt-3 border-t border-border-brand/40 flex items-center justify-between">
@@ -1136,72 +1228,126 @@ export default function BookingsPage() {
                 </div>
               )}
 
-              {/* 1b. CAREGIVER (ELDER CARE / BABYSITTING) BOOKING DETAILS */}
-              {(selectedBooking.metadata?.careSpecializations || selectedBooking.metadata?.ageBrackets || selectedBooking.metadata?.careNotes || selectedBooking.metadata?.emergencyPhone) && (
+              {/* 1b. CAREGIVER (ELDER CARE / BABYSITTING) / EVENT ORGANIZER BOOKING DETAILS */}
+              {(selectedBooking.metadata?.careSpecializations || selectedBooking.metadata?.ageBrackets || selectedBooking.metadata?.careNotes || selectedBooking.metadata?.emergencyPhone || selectedBooking.metadata?.eventType) && (
                 <div className="p-5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-3 text-xs">
-                  <div className="text-[10px] font-black uppercase tracking-wider text-[#ff6325]">
-                    Caregiver &amp; Care Instructions
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {selectedBooking.metadata?.careFor && (
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Care For</span>
-                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.careFor}</span>
+                  {/* Event Organizer variant - merged Event Details + Event Summary */}
+                  {isEventOrganizerBooking(selectedBooking) && (
+                    <>
+                      <div className="text-[10px] font-black uppercase tracking-wider text-[#ff6325]">
+                        Event Details
                       </div>
-                    )}
-                    {(selectedBooking.metadata?.seniorAgeRange || selectedBooking.metadata?.ageBrackets) && (
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Age Group(s)</span>
-                        <span className="font-bold text-slate-900 dark:text-white">
-                          {selectedBooking.metadata.seniorAgeRange || selectedBooking.metadata.ageBrackets}
-                        </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <span className="text-[10px] text-slate-400 font-bold uppercase block">Event Date</span>
+                          <span className="font-bold text-slate-900 dark:text-white block">{selectedBooking.metadata?.eventDate || selectedBooking.date}</span>
+                          <span className="text-[10px] text-text-secondary block mt-0.5">{selectedBooking.time}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-400 font-bold uppercase block">Event Type</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.eventType || selectedBooking.serviceName}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-400 font-bold uppercase block">Guests</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.guestCount || '—'}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-400 font-bold uppercase block">Venue Type</span>
+                          <span className="font-bold text-slate-900 dark:text-white">
+                            {selectedBooking.metadata.venueMode === 'CLIENT_VENUE' ? 'Client Venue' : 'Our Venue'}
+                          </span>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <span className="text-[10px] text-slate-400 font-bold uppercase block">Venue Address</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.homeAddress || 'Not provided'}</span>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <span className="text-[10px] text-slate-400 font-bold uppercase block">Contact Number</span>
+                          <a href={`tel:${selectedBooking.metadata.emergencyPhone || selectedBooking.customerPhone}`} className="text-[#ff6325] underline font-bold text-slate-900 dark:text-white">
+                            {selectedBooking.metadata.emergencyPhone || selectedBooking.customerPhone || 'Not provided'}
+                          </a>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <span className="text-[10px] text-slate-400 font-bold uppercase block">Theme, Decor &amp; Event Notes</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.careNotes || 'Standard event production'}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-400 font-bold uppercase block">Status</span>
+                          <span className={`font-bold text-slate-900 dark:text-white block capitalize ${selectedBooking.status === 'COMPLETED' ? 'text-emerald-400' : selectedBooking.status === 'CHECKED_IN' ? 'text-blue-400' : 'text-slate-400'}`}>
+                            {selectedBooking.status}
+                          </span>
+                        </div>
                       </div>
-                    )}
-                    {selectedBooking.metadata?.mobilityLevel && (
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Mobility Level</span>
-                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.mobilityLevel}</span>
+                    </>
+                  )}
+                  {/* Original caregiver variant */}
+                  {!isEventOrganizerBooking(selectedBooking) && (
+                    <>
+                      <div className="text-[10px] font-black uppercase tracking-wider text-[#ff6325]">
+                        Caregiver &amp; Care Instructions
                       </div>
-                    )}
-                    {selectedBooking.metadata?.careSpecializations && (
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Specializations</span>
-                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.careSpecializations}</span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {selectedBooking.metadata?.careFor && (
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Care For</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.careFor}</span>
+                          </div>
+                        )}
+                        {(selectedBooking.metadata?.seniorAgeRange || selectedBooking.metadata?.ageBrackets) && (
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Age Group(s)</span>
+                            <span className="font-bold text-slate-900 dark:text-white">
+                              {selectedBooking.metadata.seniorAgeRange || selectedBooking.metadata.ageBrackets}
+                            </span>
+                          </div>
+                        )}
+                        {selectedBooking.metadata?.mobilityLevel && (
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Mobility Level</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.mobilityLevel}</span>
+                          </div>
+                        )}
+                        {selectedBooking.metadata?.careSpecializations && (
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Specializations</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.careSpecializations}</span>
+                          </div>
+                        )}
+                        {selectedBooking.metadata?.preferredGender && (
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Preferred Gender</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.preferredGender}</span>
+                          </div>
+                        )}
+                        {selectedBooking.metadata?.emergencyPhone && (
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Emergency Contact</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.emergencyPhone}</span>
+                          </div>
+                        )}
+                        {selectedBooking.metadata?.homeAddress && (
+                          <div className="sm:col-span-2">
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Home Address</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.homeAddress}</span>
+                          </div>
+                        )}
+                        {selectedBooking.metadata?.careNotes && (
+                          <div className="sm:col-span-2">
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Care / Medical Notes</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.careNotes}</span>
+                          </div>
+                        )}
+                        {Array.isArray(selectedBooking.metadata?.selectedAddons) && selectedBooking.metadata.selectedAddons.length > 0 && (
+                          <div className="sm:col-span-2">
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Selected Add-ons</span>
+                            <span className="font-bold text-[#ff6325]">
+                              {selectedBooking.metadata.selectedAddons.map((a: any) => `${a.name} (+₹${a.price})`).join(', ')}
+                            </span>
+                          </div>
+                        )}
                       </div>
-                    )}
-                    {selectedBooking.metadata?.preferredGender && (
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Preferred Gender</span>
-                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.preferredGender}</span>
-                      </div>
-                    )}
-                    {selectedBooking.metadata?.emergencyPhone && (
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Emergency Contact</span>
-                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.emergencyPhone}</span>
-                      </div>
-                    )}
-                    {selectedBooking.metadata?.homeAddress && (
-                      <div className="sm:col-span-2">
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Home Address</span>
-                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.homeAddress}</span>
-                      </div>
-                    )}
-                    {selectedBooking.metadata?.careNotes && (
-                      <div className="sm:col-span-2">
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Care / Medical Notes</span>
-                        <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.careNotes}</span>
-                      </div>
-                    )}
-                    {Array.isArray(selectedBooking.metadata?.selectedAddons) && selectedBooking.metadata.selectedAddons.length > 0 && (
-                      <div className="sm:col-span-2">
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Selected Add-ons</span>
-                        <span className="font-bold text-[#ff6325]">
-                          {selectedBooking.metadata.selectedAddons.map((a: any) => `${a.name} (+₹${a.price})`).join(', ')}
-                        </span>
-                      </div>
-                    )}
-                  </div>
+                    </>
+                  )}
                 </div>
               )}
 
@@ -1298,7 +1444,7 @@ export default function BookingsPage() {
               )}
 
               {/* 4. TURNSTILE PASS SCANNER (CINEMA SCREENINGS & EVENTS) */}
-              {(currentMerchant.category?.toLowerCase().includes('movie') || currentMerchant.category?.toLowerCase().includes('cinema') || currentMerchant.category?.toLowerCase().includes('concert') || currentMerchant.category?.toLowerCase().includes('event') || selectedBooking.metadata?.isEntertainmentBooking || selectedBooking.metadata?.entertainmentBooking || selectedBooking.metadata?.passBooking) && (
+              {!isEventOrganizerBooking(selectedBooking) && (currentMerchant.category?.toLowerCase().includes('movie') || currentMerchant.category?.toLowerCase().includes('cinema') || currentMerchant.category?.toLowerCase().includes('concert') || currentMerchant.category?.toLowerCase().includes('event') || selectedBooking.metadata?.isEntertainmentBooking || selectedBooking.metadata?.entertainmentBooking || selectedBooking.metadata?.passBooking) && (
                 <div className="p-5 rounded-2xl bg-purple-500/10 border border-purple-500/25 space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-purple-400 font-extrabold text-sm">
@@ -1394,6 +1540,98 @@ export default function BookingsPage() {
                   </div>
                 </div>
               )}
+
+              {/* 4-A. EVENT ORGANIZER EVENT SUMMARY (merged into Event Details above) */}
+              {/* intentionally removed: single block above */}
+
+
+              {/* 4-B. EVENT ORGANIZER PRICE BREAKDOWN (shared calculation data saved with the booking) */}
+              {isEventOrganizerBooking(selectedBooking) && (() => {
+                const meta = selectedBooking.metadata || {};
+                const bd = meta.eventBreakdown || {};
+                if (!bd || Object.keys(bd).length === 0) return null;
+                const hasOffer = Boolean(bd.hasOffer && bd.discount > 0);
+                const p = getPaymentStatus(selectedBooking);
+                return (
+                  <div className="p-5 rounded-2xl bg-orange-50/60 border border-orange-500/30 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-orange-500 font-extrabold text-sm">
+                        <DollarSign size={16} />
+                        <span>Event Price Breakdown</span>
+                      </div>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black border bg-orange-500/20 text-orange-500 border-orange-500/30">
+                        Total {fmtMoney(bd.grandTotal || 0)}
+                      </span>
+                    </div>
+                    <div className="space-y-2 text-xs">
+                      <div className="flex justify-between items-center">
+                        <span className="text-text-secondary font-medium">Base Package ({bd.baseGuests || 0} Guests)</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{fmtMoney(bd.rawBase || 0)}</span>
+                      </div>
+                      {hasOffer && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-emerald-700 font-medium">{bd.dealLabel || 'Offer Discount'}</span>
+                          <span className="font-bold text-emerald-700">- {fmtMoney(bd.discount || 0)}</span>
+                        </div>
+                      )}
+                      {bd.extraGuestsTotal > 0 && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-text-secondary font-medium">Extra Guests ({bd.extraGuestsCount} × {fmtMoney(bd.extraFee || 0)})</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{fmtMoney(bd.extraGuestsTotal)}</span>
+                        </div>
+                      )}
+                      {Array.isArray(bd.requiredCharges) && bd.requiredCharges.map((rc: any, i: number) => {
+                        const qt = fmtChargeQty(rc);
+                        return (
+                          <div key={i} className="flex justify-between items-center">
+                            <span className="text-text-secondary font-medium">{rc.label}{qt ? ` (${qt})` : ''}</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{fmtMoney(rc.amount)}</span>
+                          </div>
+                        );
+                      })}
+                      {bd.travelTotal > 0 && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-text-secondary font-medium">{bd.travelLabel || 'Travel / Outstation Charge'}</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{fmtMoney(bd.travelTotal)}</span>
+                        </div>
+                      )}
+                      {Array.isArray(bd.optionalCharges) && bd.optionalCharges.map((oc: any, i: number) => {
+                        const qt = fmtChargeQty(oc);
+                        return (
+                          <div key={i} className="flex justify-between items-center">
+                            <span className="text-text-secondary font-medium">{oc.label}{qt ? ` (${qt})` : ''}</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{fmtMoney(oc.amount)}</span>
+                          </div>
+                        );
+                      })}
+                      {Array.isArray(bd.chosenAddons) && bd.chosenAddons.map((a: any, i: number) => (
+                        <div key={i} className="flex justify-between items-center">
+                          <span className="text-text-secondary font-medium">{a.name}</span>
+                          <span className="font-bold text-[#ff6325]">{fmtMoney(a.price || 0)}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="pt-2 border-t border-orange-500/40 flex justify-between items-center text-sm font-black text-slate-900 dark:text-white">
+                      <span>Total</span>
+                      <span className="text-[#ff6325]">{fmtMoney(bd.grandTotal || 0)}</span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200/60 space-y-1 text-xs">
+                      <div className="flex justify-between font-bold text-amber-900">
+                        <span>Advance Paid</span>
+                        <span>{fmtMoney(p.advancePaid)}</span>
+                      </div>
+                      {p.balanceDue > 0 ? (
+                        <div className="flex justify-between text-amber-800 dark:text-amber-400">
+                          <span>Balance Due on Event Date</span>
+                          <span className="font-bold">{fmtMoney(p.balanceDue)}</span>
+                        </div>
+                      ) : (
+                        <span className="text-emerald-600 dark:text-emerald-400 font-bold">Balance Due: ₹0 — Paid in full.</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* 5. RESTAURANT TABLE RESERVATION & GUEST SEATING MANAGEMENT (DINING ARCHETYPE) */}
               {(currentMerchant.category?.toLowerCase().includes('dining') || currentMerchant.category?.toLowerCase().includes('restaurant') || selectedBooking.category?.toLowerCase().includes('dining') || selectedBooking.metadata?.isDining || selectedBooking.metadata?.dining || selectedBooking.metadata?.isDiningBooking || selectedBooking.metadata?.diningBooking) && (() => {

@@ -475,9 +475,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
     // TRACKS TAB (Records & Patients)
     else if (pathname.startsWith('/tracks/bookings') || pathname === '/tracks/customer-directory') {
+      const isEventOrganizerMerchant = currentMerchant?.archetype === 'Events' || currentMerchant?.category === 'Event Organizer Booking';
+      const bookingNavLabel = isEventOrganizerMerchant ? 'Bookings' : archetypeConfig.bookingTitle;
+      const rosterNavLabel = isEventOrganizerMerchant ? 'Customer Roster' : archetypeConfig.customerDirLabel;
       return [
-        { href: '/tracks/bookings', icon: BookOpen, label: archetypeConfig.bookingTitle },
-        { href: '/tracks/customer-directory', icon: User, label: archetypeConfig.customerDirLabel },
+        { href: '/tracks/bookings', icon: BookOpen, label: bookingNavLabel },
+        { href: '/tracks/customer-directory', icon: User, label: rosterNavLabel },
       ];
     }
     // WORKSPACE TAB (Management, Schedules, Settings)
