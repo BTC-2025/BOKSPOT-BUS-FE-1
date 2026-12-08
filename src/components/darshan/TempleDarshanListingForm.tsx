@@ -89,18 +89,19 @@ export default function TempleDarshanListingForm({
     const existing: any = savedListings.find((l: any) => l.id === propListingId);
     if (existing) {
       setEditingListingId(propListingId);
-      if (existing.darshanData) {
+      if (existing.darshanData && typeof existing.darshanData === 'object') {
         store.updateData(serviceId, existing.darshanData);
       } else {
         store.updateData(serviceId, {
           templeName: existing.name || '',
           mainDeity: existing.description || '',
+          coverPhoto: existing.images?.[0] || '',
         });
       }
       store.setStep(serviceId, 1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [propListingId, savedListings.length]);
+  }, [propListingId, savedListings, serviceId]);
 
   const entry = store.getEntry(serviceId);
   const { step, data } = entry;
