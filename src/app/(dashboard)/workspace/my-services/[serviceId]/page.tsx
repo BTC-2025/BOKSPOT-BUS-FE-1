@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { Plus, ArrowLeft, Image as ImageIcon, Trash2, Calendar, Building2, Clock, Coffee, Utensils, X } from 'lucide-react';
 import { BokspotTimePicker } from '@/components/ui/BokspotTimePicker';
+import TempleDarshanListingForm from '@/components/darshan/TempleDarshanListingForm';
 
 export default function ServiceListingsPage() {
   const router = useRouter();
@@ -106,6 +107,13 @@ export default function ServiceListingsPage() {
   const activeMerchant = currentMerchant;
 
   let category = services.find(s => s.id === serviceId);
+  if (
+    mounted &&
+    (category?.name?.toLowerCase().includes('darshan') ||
+      currentMerchant?.category?.toLowerCase().includes('darshan'))
+  ) {
+    return <TempleDarshanListingForm serviceId={serviceId} />;
+  }
   if (!category && typeof window !== 'undefined') {
     try {
       const storedOverride = localStorage.getItem(`custom_service_override_${serviceId}`);
