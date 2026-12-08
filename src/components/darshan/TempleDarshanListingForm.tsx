@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Check,
   ChevronLeft,
@@ -24,6 +25,7 @@ import {
   step4Schema,
   DarshanAddon,
 } from '@/lib/darshanFormStore';
+import { useVendorStore } from '@/lib/store';
 import {
   WEEKDAYS,
   Weekday,
@@ -65,9 +67,17 @@ function createNextSession(existing: DarshanSession[]): DarshanSession {
 }
 
 export default function TempleDarshanListingForm({ serviceId = 'default' }: { serviceId?: string }) {
+  const router = useRouter();
   const store = useDarshanFormStore();
+  const { services, updateService } = useVendorStore();
+  const currentService = services.find((s) => s.id === serviceId);
+  const savedListings = currentService?.listings || [];
+
+  const [viewMode, setViewMode] = useState<'list' | 'form'>('list');
+  const [editingListingId, setEditingListingId] = useState<string | null>(null);
+
   const entry = store.getEntry(serviceId);
-  const { step, data, submittedStatus } = entry;
+  const { step, data } = entry;
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [locating, setLocating] = useState(false);
@@ -180,7 +190,27 @@ export default function TempleDarshanListingForm({ serviceId = 'default' }: { se
 
   const handleSubmit = () => {
     if (!validateCurrentStep()) return;
+    const minP = data.tiers.length ? Math.min(...data.tiers.map((t) => Number(t.price) || 0)) : 0;
+    const listingId = editingListingId || `lst-${Date.now()}`;
+    const newListing: any = {
+      id: listingId,
+      name: data.templeName || 'Temple Darshan',
+      description: data.description || data.mainDeity || 'Temple Darshan',
+      price: minP,
+      unit: 'ticket',
+      images: data.coverPhoto ? [data.coverPhoto, ...data.galleryPhotos] : data.galleryPhotos,
+      status: 'PENDING_APPROVAL',
+      darshanData: data,
+    };
+    const nextListings = editingListingId
+      ? savedListings.map((l: any) => (l.id === editingListingId ? newListing : l))
+      : [newListing, ...savedListings];
+    if (currentService) {
+      updateService({ ...currentService, listings: nextListings });
+    }
     store.submitForm(serviceId);
+    setEditingListingId(null);
+    setViewMode('list');
   };
 
   const handleClearDraft = () => {
@@ -223,28 +253,99 @@ export default function TempleDarshanListingForm({ serviceId = 'default' }: { se
   const firstSlot = data.sharedSlots[0];
   const lastSlot = data.sharedSlots[data.sharedSlots.length - 1];
 
-  if (submittedStatus === 'pending_approval') {
+  if (viewMode === 'list') {
     return (
-      <div className="max-w-2xl mx-auto my-10 p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-center space-y-4 shadow-sm">
-        <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto">
-          <CheckCircle2 size={28} />
+      <div className="w-full px-4 sm:px-6 py-6 space-y-6">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-white/10 px-6 py-4 flex flex-wrap items-center justify-between gap-4 shadow-2xs">
+          <div>
+            <button
+              type="button"
+              onClick={() => router.push('/workspace/my-services')}
+              className="text-[11px] font-semibold text-slate-400 hover:text-[#FF5201] mb-0.5 block"
+            >
+              ← Services / <span className="text-[#FF5201]">{currentService?.name || 'Temple Dharshan Booking'}</span>
+            </button>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-lg sm:text-xl font-extrabold uppercase tracking-tight text-[#0A3161] dark:text-white">
+                {currentService?.name || 'TEMPLE DHARSHAN BOOKING'}
+              </h1>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FF5201]/10 text-[#FF5201]">
+                {savedListings.length} Bookable {savedListings.length === 1 ? 'Listing' : 'Listings'}
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => router.push('/workspace/about')}
+              className="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:border-[#0A3161]"
+            >
+              Venue Profile
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingListingId(null);
+                store.resetForm(serviceId);
+                setViewMode('form');
+              }}
+              className="px-4 py-2.5 rounded-xl bg-[#FF5201] hover:bg-[#e04800] text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 shadow-xs"
+            >
+              <Plus size={14} />
+              <span>Add Temple Listing</span>
+            </button>
+          </div>
         </div>
-        <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-600">
-          Pending Approval
-        </span>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-          {data.templeName || 'Temple Darshan'} Submitted!
-        </h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Your Temple Darshan listing has been submitted for verification.
-        </p>
-        <button
-          type="button"
-          onClick={() => store.resetForm(serviceId)}
-          className="px-5 py-2.5 rounded-xl bg-[#0A3161] text-white text-sm font-semibold hover:bg-[#072448]"
-        >
-          Create Another Listing
-        </button>
+
+        {savedListings.length === 0 ? (
+          <div className="p-10 rounded-2xl border border-dashed border-slate-300 dark:border-white/15 text-center space-y-3 bg-white dark:bg-slate-900">
+            <p className="text-sm font-medium text-slate-500">
+              No temple listings yet. Click <strong>+ Add Temple Listing</strong> to create your first one.
+            </p>
+            {data.templeName && (
+              <button
+                type="button"
+                onClick={() => setViewMode('form')}
+                className="px-4 py-2 rounded-xl bg-[#0A3161] text-white text-xs font-semibold hover:bg-[#072448]"
+              >
+                Resume Draft: {data.templeName}
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {savedListings.map((lst: any) => (
+              <div
+                key={lst.id}
+                onClick={() => {
+                  if (lst.darshanData) {
+                    store.updateData(serviceId, lst.darshanData);
+                    store.setStep(serviceId, 1);
+                  }
+                  setEditingListingId(lst.id);
+                  setViewMode('form');
+                }}
+                className="cursor-pointer rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 p-4 space-y-2 hover:border-[#FF5201] transition-colors shadow-2xs"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold text-[#0A3161] dark:text-white truncate">
+                    {lst.name}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-600">
+                    Pending Approval
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 truncate">{lst.description}</p>
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/10 text-xs">
+                  <span className="font-bold text-[#FF5201]">
+                    {lst.price === 0 ? 'Free' : `From ₹${lst.price}`}
+                  </span>
+                  <span className="text-[#0A3161] dark:text-blue-300 font-semibold">Edit →</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   }

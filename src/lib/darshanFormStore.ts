@@ -1,7 +1,6 @@
 'use client';
 
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 import { z } from 'zod';
 import {
   WEEKDAYS,
@@ -328,12 +327,11 @@ interface DarshanFormStore {
   updateData: (serviceId: string, patch: Partial<DarshanFormData>) => void;
   deleteTier: (serviceId: string, tierId: string) => void;
   submitForm: (serviceId: string) => void;
+  editSubmitted: (serviceId: string) => void;
   resetForm: (serviceId: string) => void;
 }
 
-export const useDarshanFormStore = create<DarshanFormStore>()(
-  persist(
-    (set, get) => ({
+export const useDarshanFormStore = create<DarshanFormStore>()((set, get) => ({
       byService: {},
       getEntry: (serviceId) => {
         const raw = get().byService[serviceId];
@@ -419,6 +417,16 @@ export const useDarshanFormStore = create<DarshanFormStore>()(
             },
           };
         }),
+      editSubmitted: (serviceId) =>
+        set((state) => {
+          const cur = get().getEntry(serviceId);
+          return {
+            byService: {
+              ...state.byService,
+              [serviceId]: { ...cur, step: 1, submittedStatus: 'idle' },
+            },
+          };
+        }),
       resetForm: (serviceId) =>
         set((state) => ({
           byService: {
@@ -426,46 +434,4 @@ export const useDarshanFormStore = create<DarshanFormStore>()(
             [serviceId]: { step: 1, data: DEFAULT_FORM_DATA, submittedStatus: 'idle' },
           },
         })),
-    }),
-    {
-      name: 'darshan-form-storage',
-      version: 5,
-      migrate: (persistedState: any, version: number) => {
-        if (!persistedState || typeof persistedState !== 'object') {
-          return { byService: {} };
-        }
-        if (version < 3 && persistedState.byService && typeof persistedState.byService === 'object') {
-          const nextByService: Record<string, ServiceFormEntry> = {};
-          for (const [sid, entry] of Object.entries<any>(persistedState.byService)) {
-            const d = entry?.data || {};
-            const cleanedSpecials = Array.isArray(d.specialDates)
-              ? d.specialDates.filter((sd: any) => sd && sd.type && (sd.dateFrom || sd.name))
-              : [];
-            nextByService[sid] = {
-              step: typeof entry?.step === 'number' ? entry.step : 1,
-              submittedStatus: entry?.submittedStatus === 'pending_approval' ? 'pending_approval' : 'idle',
-              data: {
-                ...DEFAULT_FORM_DATA,
-                ...d,
-                sessions: Array.isArray(d.sessions) && d.sessions.length > 0 ? d.sessions.slice(0, 2) : DEFAULT_FORM_DATA.sessions,
-                weeklySchedule: d.weeklySchedule && typeof d.weeklySchedule === 'object' ? d.weeklySchedule : createDefaultWeeklySchedule(),
-                tiers: Array.isArray(d.tiers) && d.tiers.length > 0 ? d.tiers : DEFAULT_FORM_DATA.tiers,
-                maxPeoplePerDay: typeof d.maxPeoplePerDay === 'number' ? d.maxPeoplePerDay : d.maxTicketsPerDay,
-                cutoffMins: typeof d.cutoffMins === 'number' ? d.cutoffMins : 120,
-                peoplePerSlot: typeof d.peoplePerSlot === 'number' ? d.peoplePerSlot : 50,
-                reportingBufferMins: typeof d.reportingBufferMins === 'number' ? d.reportingBufferMins : 30,
-                bookingWindowDays: typeof d.bookingWindowDays === 'number' ? d.bookingWindowDays : 30,
-                cutoffHours: typeof d.cutoffHours === 'number' ? d.cutoffHours : 2,
-                sharedSlots: Array.isArray(d.sharedSlots) ? d.sharedSlots : [],
-                weeklySlots: d.weeklySlots && typeof d.weeklySlots === 'object' ? d.weeklySlots : {},
-                specialDates: cleanedSpecials,
-              },
-            };
-          }
-          return { ...persistedState, byService: nextByService };
-        }
-        return persistedState;
-      },
-    }
-  )
-);
+}));

@@ -110,7 +110,9 @@ export default function ServiceListingsPage() {
   if (
     mounted &&
     (category?.name?.toLowerCase().includes('darshan') ||
-      currentMerchant?.category?.toLowerCase().includes('darshan'))
+      category?.name?.toLowerCase().includes('dharshan') ||
+      currentMerchant?.category?.toLowerCase().includes('darshan') ||
+      currentMerchant?.category?.toLowerCase().includes('dharshan'))
   ) {
     return <TempleDarshanListingForm serviceId={serviceId} />;
   }
