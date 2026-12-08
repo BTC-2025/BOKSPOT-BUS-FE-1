@@ -8,8 +8,40 @@ import DynamicForm from '@/components/DynamicForm';
 import { getArchetypeFromCategory, Archetype } from '@/lib/archetypes';
 import { compressImage } from '@/lib/imageUtils';
 import { BokspotTimePicker } from '@/components/ui/BokspotTimePicker';
+import TempleDarshanListingForm from '@/components/darshan/TempleDarshanListingForm';
 
 export default function ListingEditorPage() {
+  const router = useRouter();
+  const params = useParams();
+  const serviceId = params.serviceId as string;
+  const { services, currentMerchant } = useVendorStore();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const currentSvc = services.find((s) => s.id === serviceId);
+  const isDarshanService =
+    mounted &&
+    (currentSvc?.name?.toLowerCase().includes('darshan') ||
+      currentSvc?.name?.toLowerCase().includes('dharshan') ||
+      currentMerchant?.category?.toLowerCase().includes('darshan') ||
+      currentMerchant?.category?.toLowerCase().includes('dharshan'));
+
+  if (isDarshanService) {
+    return (
+      <TempleDarshanListingForm
+        serviceId={serviceId}
+        onClose={() => router.push(`/workspace/my-services/${serviceId}`)}
+      />
+    );
+  }
+
+  return <StandardListingEditor />;
+}
+
+function StandardListingEditor() {
   const router = useRouter();
   const params = useParams();
   const serviceId = params.serviceId as string;

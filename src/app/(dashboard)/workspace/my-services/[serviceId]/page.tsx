@@ -107,14 +107,15 @@ export default function ServiceListingsPage() {
   const activeMerchant = currentMerchant;
 
   let category = services.find(s => s.id === serviceId);
-  if (
+  const [darshanFormOpen, setDarshanFormOpen] = useState(false);
+  const isDarshanService =
     mounted &&
     (category?.name?.toLowerCase().includes('darshan') ||
       category?.name?.toLowerCase().includes('dharshan') ||
       currentMerchant?.category?.toLowerCase().includes('darshan') ||
-      currentMerchant?.category?.toLowerCase().includes('dharshan'))
-  ) {
-    return <TempleDarshanListingForm serviceId={serviceId} />;
+      currentMerchant?.category?.toLowerCase().includes('dharshan'));
+  if (isDarshanService && darshanFormOpen) {
+    return <TempleDarshanListingForm serviceId={serviceId} onClose={() => setDarshanFormOpen(false)} />;
   }
   if (!category && typeof window !== 'undefined') {
     try {
@@ -414,7 +415,7 @@ export default function ServiceListingsPage() {
                   validity: '30 Days Validity',
                   perk: ''
                 });
-                setEditingPassModal(true);
+                if (isDarshanService) setDarshanFormOpen(true); else setEditingPassModal(true);
               }}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#ff6325] to-[#e04e13] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
             >
@@ -1028,7 +1029,7 @@ export default function ServiceListingsPage() {
                                   ? (((list.priceUnit && list.priceUnit !== 'monthly rent (all inclusive)') ? list.priceUnit : (list.metadata as any)?.priceUnit && (list.metadata as any)?.priceUnit !== 'monthly rent (all inclusive)' ? (list.metadata as any).priceUnit : null) || '/ hr')
                                   : isPetGrooming
                                     ? (list.priceUnit && list.priceUnit !== 'monthly rent (all inclusive)' ? list.priceUnit : '/ session')
-                                    : (list.priceUnit || (list.metadata as any)?.priceUnit || (isTurfListing ? '/hr' : isHomeService ? '/visit' : '/night'))}
+                                    : (list.priceUnit || (list.metadata as any)?.priceUnit || (isDarshanService ? '/ticket' : isTurfListing ? '/hr' : isHomeService ? '/visit' : '/night'))}
                             </span>
                           </span>
                           {(list.discountPercentage || (list.metadata as any)?.discountPercentage) ? (
@@ -1517,7 +1518,7 @@ export default function ServiceListingsPage() {
                     type="button"
                     onClick={() => {
                       setNewPass(pass);
-                      setEditingPassModal(true);
+                      if (isDarshanService) setDarshanFormOpen(true); else setEditingPassModal(true);
                     }}
                     className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition-colors cursor-pointer"
                   >
