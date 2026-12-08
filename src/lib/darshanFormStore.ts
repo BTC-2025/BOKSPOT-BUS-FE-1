@@ -92,8 +92,7 @@ export const step1Schema = z
           end: z.string().min(1, 'End time is required'),
         })
       )
-      .min(1, 'Add at least 1 darshan session')
-      .max(3, 'Maximum 3 darshan sessions'),
+      .min(1, 'Add at least 1 darshan session'),
     openPastMidnight: z.boolean(),
     weeklySchedule: z.record(z.string(), z.any()),
     helplineNumber: z
@@ -101,15 +100,26 @@ export const step1Schema = z
       .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
     facilities: z.array(z.string()),
     customFacilities: z.array(z.string()),
-    description: z.string().min(10, 'Description (min 10 chars) is required'),
+    description: z.string().optional(),
     howToReach: z.string().optional(),
     coverPhoto: z.string().optional(),
-    galleryPhotos: z.array(z.string()).max(6, 'Maximum 6 gallery photos'),
-    trustRegNumber: z.string().min(3, 'Trust registration number is required'),
+    galleryPhotos: z.array(z.string()).max(3, 'Maximum 3 gallery photos'),
+    trustRegNumber: z.string().optional(),
+    templeProofName: z.string().optional(),
+    templeProofSize: z.number().optional(),
     authLetterName: z.string().optional(),
     authLetterSize: z.number().optional(),
   })
   .superRefine((d, ctx) => {
+    const hasTrust = Boolean(d.trustRegNumber && d.trustRegNumber.trim().length >= 3);
+    const hasProof = Boolean(d.templeProofName && d.templeProofName.trim().length > 0);
+    if (!hasTrust && !hasProof) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Provide either Trust Registration Number or Proof of temple',
+        path: ['trustRegNumber'],
+      });
+    }
     validateSessionsList(d.sessions, d.openPastMidnight, ctx, ['sessions'], 'Darshan Sessions');
     for (const day of WEEKDAYS) {
       const cfg = d.weeklySchedule?.[day] as WeeklyDayConfig | undefined;
@@ -138,8 +148,8 @@ export const step2Schema = z.object({
           maxDevotees: z.number().min(1, 'At least 1 devotee'),
           minAge: z.number().min(0).optional(),
           maxAge: z.number().min(0).optional(),
-          requiredIdTypes: z.array(z.string()).min(1, 'Select at least 1 ID type'),
-          eligibilityNote: z.string(),
+          requiredIdTypes: z.array(z.string()).optional(),
+          eligibilityNote: z.string().optional(),
           entryGate: z.string().optional(),
         })
         .refine(
@@ -155,24 +165,33 @@ export interface DarshanAddon {
   name: string;
   price: number;
   stockLimit: number;
+  stockMode?: 'reusable' | 'consumable' | 'unlimited';
   deliveryMode?: 'counter' | 'post';
 }
 
 export const step4Schema = z.object({
   mandatoryIdProof: z.boolean(),
-  dressCodeMen: z.string().min(2, 'Men dress code is required'),
-  dressCodeWomen: z.string().min(2, 'Women dress code is required'),
+  dressCodeMen: z.string().optional(),
+  dressCodeWomen: z.string().optional(),
   dressCodeKids: z.string().optional(),
-  prohibitedItems: z.string().min(2, 'Prohibited items list is required'),
+  prohibitedItems: z.string().optional(),
   addons: z.array(z.any()),
   cancellationPolicy: z.enum(['Refundable', 'Non-refundable', 'Partial']),
   nameChangeAllowed: z.boolean(),
-  paymentMode: z.enum(['full', 'advance_30', 'venue'], {
-    message: 'Select a payment option',
-  }),
+  paymentMode: z.enum(['', 'full', 'advance_30', 'venue']).optional(),
 });
 
+export type DarshanBookingMode = 'slots' | 'walkin' | 'both';
+export type DarshanTicketMode = 'special_tickets' | 'info_only';
+
 export interface DarshanFormData {
+  bookingMode: DarshanBookingMode;
+  ticketMode: DarshanTicketMode;
+  useTimeSlots: boolean;
+  maxPeoplePerDay?: number;
+  bookingClosesMinsBefore: number;
+  cutoffMins: number;
+  showTicketAt: string;
   templeName: string;
   mainDeity: string;
   city: string;
@@ -191,6 +210,8 @@ export interface DarshanFormData {
   coverPhoto: string;
   galleryPhotos: string[];
   trustRegNumber: string;
+  templeProofName: string;
+  templeProofSize?: number;
   authLetterName: string;
   authLetterSize?: number;
   tiers: DarshanTier[];
@@ -199,6 +220,8 @@ export interface DarshanFormData {
   slotMode: 'all' | 'custom';
   sharedSlots: DarshanTimeSlot[];
   weeklySlots: Record<string, DarshanTimeSlot[]>;
+  slotLengthMins: number;
+  peoplePerSlot: number;
   reportingBufferMins: number;
   entryGate: string;
   bookingWindowDays: number;
@@ -229,6 +252,13 @@ function createDefaultWeeklySchedule(): Record<Weekday, WeeklyDayConfig> {
 }
 
 export const DEFAULT_FORM_DATA: DarshanFormData = {
+  bookingMode: 'slots',
+  ticketMode: 'special_tickets',
+  useTimeSlots: false,
+  maxPeoplePerDay: undefined,
+  bookingClosesMinsBefore: 30,
+  cutoffMins: 120,
+  showTicketAt: '',
   templeName: '',
   mainDeity: '',
   city: '',
@@ -247,25 +277,38 @@ export const DEFAULT_FORM_DATA: DarshanFormData = {
   coverPhoto: '',
   galleryPhotos: [],
   trustRegNumber: '',
+  templeProofName: '',
+  templeProofSize: undefined,
   authLetterName: '',
   authLetterSize: undefined,
-  tiers: [],
+  tiers: [
+    {
+      id: 'tier-special',
+      name: 'Special Darshan Ticket',
+      price: 100,
+      maxDevotees: 6,
+      requiredIdTypes: ['Aadhaar'],
+      eligibilityNote: '',
+    },
+  ],
   customTierTypes: [],
   customIdTypes: [],
   slotMode: 'all',
+  slotLengthMins: 60,
+  peoplePerSlot: 50,
   sharedSlots: [],
   weeklySlots: {},
-  reportingBufferMins: 0,
+  reportingBufferMins: 30,
   entryGate: '',
-  bookingWindowDays: 1,
-  cutoffHours: 0,
+  bookingWindowDays: 30,
+  cutoffHours: 2,
   specialDates: [],
   oneIdPerDay: false,
-  mandatoryIdProof: true,
-  dressCodeMen: 'Dhoti / Kurta or Formal Trousers',
-  dressCodeWomen: 'Saree / Salwar Kameez',
-  dressCodeKids: 'Traditional / Modest attire',
-  prohibitedItems: 'Mobile phones, cameras, smartwatches, leather belts, large bags',
+  mandatoryIdProof: false,
+  dressCodeMen: 'Modest / Traditional attire',
+  dressCodeWomen: '',
+  dressCodeKids: '',
+  prohibitedItems: '',
   addons: [],
   cancellationPolicy: 'Partial',
   nameChangeAllowed: false,
@@ -386,6 +429,43 @@ export const useDarshanFormStore = create<DarshanFormStore>()(
     }),
     {
       name: 'darshan-form-storage',
+      version: 5,
+      migrate: (persistedState: any, version: number) => {
+        if (!persistedState || typeof persistedState !== 'object') {
+          return { byService: {} };
+        }
+        if (version < 3 && persistedState.byService && typeof persistedState.byService === 'object') {
+          const nextByService: Record<string, ServiceFormEntry> = {};
+          for (const [sid, entry] of Object.entries<any>(persistedState.byService)) {
+            const d = entry?.data || {};
+            const cleanedSpecials = Array.isArray(d.specialDates)
+              ? d.specialDates.filter((sd: any) => sd && sd.type && (sd.dateFrom || sd.name))
+              : [];
+            nextByService[sid] = {
+              step: typeof entry?.step === 'number' ? entry.step : 1,
+              submittedStatus: entry?.submittedStatus === 'pending_approval' ? 'pending_approval' : 'idle',
+              data: {
+                ...DEFAULT_FORM_DATA,
+                ...d,
+                sessions: Array.isArray(d.sessions) && d.sessions.length > 0 ? d.sessions.slice(0, 2) : DEFAULT_FORM_DATA.sessions,
+                weeklySchedule: d.weeklySchedule && typeof d.weeklySchedule === 'object' ? d.weeklySchedule : createDefaultWeeklySchedule(),
+                tiers: Array.isArray(d.tiers) && d.tiers.length > 0 ? d.tiers : DEFAULT_FORM_DATA.tiers,
+                maxPeoplePerDay: typeof d.maxPeoplePerDay === 'number' ? d.maxPeoplePerDay : d.maxTicketsPerDay,
+                cutoffMins: typeof d.cutoffMins === 'number' ? d.cutoffMins : 120,
+                peoplePerSlot: typeof d.peoplePerSlot === 'number' ? d.peoplePerSlot : 50,
+                reportingBufferMins: typeof d.reportingBufferMins === 'number' ? d.reportingBufferMins : 30,
+                bookingWindowDays: typeof d.bookingWindowDays === 'number' ? d.bookingWindowDays : 30,
+                cutoffHours: typeof d.cutoffHours === 'number' ? d.cutoffHours : 2,
+                sharedSlots: Array.isArray(d.sharedSlots) ? d.sharedSlots : [],
+                weeklySlots: d.weeklySlots && typeof d.weeklySlots === 'object' ? d.weeklySlots : {},
+                specialDates: cleanedSpecials,
+              },
+            };
+          }
+          return { ...persistedState, byService: nextByService };
+        }
+        return persistedState;
+      },
     }
   )
 );

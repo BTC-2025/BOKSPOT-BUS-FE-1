@@ -341,13 +341,22 @@ export function validateStep3(state: ScheduleStateInput): Record<string, string>
   }
 
   // Special dates validation (ignore fully empty entries)
+  const todayStr = toDateStr(new Date());
   const nonEmptySpecials = state.specialDates.filter(
-    (sd) => sd.dateFrom || sd.dateTo || sd.name || sd.type || sd.notice
+    (sd) => sd.dateFrom || sd.dateTo || sd.name || sd.type || sd.notice || sd.bookingsOpenFrom
   );
   for (let i = 0; i < nonEmptySpecials.length; i++) {
     const a = nonEmptySpecials[i];
-    if (!a.dateFrom || !a.name.trim() || !a.type) {
-      errors.specialDates = 'Each special date needs a From date, Name, and Type';
+    if (!a.type) {
+      errors.specialDates = 'Select a type (Closed, Special Timing, or Price/Quota Change) for each special date';
+      break;
+    }
+    if (!a.dateFrom || !a.name.trim()) {
+      errors.specialDates = 'Each special date needs a From date and Name';
+      break;
+    }
+    if (a.dateFrom < todayStr) {
+      errors.specialDates = 'Special date cannot be in the past';
       break;
     }
     const aEnd = a.dateTo || a.dateFrom;
@@ -367,5 +376,62 @@ export function validateStep3(state: ScheduleStateInput): Record<string, string>
   }
 
   return errors;
+}
+
+export function getSessionCoverageWarnings(
+  day: Weekday,
+  state: ScheduleStateInput
+): string[] {
+  const cfg = state.weeklySchedule?.[day];
+  if (cfg?.status === 'Closed') return [];
+  const effSessions = cfg?.status === 'Modified' ? cfg.sessions : state.sessions;
+  const rawSlots =
+    state.slotMode === 'custom' && state.weeklySlots[day]
+      ? state.weeklySlots[day]
+      : state.sharedSlots;
+
+  const warnings: string[] = [];
+  effSessions.forEach((ses) => {
+    const hasSlot = rawSlots.some((s) => slotFitsInSessions(s, [ses], state.openPastMidnight));
+    if (!hasSlot) {
+      warnings.push(
+        `${day}: ${ses.start}-${ses.end} has no slots. Customise ${day} or auto-generate for it.`
+      );
+    }
+  });
+  return warnings;
+}
+
+export function generateAllDaySlots(params: {
+  sessions: DarshanSession[];
+  maxTicketsPerDay?: number;
+  tiers: DarshanTier[];
+}): DarshanTimeSlot[] {
+  const cap = params.maxTicketsPerDay && params.maxTicketsPerDay > 0 ? params.maxTicketsPerDay : 999999;
+  return params.sessions.map((ses, idx) => {
+    const quotaByTier: Record<string, number> = {};
+    params.tiers.forEach((t) => {
+      quotaByTier[t.id] = cap;
+    });
+    return {
+      id: `allday-${idx}-${ses.id}`,
+      start: ses.start,
+      end: ses.end,
+      quotaByTier,
+      disabledTiers: [],
+    };
+  });
+}
+
+export function getTicketValidity(
+  dateStr: string,
+  state: ScheduleStateInput
+): { dateStr: string; validSessions: DarshanSession[]; closed: boolean } {
+  const validSessions = getEffectiveSessions(dateStr, state);
+  return {
+    dateStr,
+    validSessions,
+    closed: validSessions.length === 0,
+  };
 }
 
