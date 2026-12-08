@@ -68,9 +68,11 @@ function createNextSession(existing: DarshanSession[]): DarshanSession {
 
 export default function TempleDarshanListingForm({
   serviceId = 'default',
+  listingId: propListingId,
   onClose,
 }: {
   serviceId?: string;
+  listingId?: string;
   onClose?: () => void;
 }) {
   const router = useRouter();
@@ -80,6 +82,25 @@ export default function TempleDarshanListingForm({
   const savedListings = currentService?.listings || [];
 
   const [editingListingId, setEditingListingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!propListingId || propListingId === 'new') return;
+    if (editingListingId === propListingId) return;
+    const existing: any = savedListings.find((l: any) => l.id === propListingId);
+    if (existing) {
+      setEditingListingId(propListingId);
+      if (existing.darshanData) {
+        store.updateData(serviceId, existing.darshanData);
+      } else {
+        store.updateData(serviceId, {
+          templeName: existing.name || '',
+          mainDeity: existing.description || '',
+        });
+      }
+      store.setStep(serviceId, 1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [propListingId, savedListings.length]);
 
   const entry = store.getEntry(serviceId);
   const { step, data } = entry;

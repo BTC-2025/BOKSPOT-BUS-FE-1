@@ -33,6 +33,7 @@ export default function ListingEditorPage() {
     return (
       <TempleDarshanListingForm
         serviceId={serviceId}
+        listingId={params.listingId as string}
         onClose={() => router.push(`/workspace/my-services/${serviceId}`)}
       />
     );

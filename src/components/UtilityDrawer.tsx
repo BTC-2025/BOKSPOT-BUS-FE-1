@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import { useVendorStore } from '../lib/store';
+import TasksPanel from './TasksPanel';
+import { useBusTasksStore, BusTaskRecord } from '../lib/busTasksStore';
 
 interface UtilityDrawerProps {
   isOpen: boolean;
@@ -34,13 +36,163 @@ export function UtilityDrawer({
   activeTab: propActiveTab,
   setActiveTab: propSetActiveTab
 }: UtilityDrawerProps) {
-  const { bookings, currentMerchant } = useVendorStore();
+  const { bookings, services, currentMerchant } = useVendorStore();
   const [localActiveTab, setLocalActiveTab] = useState<'beta' | 'calendar' | 'calc' | 'tasks' | 'contacts' | 'gtasks' | 'keyboard' | null>(null);
-  const [gTasks, setGTasks] = useState<{ id: string; text: string; done: boolean; starred?: boolean }[]>([
-    { id: 'gt-1', text: 'Review today’s pending bookings', done: false, starred: true },
-    { id: 'gt-2', text: 'Update weekend slot availability', done: false, starred: false },
-  ]);
-  const [newGTask, setNewGTask] = useState('');
+  const ownerKey = currentMerchant?.id || 'merchant';
+  const currentBranchId = (currentMerchant as any)?.activeBranchId || (currentMerchant as any)?.branchId || null;
+
+  const busTasksStore = useBusTasksStore();
+  const gTasks = busTasksStore.getTasks(ownerKey, currentBranchId);
+  const taskLists = busTasksStore.getLists(ownerKey);
+  const activeTaskListId = busTasksStore.getActiveListId(ownerKey);
+
+  const [reminderToast, setReminderToast] = useState<string | null>(null);
+  const [hasDueReminder, setHasDueReminder] = useState(false);
+
+  // Business Auto-Tasks Sync (Pending Approval, Proof Missing, Today's Bookings Summary, Special Dates next 7 days)
+  useEffect(() => {
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const in7 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
+    const in7Str = `${in7.getFullYear()}-${String(in7.getMonth() + 1).padStart(2, '0')}-${String(in7.getDate()).padStart(2, '0')}`;
+    const rawTasks = busTasksStore.getAllRawTasks(ownerKey);
+
+    const ensureAutoTask = (autoKey: string, title: string, listId: string, linkHref: string, dueAt?: string | null) => {
+      if (busTasksStore.isAutoKeyDeleted(ownerKey, autoKey)) return;
+      if (rawTasks.some((t) => t.autoKey === autoKey)) return;
+      const nowIso = new Date().toISOString();
+      const rec: BusTaskRecord = {
+        id: `bt-auto-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title,
+        notes: '',
+        subtasks: [],
+        dueAt: dueAt ?? null,
+        starred: false,
+        completed: false,
+        completedAt: null,
+        repeat: 'none',
+        position: 0,
+        listId,
+        branchId: currentBranchId,
+        source: 'auto',
+        autoKey,
+        linkHref,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      busTasksStore.addTask(ownerKey, rec);
+    };
+
+    const autoCompleteByKey = (autoKey: string) => {
+      const existing = rawTasks.find((t) => t.autoKey === autoKey && !t.completed);
+      if (existing) {
+        busTasksStore.updateTask(ownerKey, existing.id, { completed: true, completedAt: new Date().toISOString() });
+      }
+    };
+
+    // 1. Listings: Pending Approval, Proof Missing, Special Dates
+    services.forEach((svc) => {
+      (svc.listings || []).forEach((lst: any) => {
+        const templeName = lst.darshanData?.templeName || lst.name || svc.name;
+        const approvalKey = `approval:${lst.id}`;
+        if (lst.status === 'PENDING_APPROVAL') {
+          ensureAutoTask(approvalKey, `Waiting for approval: ${templeName}`, 'listings', `/workspace/my-services/${svc.id}`);
+        } else {
+          autoCompleteByKey(approvalKey);
+        }
+
+        if (lst.darshanData) {
+          const hasProof = Boolean(lst.darshanData.trustRegNumber?.trim() || lst.darshanData.templeProofName?.trim());
+          const proofKey = `proof:${lst.id}`;
+          if (!hasProof) {
+            ensureAutoTask(proofKey, `Upload proof of temple: ${templeName}`, 'listings', `/workspace/my-services/${svc.id}`);
+          } else {
+            autoCompleteByKey(proofKey);
+          }
+
+          (lst.darshanData.specialDates || []).forEach((sd: any) => {
+            if (!sd.dateFrom || !sd.type) return;
+            const sdKey = `special:${lst.id}:${sd.id}`;
+            if (sd.dateFrom >= todayStr && sd.dateFrom <= in7Str) {
+              ensureAutoTask(sdKey, `${sd.dateFrom}: ${templeName} ${sd.type}`, 'listings', `/workspace/my-services/${svc.id}`, `${sd.dateFrom}T09:00:00`);
+            } else if (sd.dateFrom < todayStr) {
+              autoCompleteByKey(sdKey);
+            }
+          });
+        }
+      });
+    });
+
+    // 2. Today's Bookings Summary (per day, not per booking)
+    const todayBookings = bookings.filter((b: any) => b.date === todayStr && b.status !== 'CANCELLED');
+    if (todayBookings.length > 0) {
+      const totalPeople = todayBookings.reduce((sum: number, b: any) => sum + (Number(b.guests || b.devoteeCount || 1) || 1), 0);
+      const bKey = `today-bookings:${todayStr}`;
+      ensureAutoTask(
+        bKey,
+        `Today: ${todayBookings.length} ticket(s) (${totalPeople} people)`,
+        'bookings',
+        '/tracks/bookings',
+        `${todayStr}T09:00:00`
+      );
+    }
+
+    // 3. Pending Balance Amount Summary (non-cancelled bookings with unpaid balance)
+    const pendingBalanceBookings = bookings.filter((b: any) => {
+      if (b.status === 'CANCELLED') return false;
+      const balance = Number(b.balanceDue ?? b.pendingAmount ?? b.amountDue ?? 0);
+      if (balance > 0) return true;
+      const total = Number(b.totalAmount ?? b.amount ?? 0);
+      const paid = Number(b.paidAmount ?? 0);
+      return total > 0 && paid < total && (b.paymentStatus === 'PARTIAL' || b.paymentStatus === 'PENDING' || b.paymentStatus === 'UNPAID');
+    });
+    const pendingKey = `pending-balance:${todayStr}`;
+    if (pendingBalanceBookings.length > 0) {
+      const totalPending = pendingBalanceBookings.reduce((sum: number, b: any) => {
+        const balance = Number(b.balanceDue ?? b.pendingAmount ?? b.amountDue ?? 0);
+        if (balance > 0) return sum + balance;
+        const total = Number(b.totalAmount ?? b.amount ?? 0);
+        const paid = Number(b.paidAmount ?? 0);
+        return sum + Math.max(0, total - paid);
+      }, 0);
+      ensureAutoTask(
+        pendingKey,
+        totalPending > 0
+          ? `Pending balance: ₹${totalPending.toLocaleString('en-IN')} (${pendingBalanceBookings.length} booking(s))`
+          : `Pending balance: ${pendingBalanceBookings.length} booking(s)`,
+        'bookings',
+        '/tracks/bookings',
+        `${todayStr}T09:00:00`
+      );
+    } else {
+      autoCompleteByKey(pendingKey);
+    }
+  }, [services, bookings, ownerKey, currentBranchId, busTasksStore]);
+
+  // 1-minute reminder checker
+  useEffect(() => {
+    const check = () => {
+      const now = Date.now();
+      const due = gTasks.filter(
+        (t) => !t.completed && t.reminderEnabled && t.dueAt && !t.remindedAt && new Date(t.dueAt).getTime() <= now
+      );
+      due.forEach((t) => {
+        busTasksStore.updateTask(ownerKey, t.id, { remindedAt: new Date().toISOString() });
+        setReminderToast(`Reminder: ${t.title}`);
+        setHasDueReminder(true);
+        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification('BokSpot Business Reminder', { body: t.title });
+          } catch {
+            // ignore
+          }
+        }
+      });
+    };
+    check();
+    const id = window.setInterval(check, 60000);
+    return () => window.clearInterval(id);
+  }, [gTasks, ownerKey, busTasksStore]);
 
   const activeTab = propActiveTab !== undefined ? propActiveTab : localActiveTab;
   const setActiveTab = propSetActiveTab !== undefined ? propSetActiveTab : setLocalActiveTab;
@@ -1228,123 +1380,22 @@ export function UtilityDrawer({
 
                     {/* 5. Google Tasks-style Tasks Panel */}
                     {activeTab === 'gtasks' && (
-                      <div className="flex-1 flex flex-col h-full bg-white dark:bg-[#0c121e]">
-                        <div className="flex items-center justify-between h-10 px-4 border-b border-[#dbe3eb] dark:border-white/10 shrink-0">
-                          <div className="flex items-center gap-2">
-                            <div className="h-6 w-6 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-[#1a73e8] flex items-center justify-center">
-                              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                                <circle cx="12" cy="12" r="9" />
-                                <path d="M9 12l2 2 4-4" />
-                              </svg>
-                            </div>
-                            <span className="text-xs font-semibold uppercase tracking-wider text-slate-800 dark:text-white">
-                              TASKS • MY TASKS
-                            </span>
-                          </div>
-                          <button
-                            onClick={() => setActiveTab(null)}
-                            className="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500"
-                          >
-                            <X size={13} />
-                          </button>
-                        </div>
-
-                        <div className="flex-1 overflow-y-auto p-3.5 space-y-3 custom-scrollbar text-left">
-                          <form
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              const t = newGTask.trim();
-                              if (!t) return;
-                              setGTasks((prev) => [{ id: `gt-${Date.now()}`, text: t, done: false, starred: false }, ...prev]);
-                              setNewGTask('');
-                            }}
-                            className="flex items-center gap-2"
-                          >
-                            <input
-                              type="text"
-                              value={newGTask}
-                              onChange={(e) => setNewGTask(e.target.value)}
-                              placeholder="Add a task..."
-                              className="flex-1 h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#1a73e8]"
-                            />
-                            <button
-                              type="submit"
-                              className="h-9 px-3 rounded-xl bg-[#1a73e8] text-white text-xs font-semibold hover:bg-blue-700 transition-colors shrink-0"
-                            >
-                              Add
-                            </button>
-                          </form>
-
-                          <div className="space-y-1.5">
-                            {gTasks.filter((t) => !t.done).map((task) => (
-                              <div
-                                key={task.id}
-                                className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60 group transition-colors"
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => setGTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, done: true } : t)))}
-                                  className="w-4 h-4 rounded-full border-2 border-slate-400 hover:border-[#1a73e8] shrink-0 transition-colors"
-                                  aria-label="Mark task done"
-                                />
-                                <span className="flex-1 text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
-                                  {task.text}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setGTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, starred: !t.starred } : t)))}
-                                  className={`text-xs px-1 ${task.starred ? 'text-amber-500' : 'text-slate-300 opacity-0 group-hover:opacity-100'} transition-opacity`}
-                                  aria-label="Star task"
-                                >
-                                  ★
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setGTasks((prev) => prev.filter((t) => t.id !== task.id))}
-                                  className="text-slate-400 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                                  aria-label="Delete task"
-                                >
-                                  <X size={12} />
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-
-                          {gTasks.some((t) => t.done) && (
-                            <div className="pt-2 border-t border-slate-200/70 dark:border-white/10 space-y-1">
-                              <div className="text-[11px] font-semibold text-slate-400 px-1">
-                                Completed ({gTasks.filter((t) => t.done).length})
-                              </div>
-                              {gTasks.filter((t) => t.done).map((task) => (
-                                <div
-                                  key={task.id}
-                                  className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60 group"
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() => setGTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, done: false } : t)))}
-                                    className="w-4 h-4 rounded-full bg-[#1a73e8] text-white flex items-center justify-center text-[10px] shrink-0"
-                                    aria-label="Mark task undone"
-                                  >
-                                    ✓
-                                  </button>
-                                  <span className="flex-1 text-xs text-slate-400 line-through truncate">
-                                    {task.text}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => setGTasks((prev) => prev.filter((t) => t.id !== task.id))}
-                                    className="text-slate-400 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                                    aria-label="Delete task"
-                                  >
-                                    <X size={12} />
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
+                      <TasksPanel
+                        tasks={gTasks}
+                        lists={taskLists}
+                        activeListId={activeTaskListId}
+                        currentBranchId={currentBranchId}
+                        onSelectList={(id) => busTasksStore.setActiveListId(ownerKey, id)}
+                        onCreateList={(name) => busTasksStore.createList(ownerKey, name)}
+                        onRenameList={(id, name) => busTasksStore.renameList(ownerKey, id, name)}
+                        onDeleteList={(id) => busTasksStore.deleteList(ownerKey, id)}
+                        onClose={() => setActiveTab(null)}
+                        onAddTask={(t) => busTasksStore.addTask(ownerKey, t)}
+                        onUpdateTask={(id, patch) => busTasksStore.updateTask(ownerKey, id, patch)}
+                        onDeleteTask={(id) => busTasksStore.deleteTask(ownerKey, id)}
+                        onReorderTasks={(ids) => busTasksStore.reorderTasks(ownerKey, ids)}
+                        onClearCompleted={(listId) => busTasksStore.clearCompleted(ownerKey, listId)}
+                      />
                     )}
 
                     {/* 6. Keyboard Shortcuts & Input Tools Panel (Rendered independently outside the drawer panel) */}
@@ -2015,6 +2066,16 @@ export function UtilityDrawer({
                       }}
                       className="relative group focus:outline-hidden cursor-pointer"
                     >
+                      {tool.id === 'gtasks' && gTasks.filter((t) => !t.completed).length > 0 && !isEditingPins && (
+                        <span className="absolute -top-1 -right-1 z-10 min-w-[16px] h-4 px-1 rounded-full bg-[#FF5201] text-white text-[10px] font-bold flex items-center justify-center shadow-xs">
+                          {gTasks.filter((t) => !t.completed).length}
+                        </span>
+                      )}
+                      {tool.id === 'gtasks' && hasDueReminder && !isEditingPins && (
+                        <span className="absolute -bottom-1 -right-1 z-10 w-3.5 h-3.5 rounded-full bg-[#0A3161] text-white text-[8px] flex items-center justify-center shadow-xs">
+                          🔔
+                        </span>
+                      )}
                       <div
                         className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${isEditingPins
                           ? isPinned
@@ -2481,6 +2542,23 @@ export function UtilityDrawer({
           </motion.div>
         )}
       </AnimatePresence>
+      {reminderToast && (
+        <div className="fixed bottom-5 right-20 z-[100] px-4 py-2.5 rounded-xl bg-[#0A3161] text-white text-xs font-medium shadow-xl flex items-center gap-3 border border-white/10">
+          <span className="text-[#FF5201] font-bold">🔔</span>
+          <span>{reminderToast}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setReminderToast(null);
+              setHasDueReminder(false);
+            }}
+            className="text-slate-300 hover:text-white ml-1"
+            aria-label="Dismiss reminder"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
     </>
   );
 }
