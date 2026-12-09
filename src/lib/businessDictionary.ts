@@ -950,8 +950,19 @@ export const getArchetypeConfig = (archetypeOrCategory?: string): ArchetypeConfi
   if (lower.includes('restaurant') || lower.includes('dining') || lower.includes('cafe') || lower.includes('restobar') || lower.includes('bistro') || lower.includes('club')) {
     return businessDictionary['Dining'];
   }
-  // Events / Movies / Darshan / Workshops specific check
-  if (lower.includes('movie') || lower.includes('cinema') || lower.includes('theatre') || lower.includes('concert') || lower.includes('event') || lower.includes('exhibition') || lower.includes('workshop') || lower.includes('darshan') || lower.includes('pooja') || lower.includes('nightlife')) {
+  // Temple Darshan / Pooja specific override
+  if (lower.includes('darshan') || lower.includes('dharshan') || lower.includes('pooja') || lower.includes('temple')) {
+    return {
+      ...businessDictionary['PassEntry'],
+      bookingsLabel: 'Darshan Passes',
+      drawerHeader: 'Darshan Pass Details',
+      assignedStaffLabel: 'Gate Coordinator',
+      customerDirLabel: 'Devotee Roster',
+      staffRosterLabel: 'Seva & Gate Roster',
+    };
+  }
+  // Events / Movies / Workshops specific check
+  if (lower.includes('movie') || lower.includes('cinema') || lower.includes('theatre') || lower.includes('concert') || lower.includes('event') || lower.includes('exhibition') || lower.includes('workshop') || lower.includes('nightlife')) {
     return businessDictionary['PassEntry'];
   }
   // Fuzzy check for other categories

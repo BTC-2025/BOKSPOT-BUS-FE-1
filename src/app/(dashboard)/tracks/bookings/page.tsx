@@ -539,7 +539,7 @@ export default function BookingsPage() {
                 <div className="col-span-1 md:col-span-1 flex items-center gap-2">
                   <span className="text-[10px] font-bold text-text-secondary flex items-center gap-1">
                     <UsersIcon size={10} />
-                    {b.metadata?.guestCount || (b.metadata as any)?.diningBooking?.guests || '—'}
+                    {b.metadata?.guestCount || b.metadata?.devotees || (b.metadata as any)?.diningBooking?.guests || '—'}
                   </span>
                 </div>
 
@@ -1284,9 +1284,39 @@ export default function BookingsPage() {
                   {!isEventOrganizerBooking(selectedBooking) && (
                     <>
                       <div className="text-[10px] font-black uppercase tracking-wider text-[#ff6325]">
-                        Caregiver &amp; Care Instructions
+                        {selectedBooking.serviceType?.toLowerCase().includes('darshan') || selectedBooking.metadata?.darshanTier
+                          ? 'Devotee & Contact Details'
+                          : 'Caregiver & Care Instructions'}
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {selectedBooking.metadata?.darshanTier && (
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Darshan Tier</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.darshanTier}</span>
+                          </div>
+                        )}
+                        {selectedBooking.metadata?.devotees && (
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Devotees</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.devotees}</span>
+                          </div>
+                        )}
+                        {Array.isArray(selectedBooking.metadata?.addons) && selectedBooking.metadata.addons.length > 0 && (
+                          <div className="sm:col-span-2">
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Add-ons</span>
+                            <span className="font-bold text-slate-900 dark:text-white">
+                              {selectedBooking.metadata.addons.map((a: any) => `${a.name} (₹${a.price})`).join(' • ')}
+                            </span>
+                          </div>
+                        )}
+                        {(selectedBooking.metadata?.notes || (selectedBooking as any).notes) && (
+                          <div className="sm:col-span-2">
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Gotra / Special Notes</span>
+                            <span className="font-bold text-slate-900 dark:text-white">
+                              {selectedBooking.metadata?.notes || (selectedBooking as any).notes}
+                            </span>
+                          </div>
+                        )}
                         {selectedBooking.metadata?.careFor && (
                           <div>
                             <span className="text-[10px] text-slate-400 font-bold uppercase block">Care For</span>
