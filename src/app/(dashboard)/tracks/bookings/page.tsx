@@ -1291,7 +1291,11 @@ export default function BookingsPage() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {selectedBooking.metadata?.darshanTier && (
                           <div>
-                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Darshan Tier</span>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">
+                              {selectedBooking.metadata?.poojaType || selectedBooking.metadata?.sankalpamName || selectedBooking.metadata?.nakshatra
+                                ? 'Pooja Package'
+                                : 'Darshan Tier'}
+                            </span>
                             <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.darshanTier}</span>
                           </div>
                         )}
@@ -1299,6 +1303,30 @@ export default function BookingsPage() {
                           <div>
                             <span className="text-[10px] text-slate-400 font-bold uppercase block">Devotees</span>
                             <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.devotees}</span>
+                          </div>
+                        )}
+                        {selectedBooking.metadata?.sankalpamName && (
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Sankalpam Name</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.sankalpamName}</span>
+                          </div>
+                        )}
+                        {selectedBooking.metadata?.nakshatra && (
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Nakshatra</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.nakshatra}</span>
+                          </div>
+                        )}
+                        {selectedBooking.metadata?.gotra && (
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Gotra</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.gotra}</span>
+                          </div>
+                        )}
+                        {selectedBooking.metadata?.prasadamMode && (
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Prasadam Delivery</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.prasadamMode}</span>
                           </div>
                         )}
                         {Array.isArray(selectedBooking.metadata?.addons) && selectedBooking.metadata.addons.length > 0 && (

@@ -950,11 +950,20 @@ export const getArchetypeConfig = (archetypeOrCategory?: string): ArchetypeConfi
   if (lower.includes('restaurant') || lower.includes('dining') || lower.includes('cafe') || lower.includes('restobar') || lower.includes('bistro') || lower.includes('club')) {
     return businessDictionary['Dining'];
   }
-  // Temple Darshan / Pooja specific override
-  if (lower.includes('darshan') || lower.includes('dharshan') || lower.includes('pooja') || lower.includes('temple')) {
+  // Pooja Slot specific override
+  if (lower.includes('pooja')) {
     return {
       ...businessDictionary['PassEntry'],
-      bookingsLabel: 'Darshan Passes',
+      drawerHeader: 'Pooja Booking Details',
+      assignedStaffLabel: 'Pooja Coordinator',
+      customerDirLabel: 'Devotee Roster',
+      staffRosterLabel: 'Purohit & Seva Roster',
+    };
+  }
+  // Temple Darshan specific override
+  if (lower.includes('darshan') || lower.includes('dharshan') || lower.includes('temple')) {
+    return {
+      ...businessDictionary['PassEntry'],
       drawerHeader: 'Darshan Pass Details',
       assignedStaffLabel: 'Gate Coordinator',
       customerDirLabel: 'Devotee Roster',
