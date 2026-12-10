@@ -29,11 +29,19 @@ export default function ListingEditorPage() {
       currentMerchant?.category?.toLowerCase().includes('darshan') ||
       currentMerchant?.category?.toLowerCase().includes('dharshan'));
 
-  if (isDarshanService) {
+  const isPoojaService =
+    mounted &&
+    (currentSvc?.name?.toLowerCase().includes('pooja') ||
+      currentSvc?.name?.toLowerCase().includes('puja') ||
+      currentMerchant?.category?.toLowerCase().includes('pooja') ||
+      currentMerchant?.category?.toLowerCase().includes('puja'));
+
+  if (isDarshanService || isPoojaService) {
     return (
       <TempleDarshanListingForm
         serviceId={serviceId}
         listingId={params.listingId as string}
+        mode={isPoojaService ? 'pooja' : 'darshan'}
         onClose={() => router.push(`/workspace/my-services/${serviceId}`)}
       />
     );

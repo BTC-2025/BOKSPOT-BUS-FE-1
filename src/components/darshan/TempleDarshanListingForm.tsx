@@ -69,12 +69,15 @@ function createNextSession(existing: DarshanSession[]): DarshanSession {
 export default function TempleDarshanListingForm({
   serviceId = 'default',
   listingId: propListingId,
+  mode = 'darshan',
   onClose,
 }: {
   serviceId?: string;
   listingId?: string;
+  mode?: 'darshan' | 'pooja';
   onClose?: () => void;
 }) {
+  const isPooja = mode === 'pooja';
   const router = useRouter();
   const store = useDarshanFormStore();
   const { services, updateService } = useVendorStore();
@@ -110,6 +113,7 @@ export default function TempleDarshanListingForm({
   const [locating, setLocating] = useState(false);
   const [customTierForId, setCustomTierForId] = useState<string | null>(null);
   const [customTierDraft, setCustomTierDraft] = useState('');
+  const [customPoojaDraft, setCustomPoojaDraft] = useState('');
   const [addingFacility, setAddingFacility] = useState(false);
   const [facilityDraft, setFacilityDraft] = useState('');
 
@@ -289,7 +293,7 @@ export default function TempleDarshanListingForm({
             Religious Services • PASS_ENTRY
           </span>
           <h1 className="text-xl sm:text-2xl font-bold text-[#0A3161] dark:text-white">
-            Temple Darshan Booking Setup
+            {isPooja ? 'Pooja Slot Booking Setup' : 'Temple Darshan Booking Setup'}
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -339,8 +343,9 @@ export default function TempleDarshanListingForm({
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#0A3161] dark:text-white">
-                  Step 1 — Temple Overview & Media
+                  {isPooja ? 'Step 1 — Pooja & Temple Overview' : 'Step 1 — Temple Overview & Media'}
                 </h2>
+                {!isPooja && (
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-semibold text-slate-500">Booking type:</span>
                   {(
@@ -364,6 +369,7 @@ export default function TempleDarshanListingForm({
                     </button>
                   ))}
                 </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -452,7 +458,7 @@ export default function TempleDarshanListingForm({
               {/* Darshan Sessions (unlimited) */}
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold">Darshan Sessions *</label>
+                  <label className="text-xs font-semibold">{isPooja ? 'Pooja Sessions *' : 'Darshan Sessions *'}</label>
                   <button
                     type="button"
                     onClick={() => updateData({ sessions: [...data.sessions, createNextSession(data.sessions)] })}
@@ -851,7 +857,7 @@ export default function TempleDarshanListingForm({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-bold text-[#0A3161] dark:text-white">
-                  Step 2 — Ticket Types & Pricing
+                  {isPooja ? 'Step 2 — Pooja Packages & Samagri' : 'Step 2 — Ticket Types & Pricing'}
                 </h2>
                 <button
                   type="button"
@@ -869,9 +875,172 @@ export default function TempleDarshanListingForm({
                   className="px-3 py-1.5 rounded-xl bg-[#FF5201] text-white text-xs font-semibold inline-flex items-center gap-1"
                 >
                   <Plus size={14} />
-                  <span>Add Tier</span>
+                  <span>{isPooja ? 'Add Package' : 'Add Tier'}</span>
                 </button>
               </div>
+
+              {isPooja && (
+                <div className="p-4 rounded-2xl bg-orange-50/70 dark:bg-orange-950/20 border border-orange-200/70 dark:border-orange-900/30 space-y-4">
+                  <div className="space-y-2">
+                    <label className="block text-xs font-bold text-slate-800 dark:text-white">
+                      Add Pooja Type (Quick pick or Custom)
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['Archana', 'Abhishekam', 'Homam', 'Sahasranamam', 'Navagraha Pooja', 'Ganapathi Homam'].map((pt) => {
+                        const existing: any[] = Array.isArray((data as any).poojaItems) ? (data as any).poojaItems : [];
+                        const already = existing.some((p) => p.name === pt);
+                        return (
+                          <button
+                            key={pt}
+                            type="button"
+                            onClick={() => {
+                              if (already) return;
+                              const next = [
+                                ...existing,
+                                {
+                                  id: `pooja-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                                  name: pt,
+                                  price: 250,
+                                  duration: '30 mins',
+                                  timings: '07:00 - 08:00, 18:00 - 19:00',
+                                  samagriMode: 'included',
+                                  samagriItems: 'Flowers, Coconut, Fruits, Incense',
+                                },
+                              ];
+                              updateData({ poojaItems: next, poojaType: pt } as any);
+                            }}
+                            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all ${
+                              already ? 'bg-[#ff6325] text-white' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                            }`}
+                          >
+                            {already ? `✓ ${pt}` : `+ ${pt}`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={customPoojaDraft}
+                        onChange={(e) => setCustomPoojaDraft(e.target.value)}
+                        placeholder="Custom pooja name (e.g. Ayushya Homam)"
+                        className="flex-1 h-9 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 text-xs font-semibold"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const name = customPoojaDraft.trim();
+                          if (!name) return;
+                          const existing: any[] = Array.isArray((data as any).poojaItems) ? (data as any).poojaItems : [];
+                          const next = [
+                            ...existing,
+                            {
+                              id: `pooja-${Date.now()}`,
+                              name,
+                              price: 500,
+                              duration: '1 hr',
+                              timings: '07:00 - 08:00',
+                              samagriMode: 'included',
+                              samagriItems: 'Flowers, Coconut, Ghee, Fruits',
+                            },
+                          ];
+                          updateData({ poojaItems: next, poojaType: name } as any);
+                          setCustomPoojaDraft('');
+                        }}
+                        className="px-4 h-9 rounded-xl bg-[#0A3161] text-white text-xs font-bold"
+                      >
+                        + Add Custom
+                      </button>
+                    </div>
+                  </div>
+
+                  {Array.isArray((data as any).poojaItems) && (data as any).poojaItems.length > 0 && (
+                    <div className="space-y-3">
+                      {(data as any).poojaItems.map((pItem: any, idx: number) => {
+                        const updatePoojaItem = (patch: Record<string, any>) => {
+                          const list = [...((data as any).poojaItems || [])];
+                          list[idx] = { ...list[idx], ...patch };
+                          updateData({ poojaItems: list } as any);
+                        };
+                        return (
+                          <div key={pItem.id} className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 space-y-2.5">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-black text-[#0A3161] dark:text-white">{pItem.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const list = ((data as any).poojaItems || []).filter((_: any, i: number) => i !== idx);
+                                  updateData({ poojaItems: list } as any);
+                                }}
+                                className="text-[11px] font-bold text-red-500 hover:underline"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-500 mb-1">Price (₹)</label>
+                                <input
+                                  type="number"
+                                  value={pItem.price}
+                                  onChange={(e) => updatePoojaItem({ price: Number(e.target.value) || 0 })}
+                                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs font-semibold"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-500 mb-1">Duration</label>
+                                <select
+                                  value={pItem.duration}
+                                  onChange={(e) => updatePoojaItem({ duration: e.target.value })}
+                                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs font-semibold bg-white dark:bg-slate-800"
+                                >
+                                  <option value="30 mins">30 mins</option>
+                                  <option value="45 mins">45 mins</option>
+                                  <option value="1 hr">1 hr</option>
+                                  <option value="2 hrs">2 hrs</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-500 mb-1">Samagri</label>
+                                <select
+                                  value={pItem.samagriMode}
+                                  onChange={(e) => updatePoojaItem({ samagriMode: e.target.value })}
+                                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs font-semibold bg-white dark:bg-slate-800"
+                                >
+                                  <option value="included">Included by Temple</option>
+                                  <option value="bring_own">Devotee Brings Own</option>
+                                </select>
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-500 mb-1">Pooja Timings (comma separated)</label>
+                                <input
+                                  type="text"
+                                  value={pItem.timings}
+                                  onChange={(e) => updatePoojaItem({ timings: e.target.value })}
+                                  placeholder="e.g. 07:00 - 08:00, 18:00 - 19:00"
+                                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-500 mb-1">Pooja Things / Samagri List</label>
+                                <input
+                                  type="text"
+                                  value={pItem.samagriItems}
+                                  onChange={(e) => updatePoojaItem({ samagriItems: e.target.value })}
+                                  placeholder="e.g. Flowers, Coconut, Ghee, Fruits"
+                                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {errors.tiers && <p className="text-xs text-rose-500">{errors.tiers}</p>}
 
