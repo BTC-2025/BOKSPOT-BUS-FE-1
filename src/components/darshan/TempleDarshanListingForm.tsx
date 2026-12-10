@@ -207,6 +207,10 @@ export default function TempleDarshanListingForm({
 
   const handleNext = () => {
     if (!validateCurrentStep()) return;
+    if (isPooja && step === 2) {
+      setStep(4);
+      return;
+    }
     if (step < 4) setStep(step + 1);
   };
 
@@ -214,7 +218,7 @@ export default function TempleDarshanListingForm({
     if (targetStep < step) {
       setErrors({});
       setStep(targetStep);
-    } else if (targetStep === step + 1) {
+    } else if (targetStep === step + 1 || (isPooja && step === 2 && targetStep === 4)) {
       if (validateCurrentStep()) setStep(targetStep);
     }
   };
@@ -305,10 +309,10 @@ export default function TempleDarshanListingForm({
             Clear draft
           </button>
           <div className="flex items-center gap-1.5 overflow-x-auto">
-            {STEPS.map((s) => {
+            {STEPS.filter((s) => !(isPooja && s.num === 3)).map((s, idx) => {
               const isActive = step === s.num;
               const isDone = step > s.num;
-              const canClick = s.num < step || s.num === step + 1;
+              const canClick = s.num < step || s.num === step + 1 || (isPooja && step === 2 && s.num === 4);
               return (
                 <button
                   key={s.num}
@@ -326,9 +330,9 @@ export default function TempleDarshanListingForm({
                   }`}
                 >
                   <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
-                    {isDone ? <Check size={10} /> : s.num}
+                    {isDone ? <Check size={10} /> : idx + 1}
                   </span>
-                  <span>{s.label}</span>
+                  <span>{s.num === 2 && isPooja ? 'Pooja Packages' : s.label}</span>
                 </button>
               );
             })}
@@ -859,24 +863,26 @@ export default function TempleDarshanListingForm({
                 <h2 className="text-base font-bold text-[#0A3161] dark:text-white">
                   {isPooja ? 'Step 2 — Pooja Packages & Samagri' : 'Step 2 — Ticket Types & Pricing'}
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextTier: DarshanTier = {
-                      id: `tier-${Date.now()}`,
-                      name: 'Special Entry',
-                      price: 300,
-                      maxDevotees: 4,
-                      requiredIdTypes: ['Aadhaar'],
-                      eligibilityNote: '',
-                    };
-                    updateData({ tiers: [...data.tiers, nextTier] });
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-[#FF5201] text-white text-xs font-semibold inline-flex items-center gap-1"
-                >
-                  <Plus size={14} />
-                  <span>{isPooja ? 'Add Package' : 'Add Tier'}</span>
-                </button>
+                {!isPooja && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextTier: DarshanTier = {
+                        id: `tier-${Date.now()}`,
+                        name: 'Special Entry',
+                        price: 300,
+                        maxDevotees: 4,
+                        requiredIdTypes: ['Aadhaar'],
+                        eligibilityNote: '',
+                      };
+                      updateData({ tiers: [...data.tiers, nextTier] });
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[#FF5201] text-white text-xs font-semibold inline-flex items-center gap-1"
+                  >
+                    <Plus size={14} />
+                    <span>Add Tier</span>
+                  </button>
+                )}
               </div>
 
               {isPooja && (
@@ -977,44 +983,101 @@ export default function TempleDarshanListingForm({
                                 Remove
                               </button>
                             </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                               <div>
-                                <label className="block text-[10px] font-bold text-slate-500 mb-1">Price (₹)</label>
+                                <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                                  {pItem.samagriMode === 'optional' ? 'Base Price (Without Samagri ₹)' : 'Price (₹)'}
+                                </label>
                                 <input
                                   type="number"
+                                  min={0}
                                   value={pItem.price}
                                   onChange={(e) => updatePoojaItem({ price: Number(e.target.value) || 0 })}
                                   className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs font-semibold"
                                 />
                               </div>
                               <div>
-                                <label className="block text-[10px] font-bold text-slate-500 mb-1">Duration</label>
-                                <select
-                                  value={pItem.duration}
+                                <label className="block text-[10px] font-bold text-slate-500 mb-1">Max Persons</label>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={pItem.maxPersons ?? 4}
+                                  onChange={(e) => updatePoojaItem({ maxPersons: Math.max(1, Number(e.target.value) || 1) })}
+                                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs font-semibold"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-500 mb-1">Duration (Custom)</label>
+                                <input
+                                  type="text"
+                                  value={pItem.duration || ''}
                                   onChange={(e) => updatePoojaItem({ duration: e.target.value })}
-                                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs font-semibold bg-white dark:bg-slate-800"
-                                >
-                                  <option value="30 mins">30 mins</option>
-                                  <option value="45 mins">45 mins</option>
-                                  <option value="1 hr">1 hr</option>
-                                  <option value="2 hrs">2 hrs</option>
-                                </select>
+                                  placeholder="e.g. 45 mins, 1 hr 30 mins"
+                                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs font-semibold"
+                                />
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {['15 mins', '30 mins', '1 hr', '2 hrs'].map((d) => (
+                                    <button
+                                      key={d}
+                                      type="button"
+                                      onClick={() => updatePoojaItem({ duration: d })}
+                                      className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${
+                                        pItem.duration === d
+                                          ? 'bg-[#0A3161] text-white border-[#0A3161]'
+                                          : 'bg-slate-50 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-white/10'
+                                      }`}
+                                    >
+                                      {d}
+                                    </button>
+                                  ))}
+                                </div>
                               </div>
                               <div>
                                 <label className="block text-[10px] font-bold text-slate-500 mb-1">Samagri</label>
                                 <select
-                                  value={pItem.samagriMode}
+                                  value={pItem.samagriMode || 'included'}
                                   onChange={(e) => updatePoojaItem({ samagriMode: e.target.value })}
                                   className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs font-semibold bg-white dark:bg-slate-800"
                                 >
                                   <option value="included">Included by Temple</option>
                                   <option value="bring_own">Devotee Brings Own</option>
+                                  <option value="optional">Optional (+ Extra ₹)</option>
                                 </select>
+                                {pItem.samagriMode === 'optional' && (
+                                  <div className="mt-1.5">
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      value={pItem.samagriPrice ?? 200}
+                                      onChange={(e) => updatePoojaItem({ samagriPrice: Math.max(0, Number(e.target.value) || 0) })}
+                                      placeholder="Samagri +₹"
+                                      className="w-full h-7 px-2 rounded-lg border border-orange-200 dark:border-orange-900/40 bg-orange-50/50 dark:bg-orange-950/20 text-[11px] font-bold text-[#FF5201]"
+                                    />
+                                    <p className="text-[9px] text-slate-500 mt-0.5">
+                                      Without: ₹{Number(pItem.price || 0)} • With: ₹{Number(pItem.price || 0) + Number(pItem.samagriPrice ?? 200)}
+                                    </p>
+                                  </div>
+                                )}
                               </div>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               <div>
-                                <label className="block text-[10px] font-bold text-slate-500 mb-1">Pooja Timings (comma separated)</label>
+                                <div className="flex items-center justify-between mb-1">
+                                  <label className="block text-[10px] font-bold text-slate-500">Pooja Timings (Custom slots)</label>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const existingSlots = String(pItem.timings || '')
+                                        .split(',')
+                                        .map((s) => s.trim())
+                                        .filter(Boolean);
+                                      updatePoojaItem({ timings: [...existingSlots, '09:00 - 10:00'].join(', ') });
+                                    }}
+                                    className="text-[10px] font-bold text-[#FF5201] hover:underline"
+                                  >
+                                    + Add Slot
+                                  </button>
+                                </div>
                                 <input
                                   type="text"
                                   value={pItem.timings}
@@ -1042,10 +1105,12 @@ export default function TempleDarshanListingForm({
                 </div>
               )}
 
-              {errors.tiers && <p className="text-xs text-rose-500">{errors.tiers}</p>}
+              {!isPooja && (
+                <>
+                  {errors.tiers && <p className="text-xs text-rose-500">{errors.tiers}</p>}
 
-              <div className="space-y-3">
-                {data.tiers.map((tier, idx) => (
+                  <div className="space-y-3">
+                    {data.tiers.map((tier, idx) => (
                   <div key={tier.id} className="p-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-slate-800/50 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-[#0A3161] dark:text-blue-300">Tier #{idx + 1}</span>
@@ -1219,7 +1284,9 @@ export default function TempleDarshanListingForm({
                     </div>
                   </div>
                 ))}
-              </div>
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -1265,7 +1332,9 @@ export default function TempleDarshanListingForm({
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold mb-1">Max people per day (optional)</label>
+                      <label className="block text-xs font-semibold mb-1">
+                        {isPooja ? 'Max Pooja Bookings per day (optional)' : 'Max people per day (optional)'}
+                      </label>
                       <input
                         type="number"
                         min={1}
@@ -1291,7 +1360,9 @@ export default function TempleDarshanListingForm({
                     </div>
                     {!data.useTimeSlots && (
                       <div>
-                        <label className="block text-xs font-semibold mb-1">Booking closes (mins before closing)</label>
+                        <label className="block text-xs font-semibold mb-1">
+                          {isPooja ? 'Booking cutoff (mins before pooja)' : 'Booking closes (mins before closing)'}
+                        </label>
                         <input
                           type="number"
                           min={0}
@@ -1304,26 +1375,30 @@ export default function TempleDarshanListingForm({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Show ticket at *</label>
+                    <label className="block text-xs font-semibold mb-1">
+                      {isPooja ? 'Reporting / Pooja Counter *' : 'Show ticket at *'}
+                    </label>
                     <input
                       type="text"
                       value={data.showTicketAt}
                       onChange={(e) => updateData({ showTicketAt: e.target.value })}
-                      placeholder="e.g. Special queue entrance, North Gate"
+                      placeholder={isPooja ? 'e.g. Pooja Counter, Main Mandapam, Temple Office' : 'e.g. Special queue entrance, North Gate'}
                       className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 text-xs"
                     />
                     {errors.showTicketAt && <p className="text-xs text-rose-500 mt-1">{errors.showTicketAt}</p>}
                   </div>
 
-                  <label className="flex items-center gap-2 text-xs font-semibold pt-1">
-                    <input
-                      type="checkbox"
-                      checked={data.useTimeSlots}
-                      onChange={(e) => updateData({ useTimeSlots: e.target.checked })}
-                      className="accent-[#FF5201]"
-                    />
-                    <span>Use time slots (optional)</span>
-                  </label>
+                  {!isPooja && (
+                    <label className="flex items-center gap-2 text-xs font-semibold pt-1">
+                      <input
+                        type="checkbox"
+                        checked={data.useTimeSlots}
+                        onChange={(e) => updateData({ useTimeSlots: e.target.checked })}
+                        className="accent-[#FF5201]"
+                      />
+                      <span>Use time slots (optional)</span>
+                    </label>
+                  )}
 
                   {data.useTimeSlots && (
                     <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 space-y-3">
@@ -1587,8 +1662,22 @@ export default function TempleDarshanListingForm({
           {step === 4 && (
             <div className="space-y-4">
               <h2 className="text-base font-bold text-[#0A3161] dark:text-white">
-                Step 4 — Rules, Add-ons & Payment
+                {isPooja ? 'Step 3 — Rules, Add-ons & Payment' : 'Step 4 — Rules, Add-ons & Payment'}
               </h2>
+
+              {isPooja && (
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Reporting / Pooja Counter *</label>
+                  <input
+                    type="text"
+                    value={data.showTicketAt}
+                    onChange={(e) => updateData({ showTicketAt: e.target.value })}
+                    placeholder="e.g. Pooja Counter, Main Mandapam, Temple Office"
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 text-xs"
+                  />
+                  {errors.showTicketAt && <p className="text-xs text-rose-500 mt-1">{errors.showTicketAt}</p>}
+                </div>
+              )}
 
               <label className="flex items-center gap-2 text-xs font-semibold">
                 <input
@@ -1599,6 +1688,93 @@ export default function TempleDarshanListingForm({
                 />
                 <span>Mandatory Original ID Proof at Entry</span>
               </label>
+
+              {isPooja && (
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 space-y-2.5">
+                  <label className="block text-xs font-semibold">Prasadam Delivery / Collection Options (Customer Dropdown)</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Array.from(
+                      new Set([
+                        'Collect at Temple',
+                        'Collect at Mandapam / Venue',
+                        'Prasadam Courier',
+                        ...(Array.isArray((data as any).prasadamOptions) ? (data as any).prasadamOptions : []),
+                      ])
+                    ).map((opt: string) => {
+                      const opts: string[] = Array.isArray((data as any).prasadamOptions) && (data as any).prasadamOptions.length > 0
+                        ? (data as any).prasadamOptions
+                        : ['Collect at Temple'];
+                      const active = opts.includes(opt);
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => {
+                            const next = active ? opts.filter((o) => o !== opt) : [...opts, opt];
+                            updateData({ prasadamOptions: next.length > 0 ? next : ['Collect at Temple'] } as any);
+                          }}
+                          className={`${chipClass(active)} inline-flex items-center gap-1.5`}
+                        >
+                          <span>{active ? `✓ ${opt}` : `+ ${opt}`}</span>
+                          {active && !['Collect at Temple', 'Collect at Mandapam / Venue', 'Prasadam Courier'].includes(opt) && (
+                            <span
+                              role="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const next = opts.filter((o) => o !== opt);
+                                updateData({ prasadamOptions: next.length > 0 ? next : ['Collect at Temple'] } as any);
+                              }}
+                              className="ml-0.5 text-white/80 hover:text-white font-black leading-none"
+                            >
+                              ×
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      id="custom-prasadam-opt-input"
+                      type="text"
+                      placeholder="Custom option (e.g. Home Delivery, Office Pickup)"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const val = (e.currentTarget.value || '').trim();
+                          if (!val) return;
+                          const opts: string[] = Array.isArray((data as any).prasadamOptions) && (data as any).prasadamOptions.length > 0
+                            ? (data as any).prasadamOptions
+                            : ['Collect at Temple'];
+                          if (!opts.includes(val)) {
+                            updateData({ prasadamOptions: [...opts, val] } as any);
+                          }
+                          e.currentTarget.value = '';
+                        }
+                      }}
+                      className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const el = document.getElementById('custom-prasadam-opt-input') as HTMLInputElement | null;
+                        const val = (el?.value || '').trim();
+                        if (!val) return;
+                        const opts: string[] = Array.isArray((data as any).prasadamOptions) && (data as any).prasadamOptions.length > 0
+                          ? (data as any).prasadamOptions
+                          : ['Collect at Temple'];
+                        if (!opts.includes(val)) {
+                          updateData({ prasadamOptions: [...opts, val] } as any);
+                        }
+                        if (el) el.value = '';
+                      }}
+                      className="px-3 h-8 rounded-lg bg-[#0A3161] text-white text-xs font-bold shrink-0"
+                    >
+                      + Add
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold mb-1">Dress Code</label>
@@ -1800,7 +1976,7 @@ export default function TempleDarshanListingForm({
           <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-white/10">
             <button
               type="button"
-              onClick={() => step > 1 && setStep(step - 1)}
+              onClick={() => step > 1 && setStep(isPooja && step === 4 ? 2 : step - 1)}
               disabled={step === 1}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1"
             >
@@ -1845,7 +2021,11 @@ export default function TempleDarshanListingForm({
                 <span className="text-white/70 text-xs font-medium">Temple Cover Photo</span>
               )}
               <span className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#FF5201] text-white text-xs font-bold shadow-xs">
-                {minPrice === null
+                {isPooja
+                  ? Array.isArray((data as any).poojaItems) && (data as any).poojaItems.length > 0
+                    ? `Pooja from ₹${Math.min(...(data as any).poojaItems.map((p: any) => Number(p.price) || 0)).toLocaleString('en-IN')}`
+                    : 'Add a pooja package'
+                  : minPrice === null
                   ? 'Add a ticket type'
                   : minPrice === 0
                   ? 'Free Darshan'
@@ -1911,7 +2091,15 @@ export default function TempleDarshanListingForm({
               )}
 
               <div className="pt-2 border-t border-slate-100 dark:border-white/10 flex items-center justify-between text-[11px] text-slate-500">
-                <span>{hasTiers ? `${data.tiers.length} Darshan Tier(s)` : 'Add a darshan tier'}</span>
+                <span>
+                  {isPooja
+                    ? Array.isArray((data as any).poojaItems) && (data as any).poojaItems.length > 0
+                      ? `${(data as any).poojaItems.length} Pooja Package(s)`
+                      : 'Add a pooja package'
+                    : hasTiers
+                    ? `${data.tiers.length} Darshan Tier(s)`
+                    : 'Add a darshan tier'}
+                </span>
                 <span className="font-semibold text-[#0A3161] dark:text-blue-300">
                   {data.paymentMode === 'full'
                     ? 'Full Pay'
