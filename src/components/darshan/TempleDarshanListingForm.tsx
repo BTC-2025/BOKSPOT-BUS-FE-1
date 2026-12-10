@@ -205,9 +205,13 @@ export default function TempleDarshanListingForm({
     return false;
   };
 
+  useEffect(() => {
+    if (step === 3) setStep(4);
+  }, [step]);
+
   const handleNext = () => {
     if (!validateCurrentStep()) return;
-    if (isPooja && step === 2) {
+    if (step === 2) {
       setStep(4);
       return;
     }
@@ -218,7 +222,7 @@ export default function TempleDarshanListingForm({
     if (targetStep < step) {
       setErrors({});
       setStep(targetStep);
-    } else if (targetStep === step + 1 || (isPooja && step === 2 && targetStep === 4)) {
+    } else if (targetStep === step + 1 || (step === 2 && targetStep === 4)) {
       if (validateCurrentStep()) setStep(targetStep);
     }
   };
@@ -309,10 +313,10 @@ export default function TempleDarshanListingForm({
             Clear draft
           </button>
           <div className="flex items-center gap-1.5 overflow-x-auto">
-            {STEPS.filter((s) => !(isPooja && s.num === 3)).map((s, idx) => {
+            {STEPS.filter((s) => s.num !== 3).map((s, idx) => {
               const isActive = step === s.num;
               const isDone = step > s.num;
-              const canClick = s.num < step || s.num === step + 1 || (isPooja && step === 2 && s.num === 4);
+              const canClick = s.num < step || s.num === step + 1 || (step === 2 && s.num === 4);
               return (
                 <button
                   key={s.num}
@@ -620,6 +624,113 @@ export default function TempleDarshanListingForm({
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Special Dates (Festival / Eclipse / Closed) */}
+              <div className="pt-2 border-t border-slate-200 dark:border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold">Special Dates (Festival / Eclipse)</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const item: SpecialDateEntry = {
+                        id: `sd-${Date.now()}`,
+                        dateFrom: '',
+                        dateTo: '',
+                        name: '',
+                        type: '',
+                        notice: '',
+                      };
+                      updateData({ specialDates: [...data.specialDates, item] });
+                    }}
+                    className="text-xs font-semibold text-[#0A3161] dark:text-blue-300 hover:underline"
+                  >
+                    + Add Special Date
+                  </button>
+                </div>
+                {data.specialDates.length === 0 ? (
+                  <p className="text-xs text-slate-400">No special dates yet.</p>
+                ) : (
+                  data.specialDates.map((sd) => (
+                    <div key={sd.id} className="p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/40 space-y-2 text-xs">
+                      <div className="flex flex-wrap items-end gap-2">
+                        <div>
+                          <label className="block text-[10px] text-slate-500 mb-0.5">From date</label>
+                          <input
+                            type="date"
+                            min={todayStr}
+                            value={sd.dateFrom}
+                            onChange={(e) =>
+                              updateData({
+                                specialDates: data.specialDates.map((x) => (x.id === sd.id ? { ...x, dateFrom: e.target.value } : x)),
+                              })
+                            }
+                            className="h-8 px-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-500 mb-0.5">To date (optional)</label>
+                          <input
+                            type="date"
+                            min={sd.dateFrom || todayStr}
+                            value={sd.dateTo}
+                            onChange={(e) =>
+                              updateData({
+                                specialDates: data.specialDates.map((x) => (x.id === sd.id ? { ...x, dateTo: e.target.value } : x)),
+                              })
+                            }
+                            className="h-8 px-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900"
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          value={sd.name}
+                          onChange={(e) =>
+                            updateData({
+                              specialDates: data.specialDates.map((x) => (x.id === sd.id ? { ...x, name: e.target.value } : x)),
+                            })
+                          }
+                          placeholder="Festival / Event name"
+                          className="flex-1 min-w-[140px] h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => updateData({ specialDates: data.specialDates.filter((x) => x.id !== sd.id) })}
+                          className="text-rose-500 p-1"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                      <div className="flex gap-1.5">
+                        {(['Closed', 'Different timing'] as const).map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() =>
+                              updateData({
+                                specialDates: data.specialDates.map((x) => (x.id === sd.id ? { ...x, type: t as any } : x)),
+                              })
+                            }
+                            className={chipClass(sd.type === t)}
+                          >
+                            {t}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        value={sd.notice}
+                        onChange={(e) =>
+                          updateData({
+                            specialDates: data.specialDates.map((x) => (x.id === sd.id ? { ...x, notice: e.target.value } : x)),
+                          })
+                        }
+                        placeholder="Notice message (optional)"
+                        className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900"
+                      />
+                    </div>
+                  ))
+                )}
               </div>
 
               {/* Map Lat / Lng */}
@@ -1662,17 +1773,19 @@ export default function TempleDarshanListingForm({
           {step === 4 && (
             <div className="space-y-4">
               <h2 className="text-base font-bold text-[#0A3161] dark:text-white">
-                {isPooja ? 'Step 3 — Rules, Add-ons & Payment' : 'Step 4 — Rules, Add-ons & Payment'}
+                Step 3 — Rules, Add-ons & Payment
               </h2>
 
-              {isPooja && (
+              {data.ticketMode === 'special_tickets' && (
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Reporting / Pooja Counter *</label>
+                  <label className="block text-xs font-semibold mb-1">
+                    {isPooja ? 'Reporting / Pooja Counter *' : 'Show ticket at *'}
+                  </label>
                   <input
                     type="text"
                     value={data.showTicketAt}
                     onChange={(e) => updateData({ showTicketAt: e.target.value })}
-                    placeholder="e.g. Pooja Counter, Main Mandapam, Temple Office"
+                    placeholder={isPooja ? 'e.g. Pooja Counter, Main Mandapam, Temple Office' : 'e.g. Special queue entrance, North Gate'}
                     className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 text-xs"
                   />
                   {errors.showTicketAt && <p className="text-xs text-rose-500 mt-1">{errors.showTicketAt}</p>}
@@ -1976,7 +2089,7 @@ export default function TempleDarshanListingForm({
           <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-white/10">
             <button
               type="button"
-              onClick={() => step > 1 && setStep(isPooja && step === 4 ? 2 : step - 1)}
+              onClick={() => step > 1 && setStep(step === 4 ? 2 : step - 1)}
               disabled={step === 1}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1"
             >
