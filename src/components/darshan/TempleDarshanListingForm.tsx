@@ -87,7 +87,14 @@ export default function TempleDarshanListingForm({
   const [editingListingId, setEditingListingId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!propListingId || propListingId === 'new') return;
+    if (!propListingId || propListingId === 'new') {
+      if (editingListingId !== 'new') {
+        setEditingListingId('new');
+        store.resetForm(serviceId);
+        setErrors({});
+      }
+      return;
+    }
     if (editingListingId === propListingId) return;
     const existing: any = savedListings.find((l: any) => l.id === propListingId);
     if (existing) {
@@ -380,25 +387,103 @@ export default function TempleDarshanListingForm({
                 )}
               </div>
 
+              {/* Faith Selector (Locked when editing an existing listing) */}
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#0A3161] dark:text-white">
+                    Faith / Tradition {(propListingId && propListingId !== 'new') ? '(Locked)' : ''}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'hindu', label: 'Hindu' },
+                        { id: 'christian', label: 'Christian' },
+                        { id: 'muslim', label: 'Muslim' },
+                      ] as const
+                    ).map((f) => {
+                      const active = (data.faith || 'hindu') === f.id;
+                      const locked = Boolean(propListingId && propListingId !== 'new');
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          disabled={locked && !active}
+                          onClick={() => !locked && updateData({ faith: f.id })}
+                          className={`${chipClass(active)} ${locked && !active ? 'opacity-40 cursor-not-allowed' : ''}`}
+                        >
+                          {f.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                {(data.faith || 'hindu') === 'muslim' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Place Type:</span>
+                    <div className="flex gap-1.5">
+                      {(
+                        [
+                          { id: 'dargah', label: 'Dargah (Ziyarat + Offering)' },
+                          { id: 'mosque', label: 'Mosque (Offering / Dua only)' },
+                        ] as const
+                      ).map((pt) => (
+                        <button
+                          key={pt.id}
+                          type="button"
+                          onClick={() => updateData({ muslimPlaceType: pt.id })}
+                          className={chipClass((data.muslimPlaceType || 'dargah') === pt.id)}
+                        >
+                          {pt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Temple Name *</label>
+                  <label className="block text-xs font-semibold mb-1">
+                    {(data.faith || 'hindu') === 'christian'
+                      ? 'Church Name *'
+                      : (data.faith || 'hindu') === 'muslim'
+                      ? 'Dargah / Mosque Name *'
+                      : 'Temple Name *'}
+                  </label>
                   <input
                     type="text"
                     value={data.templeName}
                     onChange={(e) => updateData({ templeName: e.target.value })}
-                    placeholder="e.g. Sri Kapaleeshwarar Temple"
+                    placeholder={
+                      (data.faith || 'hindu') === 'christian'
+                        ? 'e.g. Santhome Cathedral Basilica'
+                        : (data.faith || 'hindu') === 'muslim'
+                        ? 'e.g. Nagore Dargah'
+                        : 'e.g. Sri Kapaleeshwarar Temple'
+                    }
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 text-sm"
                   />
                   {errors.templeName && <p className="text-xs text-rose-500 mt-1">{errors.templeName}</p>}
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Main Deity *</label>
+                  <label className="block text-xs font-semibold mb-1">
+                    {(data.faith || 'hindu') === 'christian'
+                      ? 'Patron Saint / Denomination *'
+                      : (data.faith || 'hindu') === 'muslim'
+                      ? 'Saint / Shrine *'
+                      : 'Main Deity *'}
+                  </label>
                   <input
                     type="text"
                     value={data.mainDeity}
                     onChange={(e) => updateData({ mainDeity: e.target.value })}
-                    placeholder="e.g. Lord Shiva"
+                    placeholder={
+                      (data.faith || 'hindu') === 'christian'
+                        ? 'e.g. St. Thomas / Roman Catholic'
+                        : (data.faith || 'hindu') === 'muslim'
+                        ? 'e.g. Hazrat Shahul Hameed'
+                        : 'e.g. Lord Shiva'
+                    }
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 text-sm"
                   />
                   {errors.mainDeity && <p className="text-xs text-rose-500 mt-1">{errors.mainDeity}</p>}
@@ -439,7 +524,13 @@ export default function TempleDarshanListingForm({
                   {errors.helplineNumber && <p className="text-xs text-rose-500 mt-1">{errors.helplineNumber}</p>}
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Trust Registration Number (optional)</label>
+                  <label className="block text-xs font-semibold mb-1">
+                    {(data.faith || 'hindu') === 'christian'
+                      ? 'Parish / Diocese Letter (optional)'
+                      : (data.faith || 'hindu') === 'muslim'
+                      ? 'Wakf Board / Dargah Committee Letter (optional)'
+                      : 'Trust Registration Number (optional)'}
+                  </label>
                   <input
                     type="text"
                     value={data.trustRegNumber}
@@ -733,6 +824,82 @@ export default function TempleDarshanListingForm({
                 )}
               </div>
 
+              {/* Blocked Time Windows (Mass / Namaz / Abhishekam) */}
+              <div className="pt-2 border-t border-slate-200 dark:border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold">
+                    Blocked Time Windows (optional — e.g. {(data.faith || 'hindu') === 'christian' ? 'Mass timings' : (data.faith || 'hindu') === 'muslim' ? 'Namaz / Friday Jummah' : 'Abhishekam / Pooja'})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const list = Array.isArray(data.blockedWindows) ? data.blockedWindows : [];
+                      updateData({
+                        blockedWindows: [
+                          ...list,
+                          {
+                            id: `bw-${Date.now()}`,
+                            label: (data.faith || 'hindu') === 'christian' ? 'Mass' : (data.faith || 'hindu') === 'muslim' ? 'Namaz' : 'Abhishekam',
+                            start: '12:00',
+                            end: '13:00',
+                          },
+                        ],
+                      });
+                    }}
+                    className="text-xs font-semibold text-[#0A3161] dark:text-blue-300 hover:underline"
+                  >
+                    + Add Blocked Window
+                  </button>
+                </div>
+                {Array.isArray(data.blockedWindows) && data.blockedWindows.length > 0 && (
+                  <div className="space-y-2">
+                    {data.blockedWindows.map((bw, idx) => (
+                      <div key={bw.id} className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/40 text-xs">
+                        <input
+                          type="text"
+                          value={bw.label}
+                          onChange={(e) => {
+                            const next = [...(data.blockedWindows || [])];
+                            next[idx] = { ...next[idx], label: e.target.value };
+                            updateData({ blockedWindows: next });
+                          }}
+                          placeholder="Label (e.g. Namaz / Mass)"
+                          className="flex-1 min-w-[120px] h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900"
+                        />
+                        <input
+                          type="time"
+                          value={bw.start}
+                          onChange={(e) => {
+                            const next = [...(data.blockedWindows || [])];
+                            next[idx] = { ...next[idx], start: e.target.value };
+                            updateData({ blockedWindows: next });
+                          }}
+                          className="h-8 px-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900"
+                        />
+                        <span className="text-slate-400">to</span>
+                        <input
+                          type="time"
+                          value={bw.end}
+                          onChange={(e) => {
+                            const next = [...(data.blockedWindows || [])];
+                            next[idx] = { ...next[idx], end: e.target.value };
+                            updateData({ blockedWindows: next });
+                          }}
+                          className="h-8 px-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => updateData({ blockedWindows: (data.blockedWindows || []).filter((x) => x.id !== bw.id) })}
+                          className="text-rose-500 p-1"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Map Lat / Lng */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                 <div>
@@ -1003,7 +1170,12 @@ export default function TempleDarshanListingForm({
                       Add Pooja Type (Quick pick or Custom)
                     </label>
                     <div className="flex flex-wrap gap-1.5">
-                      {['Archana', 'Abhishekam', 'Homam', 'Sahasranamam', 'Navagraha Pooja', 'Ganapathi Homam'].map((pt) => {
+                      {((data.faith || 'hindu') === 'christian'
+                        ? ['Mass Intention', 'Special Prayer Service', 'Blessing', 'Novena']
+                        : (data.faith || 'hindu') === 'muslim'
+                        ? ['Chadar Offering', 'Fatiha / Dua', 'Niyaz']
+                        : ['Archana', 'Abhishekam', 'Homam', 'Sahasranamam', 'Navagraha Pooja', 'Ganapathi Homam']
+                      ).map((pt) => {
                         const existing: any[] = Array.isArray((data as any).poojaItems) ? (data as any).poojaItems : [];
                         const already = existing.some((p) => p.name === pt);
                         return (
@@ -1898,6 +2070,191 @@ export default function TempleDarshanListingForm({
                   placeholder="e.g. Modest / Traditional attire"
                   className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 text-xs"
                 />
+              </div>
+
+              {/* Temple Facilities & Free/Paid Info (Custom) */}
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 space-y-2.5">
+                <label className="block text-xs font-semibold">Temple Facilities & Free/Paid Info (Quick pick or Custom)</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {((data.faith || 'hindu') === 'christian'
+                    ? ['Candle Counter', 'Souvenir / Rosary Shop', 'Footwear Stand', 'Drinking Water']
+                    : (data.faith || 'hindu') === 'muslim'
+                    ? ['Footwear Stand', 'Wudu / Ablution Area', 'Free Food / Niyaz', 'Drinking Water']
+                    : ['Annadhanam', 'Footwear / Slipper Stand', 'Prasadam Counter', 'Drinking Water']
+                  ).map((preset) => {
+                    const list: any[] = Array.isArray((data as any).templeInfoItems) ? (data as any).templeInfoItems : [];
+                    const exists = list.some((x) => x.name === preset);
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          if (exists) return;
+                          const next = [...list, { id: `info-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, name: preset, feeType: 'free', price: 0, note: '' }];
+                          updateData({ templeInfoItems: next } as any);
+                        }}
+                        className={chipClass(exists)}
+                      >
+                        {exists ? `✓ ${preset}` : `+ ${preset}`}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    id="custom-temple-info-input"
+                    type="text"
+                    placeholder="Custom facility (e.g. Shoe Stand, Wheel Chair, Tonsure)"
+                    className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById('custom-temple-info-input') as HTMLInputElement | null;
+                      const val = (el?.value || '').trim();
+                      if (!val) return;
+                      const list: any[] = Array.isArray((data as any).templeInfoItems) ? (data as any).templeInfoItems : [];
+                      if (!list.some((x) => x.name.toLowerCase() === val.toLowerCase())) {
+                        updateData({ templeInfoItems: [...list, { id: `info-${Date.now()}`, name: val, feeType: 'free', price: 0, note: '' }] } as any);
+                      }
+                      if (el) el.value = '';
+                    }}
+                    className="px-3 h-8 rounded-lg bg-[#0A3161] text-white text-xs font-bold shrink-0"
+                  >
+                    + Add
+                  </button>
+                </div>
+                {Array.isArray((data as any).templeInfoItems) && (data as any).templeInfoItems.length > 0 && (
+                  <div className="space-y-2 pt-1">
+                    {(data as any).templeInfoItems.map((item: any, idx: number) => {
+                      const updateItem = (patch: Record<string, any>) => {
+                        const next = [...((data as any).templeInfoItems || [])];
+                        next[idx] = { ...next[idx], ...patch };
+                        updateData({ templeInfoItems: next } as any);
+                      };
+                      return (
+                        <div key={item.id} className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 space-y-2 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-[#0A3161] dark:text-white">{item.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = ((data as any).templeInfoItems || []).filter((_: any, i: number) => i !== idx);
+                                updateData({ templeInfoItems: next } as any);
+                              }}
+                              className="text-[11px] font-bold text-rose-500 hover:underline"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              value={item.feeType || 'free'}
+                              onChange={(e) => updateItem({ feeType: e.target.value })}
+                              className="h-7 px-2 rounded-md border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 text-[11px] font-semibold"
+                            >
+                              <option value="free">Free</option>
+                              <option value="paid">Paid (₹)</option>
+                            </select>
+                            {item.feeType === 'paid' && (
+                              <input
+                                type="number"
+                                min={0}
+                                value={item.price ?? 0}
+                                onChange={(e) => updateItem({ price: Math.max(0, Number(e.target.value) || 0) })}
+                                placeholder="₹"
+                                className="w-20 h-7 px-2 rounded-md border border-slate-200 dark:border-white/10 text-[11px] font-semibold"
+                              />
+                            )}
+                            <input
+                              type="text"
+                              value={item.timing || ''}
+                              onChange={(e) => updateItem({ timing: e.target.value })}
+                              placeholder="Timing (e.g. 12:00–14:30)"
+                              className="w-36 h-7 px-2 rounded-md border border-slate-200 dark:border-white/10 text-[11px]"
+                            />
+                            <input
+                              type="text"
+                              value={item.place || ''}
+                              onChange={(e) => updateItem({ place: e.target.value })}
+                              placeholder="Place (e.g. East Gate)"
+                              className="flex-1 min-w-[120px] h-7 px-2 rounded-md border border-slate-200 dark:border-white/10 text-[11px]"
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Temple Restrictions (Custom) */}
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 space-y-2.5">
+                <label className="block text-xs font-semibold">Temple Restrictions (Quick pick or Custom)</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {Array.from(
+                    new Set([
+                      ...((data.faith || 'hindu') === 'christian'
+                        ? ['No Photography during Mass', 'Silence Inside', 'Modest Attire', 'No Outside Food']
+                        : (data.faith || 'hindu') === 'muslim'
+                        ? ['Head Covering', 'Modest Attire', 'Footwear Outside', 'No Photography', "Separate Women's Entry"]
+                        : ['No Mobile Phones', 'No Camera / Photography', 'No Leather Items', 'Footwear Outside']),
+                      ...(Array.isArray((data as any).restrictions) ? (data as any).restrictions : []),
+                    ])
+                  ).map((r: string) => {
+                    const list: string[] = Array.isArray((data as any).restrictions) ? (data as any).restrictions : [];
+                    const active = list.includes(r);
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => {
+                          const next = active ? list.filter((x) => x !== r) : [...list, r];
+                          updateData({ restrictions: next } as any);
+                        }}
+                        className={`${chipClass(active)} inline-flex items-center gap-1`}
+                      >
+                        <span>{active ? `✓ ${r}` : `+ ${r}`}</span>
+                        {active && !['No Mobile Phones', 'No Camera / Photography', 'No Leather Items', 'Footwear Outside'].includes(r) && (
+                          <span
+                            role="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateData({ restrictions: list.filter((x) => x !== r) } as any);
+                            }}
+                            className="ml-0.5 text-white/80 hover:text-white font-black leading-none"
+                          >
+                            ×
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    id="custom-restriction-input"
+                    type="text"
+                    placeholder="Custom restriction (e.g. No Shorts, Men Shirtless inside Sanctum)"
+                    className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById('custom-restriction-input') as HTMLInputElement | null;
+                      const val = (el?.value || '').trim();
+                      if (!val) return;
+                      const list: string[] = Array.isArray((data as any).restrictions) ? (data as any).restrictions : [];
+                      if (!list.includes(val)) {
+                        updateData({ restrictions: [...list, val] } as any);
+                      }
+                      if (el) el.value = '';
+                    }}
+                    className="px-3 h-8 rounded-lg bg-[#0A3161] text-white text-xs font-bold shrink-0"
+                  >
+                    + Add
+                  </button>
+                </div>
               </div>
 
               {data.ticketMode !== 'info_only' && (

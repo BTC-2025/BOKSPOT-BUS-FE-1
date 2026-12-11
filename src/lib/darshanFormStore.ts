@@ -184,6 +184,9 @@ export type DarshanBookingMode = 'slots' | 'walkin' | 'both';
 export type DarshanTicketMode = 'special_tickets' | 'info_only';
 
 export interface DarshanFormData {
+  faith?: 'hindu' | 'christian' | 'muslim';
+  muslimPlaceType?: 'dargah' | 'mosque';
+  blockedWindows?: { id: string; label: string; start: string; end: string }[];
   bookingMode: DarshanBookingMode;
   ticketMode: DarshanTicketMode;
   useTimeSlots: boolean;

@@ -1307,7 +1307,13 @@ export default function BookingsPage() {
                         )}
                         {selectedBooking.metadata?.sankalpamName && (
                           <div>
-                            <span className="text-[10px] text-slate-400 font-bold uppercase block">Sankalpam Name</span>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase block">
+                              {selectedBooking.metadata?.faith === 'christian'
+                                ? 'Intention For'
+                                : selectedBooking.metadata?.faith === 'muslim'
+                                ? 'Name for Dua'
+                                : 'Sankalpam Name'}
+                            </span>
                             <span className="font-bold text-slate-900 dark:text-white">{selectedBooking.metadata.sankalpamName}</span>
                           </div>
                         )}
