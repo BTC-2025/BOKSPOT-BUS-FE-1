@@ -308,7 +308,9 @@ export default function TempleDarshanListingForm({
             Religious Services • PASS_ENTRY
           </span>
           <h1 className="text-xl sm:text-2xl font-bold text-[#0A3161] dark:text-white">
-            {isPooja ? 'Pooja Slot Booking Setup' : 'Temple Darshan Booking Setup'}
+            {isPooja
+              ? ((data.faith || 'hindu') === 'christian' ? 'Church Prayer / Mass Booking Setup' : (data.faith || 'hindu') === 'muslim' ? 'Offering / Dua Booking Setup' : 'Pooja Slot Booking Setup')
+              : ((data.faith || 'hindu') === 'christian' ? 'Church Visit Booking Setup' : (data.faith || 'hindu') === 'muslim' ? 'Dargah Ziyarat Booking Setup' : 'Temple Darshan Booking Setup')}
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -343,7 +345,15 @@ export default function TempleDarshanListingForm({
                   <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
                     {isDone ? <Check size={10} /> : idx + 1}
                   </span>
-                  <span>{s.num === 2 && isPooja ? 'Pooja Packages' : s.label}</span>
+                  <span>
+                    {s.num === 1
+                      ? ((data.faith || 'hindu') === 'christian' ? 'Church Overview' : (data.faith || 'hindu') === 'muslim' ? 'Shrine Overview' : 'Temple Overview')
+                      : s.num === 2
+                      ? isPooja
+                        ? ((data.faith || 'hindu') === 'christian' ? 'Prayer Packages' : (data.faith || 'hindu') === 'muslim' ? 'Offering Packages' : 'Pooja Packages')
+                        : ((data.faith || 'hindu') === 'christian' ? 'Visit Tiers' : (data.faith || 'hindu') === 'muslim' ? 'Ziyarat Tiers' : 'Darshan Tiers')
+                      : s.label}
+                  </span>
                 </button>
               );
             })}
@@ -358,14 +368,16 @@ export default function TempleDarshanListingForm({
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#0A3161] dark:text-white">
-                  {isPooja ? 'Step 1 — Pooja & Temple Overview' : 'Step 1 — Temple Overview & Media'}
+                  {isPooja
+                    ? ((data.faith || 'hindu') === 'christian' ? 'Step 1 — Prayer & Church Overview' : (data.faith || 'hindu') === 'muslim' ? 'Step 1 — Offering & Shrine Overview' : 'Step 1 — Pooja & Temple Overview')
+                    : ((data.faith || 'hindu') === 'christian' ? 'Step 1 — Church Overview & Media' : (data.faith || 'hindu') === 'muslim' ? 'Step 1 — Dargah / Mosque Overview & Media' : 'Step 1 — Temple Overview & Media')}
                 </h2>
                 {!isPooja && (
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-semibold text-slate-500">Booking type:</span>
                   {(
                     [
-                      { id: 'special_tickets', label: 'Special tickets' },
+                      { id: 'special_tickets', label: (data.faith || 'hindu') === 'hindu' ? 'Special tickets' : 'Bookable slots' },
                       { id: 'info_only', label: 'Info only (no booking)' },
                     ] as const
                   ).map((tm) => (
@@ -535,7 +547,13 @@ export default function TempleDarshanListingForm({
                     type="text"
                     value={data.trustRegNumber}
                     onChange={(e) => updateData({ trustRegNumber: e.target.value })}
-                    placeholder="e.g. TN-TRUST-2024-8812"
+                    placeholder={
+                      (data.faith || 'hindu') === 'christian'
+                        ? 'e.g. DIOCESE-2024-104'
+                        : (data.faith || 'hindu') === 'muslim'
+                        ? 'e.g. WAKF-2024-218'
+                        : 'e.g. TN-TRUST-2024-8812'
+                    }
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 text-sm"
                   />
                   {errors.trustRegNumber && <p className="text-xs text-rose-500 mt-1">{errors.trustRegNumber}</p>}
@@ -557,7 +575,11 @@ export default function TempleDarshanListingForm({
               {/* Darshan Sessions (unlimited) */}
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold">{isPooja ? 'Pooja Sessions *' : 'Darshan Sessions *'}</label>
+                  <label className="text-xs font-semibold">
+                    {isPooja
+                      ? ((data.faith || 'hindu') === 'christian' ? 'Prayer / Mass Sessions *' : (data.faith || 'hindu') === 'muslim' ? 'Offering / Dua Sessions *' : 'Pooja Sessions *')
+                      : ((data.faith || 'hindu') === 'christian' ? 'Visit Sessions *' : (data.faith || 'hindu') === 'muslim' ? 'Ziyarat Sessions *' : 'Darshan Sessions *')}
+                  </label>
                   <button
                     type="button"
                     onClick={() => updateData({ sessions: [...data.sessions, createNextSession(data.sessions)] })}
@@ -1066,7 +1088,7 @@ export default function TempleDarshanListingForm({
                     <label className="h-10 px-3 rounded-xl border border-dashed border-slate-300 dark:border-white/20 flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer hover:border-[#0A3161]">
                       <Upload size={14} />
                       <span className="truncate">
-                        {data.templeProofName || 'Proof of temple (PDF/JPG/PNG, max 5MB)'}
+                        {data.templeProofName || ((data.faith || 'hindu') === 'christian' ? 'Proof of church (PDF/JPG/PNG, max 5MB)' : (data.faith || 'hindu') === 'muslim' ? 'Proof of dargah / mosque (PDF/JPG/PNG, max 5MB)' : 'Proof of temple (PDF/JPG/PNG, max 5MB)')}
                       </span>
                       <input
                         type="file"
@@ -1139,7 +1161,9 @@ export default function TempleDarshanListingForm({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-bold text-[#0A3161] dark:text-white">
-                  {isPooja ? 'Step 2 — Pooja Packages & Samagri' : 'Step 2 — Ticket Types & Pricing'}
+                  {isPooja
+                    ? ((data.faith || 'hindu') === 'christian' ? 'Step 2 — Prayer Packages & Offerings' : (data.faith || 'hindu') === 'muslim' ? 'Step 2 — Offering Packages & Dua' : 'Step 2 — Pooja Packages & Samagri')
+                    : 'Step 2 — Ticket Types & Pricing'}
                 </h2>
                 {!isPooja && (
                   <button
@@ -1167,7 +1191,11 @@ export default function TempleDarshanListingForm({
                 <div className="p-4 rounded-2xl bg-orange-50/70 dark:bg-orange-950/20 border border-orange-200/70 dark:border-orange-900/30 space-y-4">
                   <div className="space-y-2">
                     <label className="block text-xs font-bold text-slate-800 dark:text-white">
-                      Add Pooja Type (Quick pick or Custom)
+                      {(data.faith || 'hindu') === 'christian'
+                        ? 'Add Prayer / Mass Type (Quick pick or Custom)'
+                        : (data.faith || 'hindu') === 'muslim'
+                        ? 'Add Offering / Dua Type (Quick pick or Custom)'
+                        : 'Add Pooja Type (Quick pick or Custom)'}
                     </label>
                     <div className="flex flex-wrap gap-1.5">
                       {((data.faith || 'hindu') === 'christian'
@@ -1410,7 +1438,12 @@ export default function TempleDarshanListingForm({
                     </div>
 
                     <div className="flex flex-wrap gap-1.5 items-center">
-                      {TIER_PRESETS.map((preset) => (
+                      {((data.faith || 'hindu') === 'christian'
+                        ? ['General Visit', 'Special Prayer', 'Senior Citizen']
+                        : (data.faith || 'hindu') === 'muslim'
+                        ? ['General Ziyarat', 'Senior Citizen']
+                        : TIER_PRESETS
+                      ).map((preset) => (
                         <button
                           key={preset}
                           type="button"
@@ -1659,7 +1692,9 @@ export default function TempleDarshanListingForm({
 
                   <div>
                     <label className="block text-xs font-semibold mb-1">
-                      {isPooja ? 'Reporting / Pooja Counter *' : 'Show ticket at *'}
+                      {isPooja
+                      ? ((data.faith || 'hindu') === 'christian' ? 'Reporting / Parish Counter *' : (data.faith || 'hindu') === 'muslim' ? 'Reporting / Offering Counter *' : 'Reporting / Pooja Counter *')
+                      : 'Show ticket at *'}
                     </label>
                     <input
                       type="text"
@@ -1951,7 +1986,9 @@ export default function TempleDarshanListingForm({
               {data.ticketMode === 'special_tickets' && (
                 <div>
                   <label className="block text-xs font-semibold mb-1">
-                    {isPooja ? 'Reporting / Pooja Counter *' : 'Show ticket at *'}
+                    {isPooja
+                      ? ((data.faith || 'hindu') === 'christian' ? 'Reporting / Parish Counter *' : (data.faith || 'hindu') === 'muslim' ? 'Reporting / Offering Counter *' : 'Reporting / Pooja Counter *')
+                      : 'Show ticket at *'}
                   </label>
                   <input
                     type="text"
@@ -1976,7 +2013,13 @@ export default function TempleDarshanListingForm({
 
               {isPooja && (
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 space-y-2.5">
-                  <label className="block text-xs font-semibold">Prasadam Delivery / Collection Options (Customer Dropdown)</label>
+                  <label className="block text-xs font-semibold">
+                    {(data.faith || 'hindu') === 'christian'
+                      ? 'Blessed Item / Card Delivery Options (Customer Dropdown)'
+                      : (data.faith || 'hindu') === 'muslim'
+                      ? 'Tabarruk / Offering Delivery Options (Customer Dropdown)'
+                      : 'Prasadam Delivery / Collection Options (Customer Dropdown)'}
+                  </label>
                   <div className="flex flex-wrap gap-1.5">
                     {Array.from(
                       new Set([
@@ -2074,7 +2117,7 @@ export default function TempleDarshanListingForm({
 
               {/* Temple Facilities & Free/Paid Info (Custom) */}
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 space-y-2.5">
-                <label className="block text-xs font-semibold">Temple Facilities & Free/Paid Info (Quick pick or Custom)</label>
+                <label className="block text-xs font-semibold">Facilities & Free/Paid Info (Quick pick or Custom)</label>
                 <div className="flex flex-wrap gap-1.5">
                   {((data.faith || 'hindu') === 'christian'
                     ? ['Candle Counter', 'Souvenir / Rosary Shop', 'Footwear Stand', 'Drinking Water']
@@ -2190,7 +2233,7 @@ export default function TempleDarshanListingForm({
 
               {/* Temple Restrictions (Custom) */}
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 space-y-2.5">
-                <label className="block text-xs font-semibold">Temple Restrictions (Quick pick or Custom)</label>
+                <label className="block text-xs font-semibold">Restrictions & Rules (Quick pick or Custom)</label>
                 <div className="flex flex-wrap gap-1.5">
                   {Array.from(
                     new Set([
@@ -2263,14 +2306,23 @@ export default function TempleDarshanListingForm({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="text-xs font-bold uppercase tracking-wider text-[#0A3161] dark:text-white block">
-                      OPTIONAL TEMPLE ADD-ONS
+                      OPTIONAL ADD-ONS
                     </span>
                     <span className="text-[11px] text-slate-400">
-                      Prasadam / Laddu, Cloakroom Locker, Wheelchair, Pooja Thali
+                      {(data.faith || 'hindu') === 'christian'
+                        ? 'Candle, Flowers, Mass Card, Wheelchair'
+                        : (data.faith || 'hindu') === 'muslim'
+                        ? 'Chadar, Rose Flowers, Attar, Tabarruk Packet'
+                        : 'Prasadam / Laddu, Cloakroom Locker, Wheelchair, Pooja Thali'}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {['Prasadam / Laddu', 'Cloakroom Locker'].map((preset) => (
+                    {((data.faith || 'hindu') === 'christian'
+                      ? ['Candle', 'Flowers', 'Mass Card']
+                      : (data.faith || 'hindu') === 'muslim'
+                      ? ['Chadar', 'Rose Flowers', 'Attar', 'Tabarruk Packet']
+                      : ['Prasadam / Laddu', 'Cloakroom Locker']
+                    ).map((preset) => (
                       <button
                         key={preset}
                         type="button"
@@ -2488,7 +2540,7 @@ export default function TempleDarshanListingForm({
               {data.coverPhoto ? (
                 <img src={data.coverPhoto} alt="Temple cover" className="w-full h-full object-cover" />
               ) : (
-                <span className="text-white/70 text-xs font-medium">Temple Cover Photo</span>
+                <span className="text-white/70 text-xs font-medium">Cover Photo</span>
               )}
               <span className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#FF5201] text-white text-xs font-bold shadow-xs">
                 {isPooja
