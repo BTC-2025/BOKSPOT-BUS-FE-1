@@ -44,15 +44,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Top Navbar */}
       <header className="sticky top-0 z-50 flex h-14 items-center justify-between vendor-navbar px-4 md:px-6 shadow-xs border-b border-border-brand/40 shrink-0 backdrop-blur-md">
         
-        {/* Left Column: Logo & Badge */}
+        {/* Left Column: Logo */}
         <div className="flex-1 flex items-center gap-3">
           <Link href="/admin" className="flex items-center hover:opacity-90 active:scale-[0.98] transition-all duration-200 shrink-0">
             <img src="/logo.png?v=3" alt="BokSpot Logo" className="h-8 md:h-9 object-contain" />
           </Link>
-          <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-[0.15em] bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 shadow-2xs select-none hidden md:inline-flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 animate-pulse" />
-            <span>Super Admin</span>
-          </span>
         </div>
 
         {/* Center Column: Navigation Links (Compact Executive Pill Dock) */}
