@@ -9,6 +9,7 @@ import { getArchetypeFromCategory, Archetype } from '@/lib/archetypes';
 import { compressImage } from '@/lib/imageUtils';
 import { BokspotTimePicker } from '@/components/ui/BokspotTimePicker';
 import TempleDarshanListingForm from '@/components/darshan/TempleDarshanListingForm';
+import ExhibitionListingForm from '@/components/exhibition/ExhibitionListingForm';
 
 export default function ListingEditorPage() {
   const router = useRouter();
@@ -42,6 +43,26 @@ export default function ListingEditorPage() {
         serviceId={serviceId}
         listingId={params.listingId as string}
         mode={isPoojaService ? 'pooja' : 'darshan'}
+        onClose={() => router.push(`/workspace/my-services/${serviceId}`)}
+      />
+    );
+  }
+
+  const isExhibitionService =
+    mounted &&
+    (currentSvc?.name?.toLowerCase().includes('exhibition') ||
+      currentSvc?.name?.toLowerCase().includes('expo') ||
+      currentSvc?.name?.toLowerCase().includes('museum') ||
+      currentSvc?.name?.toLowerCase().includes('gallery') ||
+      currentMerchant?.category?.toLowerCase().includes('exhibition') ||
+      currentMerchant?.category?.toLowerCase().includes('expo') ||
+      currentMerchant?.category?.toLowerCase().includes('museum'));
+
+  if (isExhibitionService) {
+    return (
+      <ExhibitionListingForm
+        serviceId={serviceId}
+        listingId={params.listingId as string}
         onClose={() => router.push(`/workspace/my-services/${serviceId}`)}
       />
     );
