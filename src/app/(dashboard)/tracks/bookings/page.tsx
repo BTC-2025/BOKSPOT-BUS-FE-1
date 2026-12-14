@@ -539,7 +539,7 @@ export default function BookingsPage() {
                 <div className="col-span-1 md:col-span-1 flex items-center gap-2">
                   <span className="text-[10px] font-bold text-text-secondary flex items-center gap-1">
                     <UsersIcon size={10} />
-                    {b.metadata?.guestCount || b.metadata?.devotees || (b.metadata as any)?.diningBooking?.guests || '—'}
+                    {b.metadata?.guestCount || b.metadata?.devotees || (b.metadata as any)?.diningBooking?.guests || (Array.isArray((b.metadata as any)?.tiers) && (b.metadata as any).tiers.length > 0 ? (b.metadata as any).tiers.reduce((sum: number, t: any) => sum + Number(t.qty || 0), 0) : '—')}
                   </span>
                 </div>
 
@@ -2103,6 +2103,56 @@ export default function BookingsPage() {
                   : Array.isArray(selectedBooking.selectedAddons) && selectedBooking.selectedAddons.length > 0
                     ? selectedBooking.selectedAddons
                     : st.addonGear?.name ? [st.addonGear] : [];
+                const exhMeta = selectedBooking.metadata as any;
+                if (exhMeta?.exhibitionType) {
+                  const exhTiers: any[] = Array.isArray(exhMeta.tiers) ? exhMeta.tiers : [];
+                  const exhAddons: any[] = Array.isArray(exhMeta.addons) ? exhMeta.addons : [];
+                  return (
+                    <div className="p-5 rounded-2xl bg-orange-500/5 border border-orange-500/20 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-sm font-black text-[#ff6325] block">
+                            🎟️ Exhibition Pass Details
+                          </span>
+                          <span className="text-xs font-bold text-text-primary">
+                            {exhMeta.exhibitionType === 'Custom' ? exhMeta.customExhibitionType || 'Exhibition' : exhMeta.exhibitionType}
+                          </span>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-orange-500/15 text-[#ff6325]">
+                          {exhMeta.entryMode === 'all_day' ? 'All-Day Pass' : 'Time-Slot Entry'}
+                        </span>
+                      </div>
+                      {exhTiers.length > 0 && (
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-text-secondary block mb-1.5">
+                            Ticket Tiers
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {exhTiers.map((t: any, i: number) => (
+                              <span key={i} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 border border-emerald-500/20">
+                                {t.name} × {t.qty} (₹{Number(t.price) * Number(t.qty)})
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {exhAddons.length > 0 && (
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-text-secondary block mb-1.5">
+                            Selected Add-ons
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {exhAddons.map((a: any, i: number) => (
+                              <span key={i} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#ff6325]/10 text-[#ff6325] border border-[#ff6325]/20">
+                                + {a.name} × {a.qty} (₹{Number(a.price) * Number(a.qty)})
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 return (
                 <div className="p-5 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
