@@ -226,6 +226,34 @@ export default function DashboardPage() {
       walkInDesc: 'Instant offline work order dispatch for phone requests or doorstep technician visits.',
       walkInBtn: 'Create Work Order', scanBtn: 'Verify Job OTP', editBtn: 'Edit Service Rates',
     };
+    const catLower = `${currentMerchant?.category || ''} ${activeBranch?.category || ''}`.toLowerCase();
+    const isGamingBranch = ['gaming', 'esports', 'vr', 'snooker', 'bowling'].some((k) => catLower.includes(k));
+    const isWorkshopBranch = ['workshop', 'class', 'masterclass', 'pottery'].some((k) => catLower.includes(k));
+    const isExhibitionBranch = ['exhibition', 'expo', 'museum', 'theme', 'water'].some((k) => catLower.includes(k));
+    if (isWorkshopBranch) return {
+      unitType: 'Workshop / Batch', kpiBookings: 'SEATS BOOKED', kpiCustomers: 'LEARNERS',
+      queueTitle: 'Live Queue & Workshop Batches', queueCol2: 'Workshop & Instructor',
+      invTitle: 'Live Workshop Batches', invSubtitle: 'Hands-on Sessions & Classes',
+      emptyTitle: 'No active workshops yet', emptyDesc: 'Add your workshops or classes in My Services', emptyBtn: '+ Add Workshop',
+      walkInDesc: 'Instant counter seat booking for walk-in learners.',
+      walkInBtn: 'Book Walk-in Seat', scanBtn: 'Verify Seat QR', editBtn: 'Edit Workshops & Batches',
+    };
+    if (isGamingBranch) return {
+      unitType: 'Station / Pod', kpiBookings: 'SLOT BOOKINGS', kpiCustomers: 'PLAYERS',
+      queueTitle: 'Live Queue & Station Bookings', queueCol2: 'Station & Zone',
+      invTitle: 'Live Station & Pod Map', invSubtitle: 'Consoles, PC Rigs & VR Zones',
+      emptyTitle: 'No active gaming stations yet', emptyDesc: 'Add your PS5 pods, PC rigs, or VR zones in My Services', emptyBtn: '+ Add Gaming Station',
+      walkInDesc: 'Instant offline station allocation for walk-in players or squad sessions.',
+      walkInBtn: 'Check-in Walk-in Player', scanBtn: 'Verify Gaming Pass', editBtn: 'Edit Stations & Pods',
+    };
+    if (isExhibitionBranch) return {
+      unitType: 'Pass / Entry', kpiBookings: 'PASSES ISSUED', kpiCustomers: 'VISITORS',
+      queueTitle: 'Live Queue & Entry Passes', queueCol2: 'Exhibition / Park Pass',
+      invTitle: 'Live Entry Passes & Capacity', invSubtitle: 'Time-Slot & All-Day Passes',
+      emptyTitle: 'No active passes yet', emptyDesc: 'Add your exhibition or park passes in My Services', emptyBtn: '+ Add Entry Pass',
+      walkInDesc: 'Instant counter ticket issuance for walk-in visitors and group entries.',
+      walkInBtn: 'Issue Walk-in Pass', scanBtn: 'Verify Entry QR', editBtn: 'Edit Passes & Timings',
+    };
     if (isDiningBranch) return {
       unitType: 'Table / Zone', kpiBookings: 'RESERVATIONS', kpiCustomers: 'DINERS',
       queueTitle: 'Live Queue & Table Reservations', queueCol2: 'Table & Dining Zone',
@@ -517,6 +545,9 @@ export default function DashboardPage() {
     if (name.includes('babysit') || name.includes('sitter') || name.includes('nanny') || name.includes('childcare') || name.includes('infant') || name.includes('toddler')) return 'Babysitting Care';
     if (name.includes('elder')) return 'Elder Care';
     if (name.includes('room') || name.includes('hotel') || name.includes('suite') || name.includes('villa') || name.includes('resort') || name.includes('cottage') || name.includes('stay')) return 'Resort Stay';
+    if (name.includes('workshop') || name.includes('class') || name.includes('pottery') || name.includes('masterclass')) return 'Workshop Seat';
+    if (name.includes('ps5') || name.includes('xbox') || name.includes('gaming') || name.includes('vr') || name.includes('snooker') || name.includes('bowling')) return 'Gaming Slot';
+    if (name.includes('expo') || name.includes('exhibition') || name.includes('museum') || name.includes('theme') || name.includes('water')) return 'Entry Pass';
     if (name.includes('football') || name.includes('turf') || name.includes('pitch') || name.includes('court') || name.includes('arena')) return 'Turf Slot';
     if (name.includes('cricket')) return 'Cricket Ground';
     if (isHomeCallBranch) return fallback || 'Home Care';

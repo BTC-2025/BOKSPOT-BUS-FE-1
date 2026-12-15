@@ -630,7 +630,15 @@ export default function BookingsPage() {
                 </div>
                   <div>
                     <h2 className="text-xl font-black text-text-primary">
-                      {isEventOrganizerBooking(selectedBooking) ? 'Booking Details' : archetypeConfig.drawerHeader}
+                      {(selectedBooking.metadata as any)?.workshopType
+                        ? 'Workshop / Class Pass'
+                        : (selectedBooking.metadata as any)?.gamingType
+                        ? 'Gaming Station Pass'
+                        : (selectedBooking.metadata as any)?.exhibitionType
+                        ? 'Exhibition / Entry Pass'
+                        : isEventOrganizerBooking(selectedBooking)
+                        ? 'Booking Details'
+                        : archetypeConfig.drawerHeader}
                     </h2>
                   <p className="text-xs font-black tracking-widest uppercase mt-1 flex items-center gap-1.5 text-[#ff6325]">
                     <FileDigit size={12} /> REF ID: {selectedBooking.ref}
@@ -670,7 +678,15 @@ export default function BookingsPage() {
                 </div>
               </div>
               <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-3 shrink-0 text-right min-w-[160px]">
-                <p className="text-[9px] font-black uppercase tracking-widest text-emerald-400 mb-1">{archetypeConfig.assignedStaffLabel || 'Assigned Staff'}</p>
+                <p className="text-[9px] font-black uppercase tracking-widest text-emerald-400 mb-1">
+                  {(selectedBooking.metadata as any)?.workshopType
+                    ? 'Instructor / Host'
+                    : (selectedBooking.metadata as any)?.gamingType
+                    ? 'Arena Host / Desk'
+                    : (selectedBooking.metadata as any)?.exhibitionType
+                    ? 'Gate Agent / Host'
+                    : archetypeConfig.assignedStaffLabel || 'Assigned Staff'}
+                </p>
                 <select
                   value={selectedBooking.assignedDoctorId || ''}
                   onChange={(e) => handleAssignStaff(selectedBooking, e.target.value)}
@@ -2104,6 +2120,58 @@ export default function BookingsPage() {
                     ? selectedBooking.selectedAddons
                     : st.addonGear?.name ? [st.addonGear] : [];
                 const exhMeta = selectedBooking.metadata as any;
+                if (exhMeta?.workshopType) {
+                  const wrkTiers: any[] = Array.isArray(exhMeta.tiers) ? exhMeta.tiers : [];
+                  const wrkAddons: any[] = Array.isArray(exhMeta.addons) ? exhMeta.addons : [];
+                  return (
+                    <div className="p-5 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-sm font-black text-amber-700 block">
+                            🎨 Workshop / Class Pass Details
+                          </span>
+                          <span className="text-xs font-bold text-text-primary">
+                            {exhMeta.workshopType === 'Custom' ? exhMeta.customWorkshopType || 'Workshop' : exhMeta.workshopType}
+                            {exhMeta.instructorName ? ` • By ${exhMeta.instructorName}` : ''}
+                          </span>
+                        </div>
+                        {exhMeta.skillLevel && (
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-amber-500/15 text-amber-800">
+                            {exhMeta.skillLevel}
+                          </span>
+                        )}
+                      </div>
+                      {wrkTiers.length > 0 && (
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-text-secondary block mb-1.5">
+                            Seat Tiers
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {wrkTiers.map((t: any, i: number) => (
+                              <span key={i} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 border border-emerald-500/20">
+                                {t.name} × {t.qty} (₹{Number(t.price) * Number(t.qty)})
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {wrkAddons.length > 0 && (
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-text-secondary block mb-1.5">
+                            Selected Add-ons
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {wrkAddons.map((a: any, i: number) => (
+                              <span key={i} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#ff6325]/10 text-[#ff6325] border border-[#ff6325]/20">
+                                + {a.name} × {a.qty} (₹{Number(a.price) * Number(a.qty)})
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 if (exhMeta?.gamingType) {
                   const gamAddons: any[] = Array.isArray(exhMeta.addons) ? exhMeta.addons : [];
                   return (

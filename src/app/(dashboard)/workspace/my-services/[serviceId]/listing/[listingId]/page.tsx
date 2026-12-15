@@ -11,6 +11,7 @@ import { BokspotTimePicker } from '@/components/ui/BokspotTimePicker';
 import TempleDarshanListingForm from '@/components/darshan/TempleDarshanListingForm';
 import ExhibitionListingForm from '@/components/exhibition/ExhibitionListingForm';
 import GamingArenaListingForm from '@/components/gaming/GamingArenaListingForm';
+import WorkshopListingForm from '@/components/workshop/WorkshopListingForm';
 
 export default function ListingEditorPage() {
   const router = useRouter();
@@ -89,6 +90,25 @@ export default function ListingEditorPage() {
   if (isGamingService) {
     return (
       <GamingArenaListingForm
+        serviceId={serviceId}
+        listingId={params.listingId as string}
+        onClose={() => router.push(`/workspace/my-services/${serviceId}`)}
+      />
+    );
+  }
+
+  const isWorkshopService =
+    mounted &&
+    (currentSvc?.name?.toLowerCase().includes('workshop') ||
+      currentSvc?.name?.toLowerCase().includes('class') ||
+      currentSvc?.name?.toLowerCase().includes('masterclass') ||
+      currentSvc?.name?.toLowerCase().includes('pottery') ||
+      currentMerchant?.category?.toLowerCase().includes('workshop') ||
+      currentMerchant?.category?.toLowerCase().includes('class'));
+
+  if (isWorkshopService) {
+    return (
+      <WorkshopListingForm
         serviceId={serviceId}
         listingId={params.listingId as string}
         onClose={() => router.push(`/workspace/my-services/${serviceId}`)}
