@@ -10,6 +10,7 @@ import { compressImage } from '@/lib/imageUtils';
 import { BokspotTimePicker } from '@/components/ui/BokspotTimePicker';
 import TempleDarshanListingForm from '@/components/darshan/TempleDarshanListingForm';
 import ExhibitionListingForm from '@/components/exhibition/ExhibitionListingForm';
+import GamingArenaListingForm from '@/components/gaming/GamingArenaListingForm';
 
 export default function ListingEditorPage() {
   const router = useRouter();
@@ -66,6 +67,28 @@ export default function ListingEditorPage() {
   if (isExhibitionService) {
     return (
       <ExhibitionListingForm
+        serviceId={serviceId}
+        listingId={params.listingId as string}
+        onClose={() => router.push(`/workspace/my-services/${serviceId}`)}
+      />
+    );
+  }
+
+  const isGamingService =
+    mounted &&
+    (currentSvc?.name?.toLowerCase().includes('gaming') ||
+      currentSvc?.name?.toLowerCase().includes('esports') ||
+      currentSvc?.name?.toLowerCase().includes('vr') ||
+      currentSvc?.name?.toLowerCase().includes('snooker') ||
+      currentSvc?.name?.toLowerCase().includes('bowling') ||
+      currentMerchant?.category?.toLowerCase().includes('gaming') ||
+      currentMerchant?.category?.toLowerCase().includes('esports') ||
+      currentMerchant?.category?.toLowerCase().includes('vr') ||
+      currentMerchant?.category?.toLowerCase().includes('snooker'));
+
+  if (isGamingService) {
+    return (
+      <GamingArenaListingForm
         serviceId={serviceId}
         listingId={params.listingId as string}
         onClose={() => router.push(`/workspace/my-services/${serviceId}`)}
