@@ -10,6 +10,8 @@ export type ExhibitionType =
   | 'Science Expo'
   | 'Cultural Expo'
   | 'Flower Show'
+  | 'Theme Park'
+  | 'Water Park'
   | 'Custom';
 
 export type EntryMode = 'time_slot' | 'all_day';
@@ -22,6 +24,7 @@ export interface ExhibitionTier {
   id: string;
   name: string;
   price: number;
+  weekendPrice?: number;
   description: string;
   idRequired: boolean;
   maxPerBooking: number;
@@ -129,6 +132,7 @@ export interface ExhibitionFormState {
   facilities: string[];
 
   tiers: ExhibitionTier[];
+  weekendPricingEnabled: boolean;
   addons: ExhibitionAddon[];
 
   entryMode: EntryMode;
@@ -191,6 +195,7 @@ const initialState = {
   facilities: ['Parking', 'Wheelchair Ramp', 'Restrooms'],
 
   tiers: DEFAULT_TIERS,
+  weekendPricingEnabled: false,
   addons: [
     {
       id: 'addon-camera',
@@ -245,6 +250,7 @@ export const useExhibitionFormStore = create<ExhibitionFormState>((set) => ({
       galleryImages: listing.galleryImages || [],
       facilities: meta.facilities || ['Parking', 'Wheelchair Ramp'],
       tiers: Array.isArray(meta.tiers) && meta.tiers.length > 0 ? meta.tiers : DEFAULT_TIERS,
+      weekendPricingEnabled: Boolean(meta.weekendPricingEnabled),
       addons: Array.isArray(meta.addons) ? meta.addons : [],
       entryMode: meta.entryMode || 'time_slot',
       openTime: meta.openTime || '10:00',

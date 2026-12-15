@@ -54,9 +54,14 @@ export default function ListingEditorPage() {
       currentSvc?.name?.toLowerCase().includes('expo') ||
       currentSvc?.name?.toLowerCase().includes('museum') ||
       currentSvc?.name?.toLowerCase().includes('gallery') ||
+      currentSvc?.name?.toLowerCase().includes('theme park') ||
+      currentSvc?.name?.toLowerCase().includes('water park') ||
+      currentSvc?.name?.toLowerCase().includes('amusement') ||
       currentMerchant?.category?.toLowerCase().includes('exhibition') ||
       currentMerchant?.category?.toLowerCase().includes('expo') ||
-      currentMerchant?.category?.toLowerCase().includes('museum'));
+      currentMerchant?.category?.toLowerCase().includes('museum') ||
+      currentMerchant?.category?.toLowerCase().includes('theme') ||
+      currentMerchant?.category?.toLowerCase().includes('water'));
 
   if (isExhibitionService) {
     return (

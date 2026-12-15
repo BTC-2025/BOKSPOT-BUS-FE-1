@@ -16,6 +16,7 @@ import {
   Ticket,
   Calendar as CalendarIcon,
   Image as ImageIcon,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -46,6 +47,8 @@ const EXHIBITION_TYPES: ExhibitionType[] = [
   'Science Expo',
   'Cultural Expo',
   'Flower Show',
+  'Theme Park',
+  'Water Park',
   'Custom',
 ];
 
@@ -200,12 +203,24 @@ const TIER_PRESETS: Omit<ExhibitionTier, 'id'>[] = [
   { name: 'Senior Citizen', price: 100, description: 'Ages 60+ with valid ID', idRequired: true, maxPerBooking: 5 },
   { name: 'VIP / Fast-Track', price: 400, description: 'Priority skip-the-line entry', idRequired: false, maxPerBooking: 6 },
   { name: 'Family Combo (2+2)', price: 400, description: '2 Adults + 2 Children bundle', idRequired: false, maxPerBooking: 3 },
+  { name: 'Child (90–140cm)', price: 699, description: 'Height-based child park entry', idRequired: false, maxPerBooking: 6 },
+  { name: 'Dry + Water Combo', price: 1299, description: 'Full access to all rides & water park', idRequired: false, maxPerBooking: 6 },
+];
+
+const RULE_PRESETS = [
+  'Nylon swimwear mandatory for water rides.',
+  'Outside food & drinks are not allowed.',
+  'Valid ID required for Student/Senior tickets.',
+  'Flash photography is prohibited.',
 ];
 
 const ADDON_PRESETS: Omit<ExhibitionAddon, 'id'>[] = [
   { name: 'Audio Guide', price: 150, stockLimit: 50, stockMode: 'reusable', deliveryMode: 'counter' },
   { name: 'Guided Tour', price: 300, stockLimit: 20, stockMode: 'unlimited', deliveryMode: 'counter' },
   { name: 'Souvenir Catalog', price: 250, stockLimit: 100, stockMode: 'consumable', deliveryMode: 'counter' },
+  { name: 'Locker Rental', price: 150, stockLimit: 80, stockMode: 'reusable', deliveryMode: 'counter' },
+  { name: 'Swimwear / Costume', price: 200, stockLimit: 100, stockMode: 'reusable', deliveryMode: 'counter' },
+  { name: 'Meal Combo', price: 350, stockLimit: 200, stockMode: 'consumable', deliveryMode: 'counter' },
 ];
 
 export default function ExhibitionListingForm({
@@ -226,6 +241,7 @@ export default function ExhibitionListingForm({
   const [editingListingId, setEditingListingId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [customFacility, setCustomFacility] = useState('');
 
   useEffect(() => {
     if (!propListingId || propListingId === 'new') {
@@ -332,6 +348,7 @@ export default function ExhibitionListingForm({
         highlights: store.highlights.filter((h) => h.trim().length > 0),
         facilities: store.facilities,
         tiers: store.tiers,
+        weekendPricingEnabled: store.weekendPricingEnabled,
         addons: store.addons,
         entryMode: store.entryMode,
         openTime: store.openTime,
@@ -583,40 +600,110 @@ export default function ExhibitionListingForm({
 
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                Cover Image URL (Optional)
+                Cover Image URL or Upload (Optional)
               </label>
-              <div className="relative">
-                <ImageIcon className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                <input
-                  type="url"
-                  value={store.coverImage}
-                  onChange={(e) => store.setField('coverImage', e.target.value)}
-                  placeholder="https://..."
-                  className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-3.5 text-sm focus:border-[#ff6325] focus:outline-none"
-                />
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <ImageIcon className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+                  <input
+                    type="url"
+                    value={store.coverImage}
+                    onChange={(e) => store.setField('coverImage', e.target.value)}
+                    placeholder="https://..."
+                    className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-3.5 text-sm focus:border-[#ff6325] focus:outline-none"
+                  />
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-[#ff6325] hover:text-[#ff6325]">
+                  <Upload className="h-4 w-4" />
+                  Upload
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === 'string') {
+                          store.setField('coverImage', reader.result);
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
               </div>
             </div>
 
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">Venue Facilities</label>
               <div className="flex flex-wrap gap-2">
-                {FACILITIES.map((fac) => {
+                {Array.from(new Set([...FACILITIES, ...store.facilities])).map((fac) => {
                   const selected = store.facilities.includes(fac);
+                  const isCustom = !FACILITIES.includes(fac);
                   return (
-                    <button
+                    <span
                       key={fac}
-                      type="button"
-                      onClick={() => toggleFacility(fac)}
-                      className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
                         selected
                           ? 'border-[#ff6325] bg-orange-50 text-[#ff6325]'
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                       }`}
                     >
-                      {fac}
-                    </button>
+                      <button type="button" onClick={() => toggleFacility(fac)}>
+                        {fac}
+                      </button>
+                      {isCustom && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            store.setField(
+                              'facilities',
+                              store.facilities.filter((f) => f !== fac)
+                            )
+                          }
+                          className="rounded-full p-0.5 hover:bg-orange-200/60"
+                          title="Remove"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                    </span>
                   );
                 })}
+              </div>
+              <div className="mt-2.5 flex gap-2">
+                <input
+                  type="text"
+                  value={customFacility}
+                  onChange={(e) => setCustomFacility(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const val = customFacility.trim();
+                      if (val && !store.facilities.includes(val)) {
+                        store.setField('facilities', [...store.facilities, val]);
+                        setCustomFacility('');
+                      }
+                    }
+                  }}
+                  placeholder="Add custom facility (e.g., Changing Room, First Aid)..."
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-[#ff6325] focus:outline-none sm:max-w-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const val = customFacility.trim();
+                    if (val && !store.facilities.includes(val)) {
+                      store.setField('facilities', [...store.facilities, val]);
+                      setCustomFacility('');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-[#ff6325] hover:text-[#ff6325]"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add
+                </button>
               </div>
             </div>
           </div>
@@ -642,6 +729,16 @@ export default function ExhibitionListingForm({
                   <Plus className="h-3.5 w-3.5" /> Add Tier
                 </button>
               </div>
+
+              <label className="mb-3 flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-semibold text-slate-700 w-fit">
+                <input
+                  type="checkbox"
+                  checked={store.weekendPricingEnabled}
+                  onChange={(e) => store.setField('weekendPricingEnabled', e.target.checked)}
+                  className="h-4 w-4 accent-[#ff6325]"
+                />
+                Enable Weekend Pricing (Sat–Sun)
+              </label>
 
               <div className="mb-3 flex flex-wrap gap-1.5">
                 {TIER_PRESETS.map((p) => (
@@ -675,8 +772,10 @@ export default function ExhibitionListingForm({
                           <p className="mt-1 text-xs text-red-600">{errors[`tiers.${idx}.name`]}</p>
                         )}
                       </div>
-                      <div className="sm:col-span-3">
-                        <label className="mb-1 block text-xs font-medium text-slate-600">Price (₹)</label>
+                      <div className="sm:col-span-2">
+                        <label className="mb-1 block text-xs font-medium text-slate-600">
+                          {store.weekendPricingEnabled ? 'Weekday (₹)' : 'Price (₹)'}
+                        </label>
                         <input
                           type="number"
                           min={0}
@@ -685,6 +784,18 @@ export default function ExhibitionListingForm({
                           className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                         />
                       </div>
+                      {store.weekendPricingEnabled && (
+                        <div className="sm:col-span-2">
+                          <label className="mb-1 block text-xs font-medium text-slate-600">Weekend (₹)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={tier.weekendPrice ?? tier.price}
+                            onChange={(e) => updateTier(tier.id, { weekendPrice: Number(e.target.value) || 0 })}
+                            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                          />
+                        </div>
+                      )}
                       <div className="sm:col-span-2">
                         <label className="mb-1 block text-xs font-medium text-slate-600">Max / Order</label>
                         <input
@@ -717,6 +828,15 @@ export default function ExhibitionListingForm({
                           </button>
                         )}
                       </div>
+                    </div>
+                    <div className="mt-2.5">
+                      <input
+                        type="text"
+                        value={tier.description}
+                        onChange={(e) => updateTier(tier.id, { description: e.target.value })}
+                        placeholder="Short note (e.g., 90cm–140cm height or Includes all 35 rides)..."
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs text-slate-700 focus:border-[#ff6325] focus:outline-none"
+                      />
                     </div>
                   </div>
                 ))}
@@ -1029,6 +1149,25 @@ export default function ExhibitionListingForm({
               <label className="mb-1.5 block text-sm font-medium text-slate-700">
                 Visitor Rules & Instructions
               </label>
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {RULE_PRESETS.map((rule) => (
+                  <button
+                    key={rule}
+                    type="button"
+                    onClick={() => {
+                      if (!store.rulesText.includes(rule)) {
+                        store.setField(
+                          'rulesText',
+                          store.rulesText.trim() ? `${store.rulesText.trim()} ${rule}` : rule
+                        );
+                      }
+                    }}
+                    className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-[#ff6325] hover:text-[#ff6325]"
+                  >
+                    + {rule}
+                  </button>
+                ))}
+              </div>
               <textarea
                 rows={3}
                 value={store.rulesText}
