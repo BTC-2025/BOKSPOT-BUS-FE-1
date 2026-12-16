@@ -80,6 +80,12 @@ export default function BookingsPage() {
   const isDevMode = process.env.NODE_ENV === 'development' || process.env.NEXT_PUBLIC_DEV_MODE === 'true';
   const isEventOrganizerBooking = (b: any) => {
     const cat = String(b?.category || '').toLowerCase();
+    const isEventFestival =
+      cat === 'events & festivals' ||
+      cat === 'events-festivals' ||
+      Boolean(b?.metadata?.gatesOpenTime) ||
+      (Array.isArray(b?.metadata?.tiers) && b.metadata.tiers.length > 0);
+    if (isEventFestival) return false;
     return cat === 'event-organizer' || b.metadata?.eventOrganizerBooking === true || Boolean(b.metadata?.eventType);
   };
   const fmtMoney = (v: number) => `₹${Number(v || 0).toLocaleString()}`;
@@ -630,7 +636,9 @@ export default function BookingsPage() {
                 </div>
                   <div>
                     <h2 className="text-xl font-black text-text-primary">
-                      {(selectedBooking.metadata as any)?.workshopType
+                      {(selectedBooking.metadata as any)?.eventType
+                        ? 'Event / Festival Pass'
+                        : (selectedBooking.metadata as any)?.workshopType
                         ? 'Workshop / Class Pass'
                         : (selectedBooking.metadata as any)?.gamingType
                         ? 'Gaming Station Pass'
@@ -679,7 +687,9 @@ export default function BookingsPage() {
               </div>
               <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-3 shrink-0 text-right min-w-[160px]">
                 <p className="text-[9px] font-black uppercase tracking-widest text-emerald-400 mb-1">
-                  {(selectedBooking.metadata as any)?.workshopType
+                  {(selectedBooking.metadata as any)?.eventType
+                    ? 'Gate Host / Crew'
+                    : (selectedBooking.metadata as any)?.workshopType
                     ? 'Instructor / Host'
                     : (selectedBooking.metadata as any)?.gamingType
                     ? 'Arena Host / Desk'
@@ -2120,6 +2130,58 @@ export default function BookingsPage() {
                     ? selectedBooking.selectedAddons
                     : st.addonGear?.name ? [st.addonGear] : [];
                 const exhMeta = selectedBooking.metadata as any;
+                if (exhMeta?.eventType) {
+                  const evtTiers: any[] = Array.isArray(exhMeta.tiers) ? exhMeta.tiers : [];
+                  const evtAddons: any[] = Array.isArray(exhMeta.addons) ? exhMeta.addons : [];
+                  return (
+                    <div className="p-5 rounded-2xl bg-purple-500/5 border border-purple-500/20 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-sm font-black text-purple-700 block">
+                            🎉 Event / Festival Pass Details
+                          </span>
+                          <span className="text-xs font-bold text-text-primary">
+                            {exhMeta.eventType === 'Custom' ? exhMeta.customEventType || 'Event' : exhMeta.eventType}
+                            {exhMeta.ageLimit ? ` • ${exhMeta.ageLimit}` : ''}
+                          </span>
+                        </div>
+                        {exhMeta.gatesOpenTime && (
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-purple-500/15 text-purple-800">
+                            Gates {exhMeta.gatesOpenTime}
+                          </span>
+                        )}
+                      </div>
+                      {evtTiers.length > 0 && (
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-text-secondary block mb-1.5">
+                            Pass Tiers
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {evtTiers.map((t: any, i: number) => (
+                              <span key={i} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 border border-emerald-500/20">
+                                {t.name} × {t.qty} (₹{Number(t.price) * Number(t.qty)})
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {evtAddons.length > 0 && (
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-text-secondary block mb-1.5">
+                            Selected Add-ons
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {evtAddons.map((a: any, i: number) => (
+                              <span key={i} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#ff6325]/10 text-[#ff6325] border border-[#ff6325]/20">
+                                + {a.name} × {a.qty} (₹{Number(a.price) * Number(a.qty)})
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 if (exhMeta?.workshopType) {
                   const wrkTiers: any[] = Array.isArray(exhMeta.tiers) ? exhMeta.tiers : [];
                   const wrkAddons: any[] = Array.isArray(exhMeta.addons) ? exhMeta.addons : [];

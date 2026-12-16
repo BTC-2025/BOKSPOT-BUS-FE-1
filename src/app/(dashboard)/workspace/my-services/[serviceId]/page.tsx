@@ -1038,6 +1038,13 @@ export default function ServiceListingsPage() {
                             </span>
                           ) : null}
                         </div>
+                      ) : (list as any).eventMeta ? (
+                        <span
+                          className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#ff6325] shadow-sm"
+                          style={{ color: '#ffffff' }}
+                        >
+                          From ₹{Number((list as any).basePrice ?? list.price ?? 0).toLocaleString('en-IN')} / pass
+                        </span>
                       ) : (list as any).workshopMeta ? (
                         <span
                           className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#ff6325] shadow-sm"

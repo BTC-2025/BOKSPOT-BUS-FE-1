@@ -229,7 +229,16 @@ export default function DashboardPage() {
     const catLower = `${currentMerchant?.category || ''} ${activeBranch?.category || ''}`.toLowerCase();
     const isGamingBranch = ['gaming', 'esports', 'vr', 'snooker', 'bowling'].some((k) => catLower.includes(k));
     const isWorkshopBranch = ['workshop', 'class', 'masterclass', 'pottery'].some((k) => catLower.includes(k));
+    const isEventFestivalBranch = ['event', 'festival', 'carnival', 'flea', 'mela'].some((k) => catLower.includes(k));
     const isExhibitionBranch = ['exhibition', 'expo', 'museum', 'theme', 'water'].some((k) => catLower.includes(k));
+    if (isEventFestivalBranch) return {
+      unitType: 'Event / Pass', kpiBookings: 'PASSES SOLD', kpiCustomers: 'ATTENDEES',
+      queueTitle: 'Live Queue & Event Passes', queueCol2: 'Event & Pass Zone',
+      invTitle: 'Live Events & Festivals', invSubtitle: 'Passes, Gates & Capacity',
+      emptyTitle: 'No active events yet', emptyDesc: 'Add your events or festivals in My Services', emptyBtn: '+ Add Event / Festival',
+      walkInDesc: 'Instant counter pass issuance for walk-in attendees.',
+      walkInBtn: 'Issue Walk-in Pass', scanBtn: 'Verify Event QR', editBtn: 'Edit Events & Passes',
+    };
     if (isWorkshopBranch) return {
       unitType: 'Workshop / Batch', kpiBookings: 'SEATS BOOKED', kpiCustomers: 'LEARNERS',
       queueTitle: 'Live Queue & Workshop Batches', queueCol2: 'Workshop & Instructor',
@@ -545,6 +554,7 @@ export default function DashboardPage() {
     if (name.includes('babysit') || name.includes('sitter') || name.includes('nanny') || name.includes('childcare') || name.includes('infant') || name.includes('toddler')) return 'Babysitting Care';
     if (name.includes('elder')) return 'Elder Care';
     if (name.includes('room') || name.includes('hotel') || name.includes('suite') || name.includes('villa') || name.includes('resort') || name.includes('cottage') || name.includes('stay')) return 'Resort Stay';
+    if (name.includes('festival') || name.includes('carnival') || name.includes('flea') || name.includes('event')) return 'Event Pass';
     if (name.includes('workshop') || name.includes('class') || name.includes('pottery') || name.includes('masterclass')) return 'Workshop Seat';
     if (name.includes('ps5') || name.includes('xbox') || name.includes('gaming') || name.includes('vr') || name.includes('snooker') || name.includes('bowling')) return 'Gaming Slot';
     if (name.includes('expo') || name.includes('exhibition') || name.includes('museum') || name.includes('theme') || name.includes('water')) return 'Entry Pass';
