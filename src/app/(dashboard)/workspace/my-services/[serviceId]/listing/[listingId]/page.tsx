@@ -13,6 +13,7 @@ import ExhibitionListingForm from '@/components/exhibition/ExhibitionListingForm
 import GamingArenaListingForm from '@/components/gaming/GamingArenaListingForm';
 import WorkshopListingForm from '@/components/workshop/WorkshopListingForm';
 import EventFestivalListingForm from '@/components/events/EventFestivalListingForm';
+import TheatreShowListingForm from '@/components/theatre/TheatreShowListingForm';
 
 export default function ListingEditorPage() {
   const router = useRouter();
@@ -130,6 +131,23 @@ export default function ListingEditorPage() {
   if (isEventFestivalService) {
     return (
       <EventFestivalListingForm
+        serviceId={serviceId}
+        listingId={params.listingId as string}
+        onClose={() => router.push(`/workspace/my-services/${serviceId}`)}
+      />
+    );
+  }
+
+  const isTheatreService =
+    mounted &&
+    (currentSvc?.name?.toLowerCase().includes('theatre') ||
+      currentSvc?.name?.toLowerCase().includes('drama') ||
+      currentSvc?.name?.toLowerCase().includes('play') ||
+      currentMerchant?.category?.toLowerCase().includes('theatre'));
+
+  if (isTheatreService) {
+    return (
+      <TheatreShowListingForm
         serviceId={serviceId}
         listingId={params.listingId as string}
         onClose={() => router.push(`/workspace/my-services/${serviceId}`)}

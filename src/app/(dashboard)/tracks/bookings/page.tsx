@@ -85,7 +85,11 @@ export default function BookingsPage() {
       cat === 'events-festivals' ||
       Boolean(b?.metadata?.gatesOpenTime) ||
       (Array.isArray(b?.metadata?.tiers) && b.metadata.tiers.length > 0);
-    if (isEventFestival) return false;
+    const isTheatreShow =
+      cat === 'theatre' ||
+      cat === 'theatre shows' ||
+      Boolean(b?.metadata?.auditoriumName);
+    if (isEventFestival || isTheatreShow) return false;
     return cat === 'event-organizer' || b.metadata?.eventOrganizerBooking === true || Boolean(b.metadata?.eventType);
   };
   const fmtMoney = (v: number) => `₹${Number(v || 0).toLocaleString()}`;
@@ -636,7 +640,9 @@ export default function BookingsPage() {
                 </div>
                   <div>
                     <h2 className="text-xl font-black text-text-primary">
-                      {(selectedBooking.metadata as any)?.eventType
+                      {(selectedBooking.metadata as any)?.auditoriumName
+                        ? 'Theatre Show Pass'
+                        : (selectedBooking.metadata as any)?.eventType
                         ? 'Event / Festival Pass'
                         : (selectedBooking.metadata as any)?.workshopType
                         ? 'Workshop / Class Pass'
@@ -687,7 +693,9 @@ export default function BookingsPage() {
               </div>
               <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-3 shrink-0 text-right min-w-[160px]">
                 <p className="text-[9px] font-black uppercase tracking-widest text-emerald-400 mb-1">
-                  {(selectedBooking.metadata as any)?.eventType
+                  {(selectedBooking.metadata as any)?.auditoriumName
+                    ? 'Hall Usher / Crew'
+                    : (selectedBooking.metadata as any)?.eventType
                     ? 'Gate Host / Crew'
                     : (selectedBooking.metadata as any)?.workshopType
                     ? 'Instructor / Host'
@@ -2130,6 +2138,69 @@ export default function BookingsPage() {
                     ? selectedBooking.selectedAddons
                     : st.addonGear?.name ? [st.addonGear] : [];
                 const exhMeta = selectedBooking.metadata as any;
+                if (exhMeta?.auditoriumName) {
+                  const thSeats: string[] = Array.isArray(exhMeta.selectedSeats) ? exhMeta.selectedSeats : [];
+                  const thSections: any[] = Array.isArray(exhMeta.sectionBreakdown) ? exhMeta.sectionBreakdown : [];
+                  const thAddons: any[] = Array.isArray(exhMeta.addons) ? exhMeta.addons : [];
+                  return (
+                    <div className="p-5 rounded-2xl bg-orange-500/5 border border-orange-500/20 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-sm font-black text-[#ff6325] block">
+                            🎭 Theatre Show Pass Details
+                          </span>
+                          <span className="text-xs font-bold text-text-primary">
+                            {exhMeta.auditoriumName}
+                            {exhMeta.genre ? ` • ${exhMeta.genre === 'Custom' ? exhMeta.customGenre || 'Play' : exhMeta.genre}` : ''}
+                            {exhMeta.language ? ` • ${exhMeta.language}` : ''}
+                          </span>
+                        </div>
+                        {exhMeta.selectedSlot && (
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-orange-500/15 text-[#ff6325]">
+                            {exhMeta.selectedSlot}
+                          </span>
+                        )}
+                      </div>
+                      {thSeats.length > 0 && (
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-text-secondary block mb-1.5">
+                            Reserved Seats ({thSeats.length})
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {thSeats.map((seat: string) => (
+                              <span key={seat} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#ff6325]/15 text-[#ff6325] border border-[#ff6325]/25">
+                                {seat}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {thSections.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {thSections.map((sec: any, i: number) => (
+                            <span key={i} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 border border-emerald-500/20">
+                              {sec.name} × {sec.qty} (₹{Number(sec.price) * Number(sec.qty)})
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {thAddons.length > 0 && (
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-text-secondary block mb-1.5">
+                            Selected Add-ons
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {thAddons.map((a: any, i: number) => (
+                              <span key={i} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-500/15 text-purple-700 border border-purple-500/20">
+                                + {a.name} × {a.qty} (₹{Number(a.price) * Number(a.qty)})
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 if (exhMeta?.eventType) {
                   const evtTiers: any[] = Array.isArray(exhMeta.tiers) ? exhMeta.tiers : [];
                   const evtAddons: any[] = Array.isArray(exhMeta.addons) ? exhMeta.addons : [];
