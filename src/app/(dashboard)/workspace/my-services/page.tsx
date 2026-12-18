@@ -500,7 +500,7 @@ export default function WorkspacePage() {
             <span>Venue Profile</span>
           </button>
 
-          {isEntBranch && !activeBranch.category?.toLowerCase().includes('theatre') && (
+          {isEntBranch && !activeBranch.category?.toLowerCase().includes('theatre') && !activeBranch.category?.toLowerCase().includes('concert') && (
             <button
               onClick={() => {
                 setMovieTitle('');

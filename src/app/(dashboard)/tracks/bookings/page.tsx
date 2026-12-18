@@ -89,7 +89,11 @@ export default function BookingsPage() {
       cat === 'theatre' ||
       cat === 'theatre shows' ||
       Boolean(b?.metadata?.auditoriumName);
-    if (isEventFestival || isTheatreShow) return false;
+    const isConcertShow =
+      cat === 'concerts' ||
+      cat === 'concert tickets' ||
+      Boolean(b?.metadata?.arenaName);
+    if (isEventFestival || isTheatreShow || isConcertShow) return false;
     return cat === 'event-organizer' || b.metadata?.eventOrganizerBooking === true || Boolean(b.metadata?.eventType);
   };
   const fmtMoney = (v: number) => `₹${Number(v || 0).toLocaleString()}`;
@@ -640,7 +644,9 @@ export default function BookingsPage() {
                 </div>
                   <div>
                     <h2 className="text-xl font-black text-text-primary">
-                      {(selectedBooking.metadata as any)?.auditoriumName
+                      {(selectedBooking.metadata as any)?.arenaName
+                        ? 'Concert Pass'
+                        : (selectedBooking.metadata as any)?.auditoriumName
                         ? 'Theatre Show Pass'
                         : (selectedBooking.metadata as any)?.eventType
                         ? 'Event / Festival Pass'
@@ -693,7 +699,9 @@ export default function BookingsPage() {
               </div>
               <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-3 shrink-0 text-right min-w-[160px]">
                 <p className="text-[9px] font-black uppercase tracking-widest text-emerald-400 mb-1">
-                  {(selectedBooking.metadata as any)?.auditoriumName
+                  {(selectedBooking.metadata as any)?.arenaName
+                    ? 'Gate / Zone Crew'
+                    : (selectedBooking.metadata as any)?.auditoriumName
                     ? 'Hall Usher / Crew'
                     : (selectedBooking.metadata as any)?.eventType
                     ? 'Gate Host / Crew'
@@ -1542,7 +1550,7 @@ export default function BookingsPage() {
               )}
 
               {/* 4. TURNSTILE PASS SCANNER (CINEMA SCREENINGS & EVENTS) */}
-              {!isEventOrganizerBooking(selectedBooking) && (currentMerchant.category?.toLowerCase().includes('movie') || currentMerchant.category?.toLowerCase().includes('cinema') || currentMerchant.category?.toLowerCase().includes('concert') || currentMerchant.category?.toLowerCase().includes('event') || selectedBooking.metadata?.isEntertainmentBooking || selectedBooking.metadata?.entertainmentBooking || selectedBooking.metadata?.passBooking) && (
+              {!isEventOrganizerBooking(selectedBooking) && !selectedBooking.metadata?.arenaName && !currentMerchant.category?.toLowerCase().includes('concert') && (currentMerchant.category?.toLowerCase().includes('movie') || currentMerchant.category?.toLowerCase().includes('cinema') || currentMerchant.category?.toLowerCase().includes('event') || selectedBooking.metadata?.isEntertainmentBooking || selectedBooking.metadata?.entertainmentBooking || selectedBooking.metadata?.passBooking) && (
                 <div className="p-5 rounded-2xl bg-purple-500/10 border border-purple-500/25 space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-purple-400 font-extrabold text-sm">
@@ -2138,6 +2146,59 @@ export default function BookingsPage() {
                     ? selectedBooking.selectedAddons
                     : st.addonGear?.name ? [st.addonGear] : [];
                 const exhMeta = selectedBooking.metadata as any;
+                if (exhMeta?.arenaName) {
+                  const cZones: any[] = Array.isArray(exhMeta.zoneBreakdown) ? exhMeta.zoneBreakdown : [];
+                  const cAddons: any[] = Array.isArray(exhMeta.addons) ? exhMeta.addons : [];
+                  return (
+                    <div className="p-5 rounded-2xl bg-purple-500/5 border border-purple-500/20 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-sm font-black text-purple-700 block">
+                            🎸 Concert Pass Details
+                          </span>
+                          <span className="text-xs font-bold text-text-primary">
+                            {exhMeta.arenaName}
+                            {exhMeta.headliner ? ` • ${exhMeta.headliner}` : ''}
+                            {exhMeta.ageLimit ? ` • ${exhMeta.ageLimit}` : ''}
+                          </span>
+                        </div>
+                        {exhMeta.gatesOpenTime && (
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-purple-500/15 text-purple-800">
+                            Gates {exhMeta.gatesOpenTime}
+                          </span>
+                        )}
+                      </div>
+                      {cZones.length > 0 && (
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-text-secondary block mb-1.5">
+                            Arena Zones
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {cZones.map((z: any, i: number) => (
+                              <span key={i} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 border border-emerald-500/20">
+                                {z.name} × {z.qty} (₹{Number(z.price) * Number(z.qty)})
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {cAddons.length > 0 && (
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-text-secondary block mb-1.5">
+                            Merch &amp; Add-ons
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {cAddons.map((a: any, i: number) => (
+                              <span key={i} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-orange-500/15 text-[#ff6325] border border-orange-500/20">
+                                + {a.name} × {a.qty} (₹{Number(a.price) * Number(a.qty)})
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 if (exhMeta?.auditoriumName) {
                   const thSeats: string[] = Array.isArray(exhMeta.selectedSeats) ? exhMeta.selectedSeats : [];
                   const thSections: any[] = Array.isArray(exhMeta.sectionBreakdown) ? exhMeta.sectionBreakdown : [];

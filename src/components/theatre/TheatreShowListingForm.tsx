@@ -712,22 +712,22 @@ export default function TheatreShowListingForm({
             ))}
           </div>
 
-          {/* Interactive Auditorium Seat Map Preview (Row Labels, Seat Numbers, Click to Block/Unblock) */}
-          <div className="rounded-2xl border border-slate-200 bg-slate-950 p-4 text-white">
+          {/* Interactive Auditorium Seat Map Preview (BOKSPOT Light Theme) */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-slate-900">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[10px]">
-              <span className="font-bold text-slate-400">Click any seat to mark Blocked / Reserved</span>
+              <span className="font-bold text-slate-500">Click any seat to mark Blocked / Reserved</span>
               <div className="flex items-center gap-3">
-                <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[2px] border border-white/30 bg-white/10" /> Available</span>
-                <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[2px] bg-slate-700" /> Blocked ({state.blockedSeats.length})</span>
+                <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[2px] border border-slate-300 bg-white" /> Available</span>
+                <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[2px] bg-slate-300" /> Blocked ({state.blockedSeats.length})</span>
               </div>
             </div>
             <div className="mb-4 text-center">
               <div
-                className={`mx-auto h-2 w-2/3 bg-gradient-to-r from-orange-500/40 via-[#ff6325] to-orange-500/40 ${
+                className={`mx-auto h-2 w-2/3 bg-gradient-to-r from-orange-200 via-[#ff6325] to-orange-200 ${
                   state.layoutPreset === 'thrust' ? 'rounded-b-full h-3' : 'rounded-full'
                 }`}
               />
-              <span className="mt-1 inline-block text-[10px] font-bold uppercase tracking-widest text-orange-300">
+              <span className="mt-1 inline-block text-[10px] font-bold uppercase tracking-widest text-[#ff6325]">
                 🎭 STAGE ({state.layoutPreset.replace('_', ' ')})
               </span>
             </div>
@@ -739,7 +739,7 @@ export default function TheatreShowListingForm({
                   rowCursor += sec.rowCount;
                   return (
                     <div key={sec.id} className="text-center">
-                      <div className="mb-1.5 text-[10px] font-bold text-slate-300">
+                      <div className="mb-1.5 text-[10px] font-bold text-slate-700">
                         {sec.name} — ₹{sec.price} {sec.wheelchairAccessible ? '• ♿ Wheelchair' : ''}
                       </div>
                       <div className="space-y-1 overflow-x-auto pb-1">
@@ -747,7 +747,7 @@ export default function TheatreShowListingForm({
                           const rowLabel = String.fromCharCode(65 + ((startRow + rIdx) % 26));
                           return (
                             <div key={rowLabel} className="flex items-center justify-center gap-1">
-                              <span className="w-4 text-center text-[9px] font-bold text-slate-500">{rowLabel}</span>
+                              <span className="w-4 text-center text-[9px] font-bold text-slate-400">{rowLabel}</span>
                               {Array.from({ length: sec.seatsPerRow }).map((__, cIdx) => {
                                 const seatNum = cIdx + 1;
                                 const seatId = `${rowLabel}${seatNum}`;
@@ -772,8 +772,8 @@ export default function TheatreShowListingForm({
                                       }
                                       className={`flex h-4 w-4 items-center justify-center rounded-[3px] text-[8px] font-bold transition ${
                                         isBlocked
-                                          ? 'bg-slate-700 text-slate-400 line-through'
-                                          : 'border border-white/30 bg-white/10 text-slate-200 hover:border-[#ff6325]'
+                                          ? 'bg-slate-300 text-slate-500 line-through'
+                                          : 'border border-slate-300 bg-white text-slate-700 hover:border-[#ff6325]'
                                       }`}
                                     >
                                       {seatNum}
