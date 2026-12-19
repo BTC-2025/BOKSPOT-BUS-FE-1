@@ -2146,6 +2146,57 @@ export default function BookingsPage() {
                     ? selectedBooking.selectedAddons
                     : st.addonGear?.name ? [st.addonGear] : [];
                 const exhMeta = selectedBooking.metadata as any;
+                if (exhMeta?.rentalBooking) {
+                  const rb = exhMeta.rentalBooking;
+                  const rAddons: any[] = Array.isArray(exhMeta.addons) ? exhMeta.addons : [];
+                  return (
+                    <div className="p-5 rounded-2xl bg-sky-500/5 border border-sky-500/20 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-sm font-black text-sky-700 block">
+                            📦 Rental Gear &amp; Handover Details
+                          </span>
+                          <span className="text-xs font-bold text-text-primary">
+                            {rb.qty || 1} Unit(s) • {rb.durationMode === 'hourly' ? `${rb.hours || 4} Hours` : `${rb.days || 1} Day(s)`} • {rb.handoverMode === 'delivery' ? 'Venue Delivery' : 'Hub Pickup'}
+                          </span>
+                        </div>
+                        {Number(rb.securityDeposit) > 0 && (
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-700">
+                            Deposit: ₹{rb.securityDeposit} (Refundable)
+                          </span>
+                        )}
+                      </div>
+                      {rb.deliveryAddress && (
+                        <div className="text-xs text-text-secondary">
+                          <span className="font-bold text-text-primary">Delivery Address: </span>
+                          {rb.deliveryAddress}
+                        </div>
+                      )}
+                      <div className="text-xs text-amber-700 font-semibold space-y-1">
+                        <div>🪪 KYC Required: {rb.kycRequirement === 'driving_license' ? 'Original Driving License + Govt ID' : rb.kycRequirement === 'govt_id_or_student' ? 'Aadhaar / College Student ID' : rb.kycRequirement === 'custom' && rb.customKycText ? rb.customKycText : 'Original Govt ID'}</div>
+                        {(rb.kycDocNumber || rb.kycDocFileName) && (
+                          <div className="text-emerald-700">
+                            ✓ Customer KYC: {rb.kycDocNumber ? `ID #${rb.kycDocNumber}` : ''}{rb.kycDocNumber && rb.kycDocFileName ? ' • ' : ''}{rb.kycDocFileName ? `File: ${rb.kycDocFileName}` : ''}
+                          </div>
+                        )}
+                        {rb.selectedVariant && (
+                          <div className="text-slate-700">
+                            Variant: {rb.selectedVariant.cycleType} • {rb.selectedVariant.frameSize} • {rb.selectedVariant.gearCount}
+                          </div>
+                        )}
+                      </div>
+                      {rAddons.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {rAddons.map((a: any, i: number) => (
+                            <span key={i} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-700 border border-sky-500/20">
+                              + {a.name} (₹{a.price})
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 if (exhMeta?.arenaName) {
                   const cZones: any[] = Array.isArray(exhMeta.zoneBreakdown) ? exhMeta.zoneBreakdown : [];
                   const cAddons: any[] = Array.isArray(exhMeta.addons) ? exhMeta.addons : [];

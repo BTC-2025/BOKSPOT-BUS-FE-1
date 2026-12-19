@@ -1029,7 +1029,7 @@ export default function ServiceListingsPage() {
                                   ? (((list.priceUnit && list.priceUnit !== 'monthly rent (all inclusive)') ? list.priceUnit : (list.metadata as any)?.priceUnit && (list.metadata as any)?.priceUnit !== 'monthly rent (all inclusive)' ? (list.metadata as any).priceUnit : null) || '/ hr')
                                   : isPetGrooming
                                     ? (list.priceUnit && list.priceUnit !== 'monthly rent (all inclusive)' ? list.priceUnit : '/ session')
-                                    : (list.priceUnit || (list.metadata as any)?.priceUnit || (isDarshanService ? '/ticket' : (category?.name?.toLowerCase().includes('theatre') || currentMerchant?.category?.toLowerCase().includes('theatre') || (list as any).theatreMeta) ? '/ seat' : (category?.name?.toLowerCase().includes('concert') || currentMerchant?.category?.toLowerCase().includes('concert') || (list as any).concertMeta) ? '/ pass' : isTurfListing ? '/hr' : isHomeService ? '/visit' : '/night'))}
+                                    : (list.priceUnit || (list.metadata as any)?.priceUnit || (isDarshanService ? '/ticket' : (category?.name?.toLowerCase().includes('theatre') || currentMerchant?.category?.toLowerCase().includes('theatre') || (list as any).theatreMeta) ? '/ seat' : (category?.name?.toLowerCase().includes('concert') || currentMerchant?.category?.toLowerCase().includes('concert') || (list as any).concertMeta) ? '/ pass' : (list as any).rentalMeta ? '/ day' : isTurfListing ? '/hr' : isHomeService ? '/visit' : '/night'))}
                             </span>
                           </span>
                           {(list.discountPercentage || (list.metadata as any)?.discountPercentage) ? (

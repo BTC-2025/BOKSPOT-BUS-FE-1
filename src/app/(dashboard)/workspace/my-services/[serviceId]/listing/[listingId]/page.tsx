@@ -15,6 +15,7 @@ import WorkshopListingForm from '@/components/workshop/WorkshopListingForm';
 import EventFestivalListingForm from '@/components/events/EventFestivalListingForm';
 import TheatreShowListingForm from '@/components/theatre/TheatreShowListingForm';
 import ConcertListingForm from '@/components/concerts/ConcertListingForm';
+import RentalListingForm from '@/components/rentals/RentalListingForm';
 
 export default function ListingEditorPage() {
   const router = useRouter();
@@ -121,6 +122,10 @@ export default function ListingEditorPage() {
 
   const isEventFestivalService =
     mounted &&
+    !(currentSvc?.name?.toLowerCase().includes('rental') ||
+      currentSvc?.name?.toLowerCase().includes('equip') ||
+      currentMerchant?.category?.toLowerCase().includes('rental') ||
+      currentMerchant?.category?.toLowerCase().includes('equip')) &&
     (currentSvc?.name?.toLowerCase().includes('event') ||
       currentSvc?.name?.toLowerCase().includes('festival') ||
       currentSvc?.name?.toLowerCase().includes('carnival') ||
@@ -166,6 +171,33 @@ export default function ListingEditorPage() {
   if (isConcertService) {
     return (
       <ConcertListingForm
+        serviceId={serviceId}
+        listingId={params.listingId as string}
+        onClose={() => router.push(`/workspace/my-services/${serviceId}`)}
+      />
+    );
+  }
+
+  const svcLower = (currentSvc?.name || '').toLowerCase();
+  const merchCatLower = (currentMerchant?.category || '').toLowerCase();
+  const isRentalService =
+    mounted &&
+    (svcLower.includes('rental') ||
+      svcLower.includes('cycle') ||
+      svcLower.includes('bike') ||
+      svcLower.includes('camera') ||
+      svcLower.includes('sound') ||
+      svcLower.includes('event equip') ||
+      merchCatLower.includes('rental') ||
+      merchCatLower.includes('cycle') ||
+      merchCatLower.includes('sports bike') ||
+      merchCatLower.includes('camera') ||
+      merchCatLower.includes('sound system') ||
+      merchCatLower.includes('event equip'));
+
+  if (isRentalService) {
+    return (
+      <RentalListingForm
         serviceId={serviceId}
         listingId={params.listingId as string}
         onClose={() => router.push(`/workspace/my-services/${serviceId}`)}
