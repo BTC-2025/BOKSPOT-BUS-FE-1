@@ -694,31 +694,45 @@ export default function RentalListingForm({
                 </div>
               )}
               <div className="flex flex-wrap gap-2">
-                <input
-                  type="text"
-                  value={newSpecLabel}
-                  onChange={(e) => setNewSpecLabel(e.target.value)}
-                  placeholder="Spec name (e.g. Wheel Size / Range)"
-                  className="flex-1 min-w-[140px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-[#ff6325]"
-                />
-                <input
-                  type="text"
-                  value={newSpecValue}
-                  onChange={(e) => setNewSpecValue(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && newSpecLabel.trim() && newSpecValue.trim()) {
-                      e.preventDefault();
-                      state.setField('customSpecs', [
-                        ...state.customSpecs,
-                        { label: newSpecLabel.trim(), value: newSpecValue.trim() },
-                      ]);
-                      setNewSpecLabel('');
-                      setNewSpecValue('');
-                    }
-                  }}
-                  placeholder="Value (e.g. 29 inch / 60 km)"
-                  className="flex-1 min-w-[140px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-[#ff6325]"
-                />
+                {(() => {
+                  const specPlaceholders: Record<string, { label: string; value: string }> = {
+                    camera: { label: 'Spec name (e.g. Video / Max ISO)', value: 'Value (e.g. 4K 120fps / 100-51200)' },
+                    cycle: { label: 'Spec name (e.g. Wheel Size / Range)', value: 'Value (e.g. 29 inch / 60 km)' },
+                    'sports-bike': { label: 'Spec name (e.g. Top Speed / Tank)', value: 'Value (e.g. 170 km/h / 13.7L)' },
+                    'sound-system': { label: 'Spec name (e.g. Mixer / Channels)', value: 'Value (e.g. 12-Ch Digital)' },
+                    'event-equip': { label: 'Spec name (e.g. Power / Dimensions)', value: 'Value (e.g. 2000W / 10x10 ft)' },
+                  };
+                  const ph = specPlaceholders[state.rentalKind] || specPlaceholders.camera;
+                  return (
+                    <>
+                      <input
+                        type="text"
+                        value={newSpecLabel}
+                        onChange={(e) => setNewSpecLabel(e.target.value)}
+                        placeholder={ph.label}
+                        className="flex-1 min-w-[140px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-[#ff6325]"
+                      />
+                      <input
+                        type="text"
+                        value={newSpecValue}
+                        onChange={(e) => setNewSpecValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && newSpecLabel.trim() && newSpecValue.trim()) {
+                            e.preventDefault();
+                            state.setField('customSpecs', [
+                              ...state.customSpecs,
+                              { label: newSpecLabel.trim(), value: newSpecValue.trim() },
+                            ]);
+                            setNewSpecLabel('');
+                            setNewSpecValue('');
+                          }
+                        }}
+                        placeholder={ph.value}
+                        className="flex-1 min-w-[140px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-[#ff6325]"
+                      />
+                    </>
+                  );
+                })()}
                 <button
                   type="button"
                   onClick={() => {

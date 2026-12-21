@@ -325,7 +325,7 @@ export default function ServiceListingsPage() {
           <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
             <span className="capitalize">{displayName}</span>
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#ff6325]/10 text-[#ff6325] font-bold">
-              {listings.length} {isPetGrooming ? (listings.length === 1 ? 'Package' : 'Packages') : /event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '') ? (listings.length === 1 ? 'Event Package' : 'Event Packages') : isHomeService ? (listings.length === 1 ? 'Service' : 'Services') : isStudio ? (listings.length === 1 ? 'Studio Floor' : 'Studio Floors') : isWorkspace ? (listings.length === 1 ? 'Space / Room' : 'Spaces & Rooms') : `Bookable ${listings.length === 1 ? 'Batch' : 'Batches'}`}
+              {listings.length} {isPetGrooming ? (listings.length === 1 ? 'Package' : 'Packages') : /event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '') ? (listings.length === 1 ? 'Event Package' : 'Event Packages') : /rental|cycle|camera|sound|event[\s-]?equip/i.test(displayName || category.category || '') ? (listings.length === 1 ? 'Rental Unit' : 'Rental Units') : isHomeService ? (listings.length === 1 ? 'Service' : 'Services') : isStudio ? (listings.length === 1 ? 'Studio Floor' : 'Studio Floors') : isWorkspace ? (listings.length === 1 ? 'Space / Room' : 'Spaces & Rooms') : `Bookable ${listings.length === 1 ? 'Batch' : 'Batches'}`}
             </span>
           </h1>
         </div>
@@ -936,7 +936,14 @@ export default function ServiceListingsPage() {
               (list.metadata?.gallery && Array.isArray(list.metadata.gallery) && list.metadata.gallery[0]?.startsWith('http') ? list.metadata.gallery[0] : null) ||
               (category.imageUrl && category.imageUrl.startsWith('http') && !(isStudio || isWorkspace || isRentalListing) ? category.imageUrl : (category.imageUrl && category.imageUrl.startsWith('http') && !category.imageUrl.includes('photo-1545205597-3d9d02c29597') ? category.imageUrl : null)) ||
               (isRentalListing
-                ? 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=800&auto=format&fit=crop&q=80'
+                ? (() => {
+                    const rk = String((list as any).rentalMeta?.rentalKind || category.category || category.name || '').toLowerCase();
+                    if (rk.includes('camera')) return 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=800&auto=format&fit=crop&q=80';
+                    if (rk.includes('cycle')) return 'https://images.unsplash.com/photo-1485965120184-e220f721d03e?w=800&auto=format&fit=crop&q=80';
+                    if (rk.includes('sound')) return 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80';
+                    if (rk.includes('event')) return 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=800&auto=format&fit=crop&q=80';
+                    return 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=800&auto=format&fit=crop&q=80';
+                  })()
                 : isWorkspace
                 ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80'
                 : isStudio

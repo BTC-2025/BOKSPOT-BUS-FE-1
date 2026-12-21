@@ -970,6 +970,10 @@ export const getArchetypeConfig = (archetypeOrCategory?: string): ArchetypeConfi
       staffRosterLabel: 'Seva & Gate Roster',
     };
   }
+  // Asset Rental check (before Events so "Event Equipment Rental" never matches PassEntry)
+  if (lower.includes('rental') || lower.includes('bike') || lower.includes('cycle') || lower.includes('camera') || lower.includes('sound') || lower.includes('car-rent') || lower.includes('equipment-rent') || lower.includes('gear')) {
+    return businessDictionary['AssetRental'];
+  }
   // Events / Movies / Workshops specific check
   if (lower.includes('movie') || lower.includes('cinema') || lower.includes('theatre') || lower.includes('concert') || lower.includes('event') || lower.includes('exhibition') || lower.includes('workshop') || lower.includes('nightlife')) {
     return businessDictionary['PassEntry'];
@@ -977,9 +981,6 @@ export const getArchetypeConfig = (archetypeOrCategory?: string): ArchetypeConfi
   // Fuzzy check for other categories
   if (lower.includes('hotel') || lower.includes('resort') || lower.includes('villa') || lower.includes('homestay') || lower.includes('stay') || lower.includes('accommodation')) {
     return businessDictionary['Accommodation'];
-  }
-  if (lower.includes('rental') || lower.includes('bike') || lower.includes('cycle') || lower.includes('camera') || lower.includes('sound') || lower.includes('car-rent') || lower.includes('equipment-rent') || lower.includes('gear')) {
-    return businessDictionary['AssetRental'];
   }
   if (lower.includes('turf') || lower.includes('ground') || lower.includes('football') || lower.includes('cricket') || lower.includes('sport') || lower.includes('court') || lower.includes('pitch') || lower.includes('arena')) {
     return businessDictionary['FacilityHourly'];
