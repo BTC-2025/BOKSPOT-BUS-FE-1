@@ -1458,48 +1458,58 @@ export default function BookingsPage() {
               )}
 
               {/* 2. VEHICLE & ASSET RENTAL HANDOVER & DEPOSIT TAB */}
-              {(/\b(rental|bike|bikes|car|cars|vehicle)\b/i.test(currentMerchant.category || '') || selectedBooking.metadata?.rentalBooking) && (
+              {(/\b(rental|bike|bikes|car|cars|vehicle)\b/i.test(currentMerchant.category || '') || selectedBooking.metadata?.rentalBooking) && (() => {
+                const rb = (selectedBooking.metadata as any)?.rentalBooking || {};
+                const rKind = String(rb.rentalKind || '').toLowerCase();
+                const depositAmt = Number(rb.securityDeposit ?? 2000);
+                const isEquip = rKind === 'cycle' || rKind === 'camera' || rKind === 'sound-system' || rKind === 'event-equip';
+                const check1 = rKind === 'cycle' ? 'ID / Student KYC Verified' : isEquip ? 'Govt ID / KYC Verified' : 'Driving License Verified';
+                const check2 = rKind === 'cycle' ? 'Frame & Brakes Inspected' : isEquip ? 'Kit & Accessories Checked' : 'Odometer & Fuel Logged';
+                const check3 = isEquip ? 'Gear Returned Without Damage' : 'Vehicle Returned Without Damage';
+                const check4 = rKind === 'cycle' ? 'Helmet & Kit Handed Back' : isEquip ? 'Cases / Cables / Add-ons Returned' : 'Helmet / Accessories Handed Back';
+                return (
                 <div className="p-5 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-amber-500 font-extrabold text-sm">
                       <Zap size={16} />
-                      <span>Vehicle Handover & Refundable Deposit Checklist</span>
+                      <span>{isEquip ? 'Gear Handover & Refundable Deposit Checklist' : 'Vehicle Handover & Refundable Deposit Checklist'}</span>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 font-black text-[10px] border border-amber-500/20">
-                      Deposit: ₹2,000 (Tax-Exempt)
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 font-black text-[10px] border border-amber-500/20">
+                      Deposit: ₹{depositAmt.toLocaleString()} (Tax-Exempt)
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <label className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-secondary border border-border-brand cursor-pointer">
                       <input type="checkbox" defaultChecked className="rounded accent-[#ff6325]" />
-                      <span className="text-text-primary font-medium">Driving License Verified</span>
+                      <span className="text-text-primary font-medium">{check1}</span>
                     </label>
                     <label className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-secondary border border-border-brand cursor-pointer">
                       <input type="checkbox" defaultChecked className="rounded accent-[#ff6325]" />
-                      <span className="text-text-primary font-medium">Odometer & Fuel Logged</span>
+                      <span className="text-text-primary font-medium">{check2}</span>
                     </label>
                     <label className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-secondary border border-border-brand cursor-pointer">
                       <input type="checkbox" className="rounded accent-[#ff6325]" />
-                      <span className="text-text-primary font-medium">Vehicle Returned Without Damage</span>
+                      <span className="text-text-primary font-medium">{check3}</span>
                     </label>
                     <label className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-secondary border border-border-brand cursor-pointer">
                       <input type="checkbox" className="rounded accent-[#ff6325]" />
-                      <span className="text-text-primary font-medium">Helmet / Accessories Handed Back</span>
+                      <span className="text-text-primary font-medium">{check4}</span>
                     </label>
                   </div>
 
                   <button
                     onClick={() => {
-                      alert('Deposit of ₹2,000 refunded via original payment mode.');
+                      alert(`Deposit of ₹${depositAmt.toLocaleString()} refunded via original payment mode.`);
                       completeBooking(selectedBooking.id);
                     }}
                     className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
                   >
-                    ✓ Release ₹2,000 Deposit & Complete Rental
+                    ✓ Release ₹{depositAmt.toLocaleString()} Deposit &amp; Complete Rental
                   </button>
                 </div>
-              )}
+                );
+              })()}
 
               {/* 3. HOME VISITS & FIELD SERVICE OTP COMPLETION */}
               {(currentMerchant.category?.toLowerCase().includes('electrician') || currentMerchant.category?.toLowerCase().includes('plumber') || currentMerchant.category?.toLowerCase().includes('cleaning') || selectedBooking.metadata?.homeCallBooking) && (
