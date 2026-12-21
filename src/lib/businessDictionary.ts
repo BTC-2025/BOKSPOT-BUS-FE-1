@@ -978,6 +978,9 @@ export const getArchetypeConfig = (archetypeOrCategory?: string): ArchetypeConfi
   if (lower.includes('hotel') || lower.includes('resort') || lower.includes('villa') || lower.includes('homestay') || lower.includes('stay') || lower.includes('accommodation')) {
     return businessDictionary['Accommodation'];
   }
+  if (lower.includes('rental') || lower.includes('bike') || lower.includes('cycle') || lower.includes('camera') || lower.includes('sound') || lower.includes('car-rent') || lower.includes('equipment-rent') || lower.includes('gear')) {
+    return businessDictionary['AssetRental'];
+  }
   if (lower.includes('turf') || lower.includes('ground') || lower.includes('football') || lower.includes('cricket') || lower.includes('sport') || lower.includes('court') || lower.includes('pitch') || lower.includes('arena')) {
     return businessDictionary['FacilityHourly'];
   }
@@ -986,9 +989,6 @@ export const getArchetypeConfig = (archetypeOrCategory?: string): ArchetypeConfi
   }
   if (/\b(salon|spa|beauty|wellness)\b/i.test(lower)) {
     return businessDictionary['Beauty'];
-  }
-  if (lower.includes('bike') || lower.includes('car-rent') || lower.includes('equipment-rent') || lower.includes('gear')) {
-    return businessDictionary['AssetRental'];
   }
   if (lower.includes('clean') || lower.includes('electric') || lower.includes('plumb') || lower.includes('repair')) {
     return businessDictionary['HomeCall'];

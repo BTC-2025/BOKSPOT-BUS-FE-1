@@ -54,6 +54,7 @@ export default function RentalListingForm({
   const [saving, setSaving] = useState(false);
   const [manualKind, setManualKind] = useState(false);
   const [customKycInput, setCustomKycInput] = useState('');
+  const [newPickupSlot, setNewPickupSlot] = useState('');
   const [newKitItem, setNewKitItem] = useState('');
   const [newAddonName, setNewAddonName] = useState('');
   const [newAddonPrice, setNewAddonPrice] = useState(199);
@@ -128,12 +129,17 @@ export default function RentalListingForm({
         dailyRate: Number(m.dailyRate ?? existing.basePrice ?? preset.defaultDailyRate),
         weekendRate: Number(m.weekendRate ?? 0),
         securityDeposit: Number(m.securityDeposit ?? preset.defaultDeposit),
+        depositMode: m.depositMode || (k === 'sound-system' || k === 'event-equip' ? 'per_booking' : 'per_unit'),
         minDurationDays: Number(m.minDurationDays ?? 1),
         maxDurationDays: Number(m.maxDurationDays ?? 14),
         lateFeePerHour: Number(m.lateFeePerHour ?? 150),
         includedKit: Array.isArray(m.includedKit) ? m.includedKit : [...preset.defaultKit],
         addons: Array.isArray(m.addons) ? m.addons : [...preset.defaultAddons],
         handoverModes: Array.isArray(m.handoverModes) ? m.handoverModes : [...preset.defaultHandover],
+        pickupTimeSlots:
+          Array.isArray(m.pickupTimeSlots) && m.pickupTimeSlots.length > 0
+            ? m.pickupTimeSlots
+            : ['08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '02:00 PM', '04:00 PM', '06:00 PM', '08:00 PM'],
         deliveryFee: Number(m.deliveryFee ?? 199),
         operatorAvailable: Boolean(m.operatorAvailable ?? preset.defaultOperatorAvailable),
         operatorFee: Number(m.operatorFee ?? preset.defaultOperatorFee),
@@ -249,10 +255,10 @@ export default function RentalListingForm({
           brandModel: state.brandModel.trim(),
           stockUnits: Number(state.stockUnits),
           minOrderQty: Number(state.minOrderQty),
-          cycleType: state.cycleVariants[0]?.cycleType || state.cycleType,
-          frameSize: state.cycleVariants[0]?.frameSize || state.frameSize,
-          gearCount: state.cycleVariants[0]?.gearCount || state.gearCount,
-          cycleVariants: state.cycleVariants,
+          cycleType: state.rentalKind === 'cycle' ? (state.cycleVariants[0]?.cycleType || state.cycleType) : undefined,
+          frameSize: state.rentalKind === 'cycle' ? (state.cycleVariants[0]?.frameSize || state.frameSize) : undefined,
+          gearCount: state.rentalKind === 'cycle' ? (state.cycleVariants[0]?.gearCount || state.gearCount) : undefined,
+          cycleVariants: state.rentalKind === 'cycle' ? state.cycleVariants : undefined,
           engineCc: state.engineCc,
           kmLimitPerDay: Number(state.kmLimitPerDay),
           extraKmRate: Number(state.extraKmRate),
@@ -269,12 +275,14 @@ export default function RentalListingForm({
           dailyRate: Number(state.dailyRate),
           weekendRate: Number(state.weekendRate || 0),
           securityDeposit: Number(state.securityDeposit),
+          depositMode: state.depositMode,
           minDurationDays: Number(state.minDurationDays),
           maxDurationDays: Number(state.maxDurationDays),
           lateFeePerHour: Number(state.lateFeePerHour),
           includedKit: state.includedKit,
           addons: state.addons.filter((a) => a.name.trim()),
           handoverModes: state.handoverModes,
+          pickupTimeSlots: state.pickupTimeSlots,
           deliveryFee: Number(state.deliveryFee),
           operatorAvailable: state.operatorAvailable,
           operatorFee: Number(state.operatorFee),
@@ -826,11 +834,30 @@ export default function RentalListingForm({
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-5">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                Refundable Security Deposit (₹ • 0% Tax)
-              </label>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label className="block text-xs font-bold text-slate-700">
+                  Refundable Security Deposit (₹ • 0% Tax)
+                </label>
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[10px] font-bold">
+                  {[
+                    { id: 'per_unit', label: 'Per Unit' },
+                    { id: 'per_booking', label: 'Per Booking' },
+                  ].map((dm) => (
+                    <button
+                      key={dm.id}
+                      type="button"
+                      onClick={() => state.setField('depositMode', dm.id as any)}
+                      className={`rounded-md px-2 py-0.5 transition-all ${
+                        state.depositMode === dm.id ? 'bg-white text-[#ff6325] shadow-2xs' : 'text-slate-500'
+                      }`}
+                    >
+                      {dm.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <input
                 type="number"
                 min={0}
@@ -849,6 +876,16 @@ export default function RentalListingForm({
                 min={1}
                 value={state.minDurationDays}
                 onChange={(e) => state.setField('minDurationDays', Number(e.target.value))}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#ff6325]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">Max Days</label>
+              <input
+                type="number"
+                min={1}
+                value={state.maxDurationDays}
+                onChange={(e) => state.setField('maxDurationDays', Number(e.target.value))}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#ff6325]"
               />
             </div>
@@ -1241,6 +1278,68 @@ export default function RentalListingForm({
                 /day)
               </label>
             </div>
+
+            {/* Available Pick-up Time Slots */}
+            <div className="border-t border-slate-200/70 pt-3">
+              <label className="mb-2 block text-xs font-bold text-slate-700">
+                Available Pick-up Time Slots ({state.pickupTimeSlots.length})
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {state.pickupTimeSlots.map((slot, idx) => (
+                  <span
+                    key={`${slot}-${idx}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700"
+                  >
+                    {slot}
+                    {state.pickupTimeSlots.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          state.setField(
+                            'pickupTimeSlots',
+                            state.pickupTimeSlots.filter((_, i) => i !== idx)
+                          )
+                        }
+                        className="text-slate-400 hover:text-rose-600"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-2">
+                <input
+                  type="text"
+                  value={newPickupSlot}
+                  onChange={(e) => setNewPickupSlot(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && newPickupSlot.trim()) {
+                      e.preventDefault();
+                      if (!state.pickupTimeSlots.includes(newPickupSlot.trim())) {
+                        state.setField('pickupTimeSlots', [...state.pickupTimeSlots, newPickupSlot.trim()]);
+                      }
+                      setNewPickupSlot('');
+                    }
+                  }}
+                  placeholder="Add custom time slot (e.g. 07:00 AM / 09:30 PM)"
+                  className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs outline-none focus:border-[#ff6325]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newPickupSlot.trim()) return;
+                    if (!state.pickupTimeSlots.includes(newPickupSlot.trim())) {
+                      state.setField('pickupTimeSlots', [...state.pickupTimeSlots, newPickupSlot.trim()]);
+                    }
+                    setNewPickupSlot('');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-[#ff6325]"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -1268,6 +1367,14 @@ export default function RentalListingForm({
                 <option value={12}>12% GST</option>
                 <option value={18}>18% GST</option>
               </select>
+              <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={state.gstInclusive}
+                  onChange={(e) => state.setField('gstInclusive', e.target.checked)}
+                />
+                Prices Inclusive of GST
+              </label>
             </div>
           </div>
 
@@ -1290,7 +1397,7 @@ export default function RentalListingForm({
                   {state.title || preset.defaultTitle}
                 </p>
                 <p className="text-xs text-slate-500">
-                  Deposit: ₹{state.securityDeposit} (Refundable) •{' '}
+                  Deposit: ₹{state.securityDeposit}{state.depositMode === 'per_unit' ? '/unit' : ''} (Refundable) •{' '}
                   {state.kycRequirement === 'driving_license'
                     ? 'DL Required'
                     : state.kycRequirement === 'govt_id_or_student'

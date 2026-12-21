@@ -400,7 +400,7 @@ export default function ServiceListingsPage() {
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#ff6325] to-[#e04e13] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
               title={isDoctorClinic ? 'Add a new Doctor' : isHomeService ? 'Add a new Service' : isStudio ? 'Add a new Studio Floor' : isWorkspace ? 'Add a new Space or Room' : isPetGrooming ? 'Add a new Grooming Package' : `Add a new batch under ${displayName}`}
             >
-              <Plus size={15} /> {isDoctorClinic ? 'Add Doctor' : isHomeService ? 'Add Service' : isStudio ? 'Add Studio Floor' : isWorkspace ? 'Add Space / Room' : (isPetGrooming || /event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '')) ? 'Add Package' : 'Add Batch'}
+              <Plus size={15} /> {isDoctorClinic ? 'Add Doctor' : isHomeService ? 'Add Service' : isStudio ? 'Add Studio Floor' : isWorkspace ? 'Add Space / Room' : (isPetGrooming || /event[\s-]?organizer|event[\s-]?planner/i.test(displayName || category.category || '')) ? 'Add Package' : /rental|cycle|camera|sound|event[\s-]?equip/i.test(displayName || category.category || '') ? 'Add Gear' : 'Add Batch'}
             </button>
           )}
           {activeTab === 'PASSES' && (
@@ -913,7 +913,8 @@ export default function ServiceListingsPage() {
               (category.category || '').toLowerCase().includes('dining') ||
               (category.category || '').toLowerCase().includes('restaurant') ||
               Boolean(category.metadata?.isDining);
-            const isTurfListing = (category.name || '').toLowerCase().includes('turf') ||
+            const isRentalListing = Boolean((list as any).rentalMeta) || /rental|cycle|sports[\s-]?bike|camera|sound|event[\s-]?equip/i.test(`${category.name || ''} ${category.category || ''}`);
+            const isTurfListing = !isRentalListing && ((category.name || '').toLowerCase().includes('turf') ||
               (category.name || '').toLowerCase().includes('football') ||
               (category.name || '').toLowerCase().includes('cricket') ||
               (category.name || '').toLowerCase().includes('badminton') ||
@@ -927,14 +928,16 @@ export default function ServiceListingsPage() {
               (category.category || '').toLowerCase().includes('badminton') ||
               (list.name || '').toLowerCase().includes('court') ||
               (list.name || '').toLowerCase().includes('pitch') ||
-              (list.name || '').toLowerCase().includes('turf');
+              (list.name || '').toLowerCase().includes('turf'));
             const listImg = 
-              (list.imageUrl && list.imageUrl.startsWith('http') && !list.imageUrl.includes('ui-avatars') ? list.imageUrl : null) ||
-              ((list as any).images && Array.isArray((list as any).images) && (list as any).images[0]?.startsWith('http') ? (list as any).images[0] : null) ||
+              (list.imageUrl && (list.imageUrl.startsWith('http') || list.imageUrl.startsWith('data:')) && !list.imageUrl.includes('ui-avatars') ? list.imageUrl : null) ||
+              ((list as any).images && Array.isArray((list as any).images) && ((list as any).images[0]?.startsWith('http') || (list as any).images[0]?.startsWith('data:')) ? (list as any).images[0] : null) ||
               (list.metadata?.imageUrl?.startsWith('http') ? list.metadata.imageUrl : null) ||
               (list.metadata?.gallery && Array.isArray(list.metadata.gallery) && list.metadata.gallery[0]?.startsWith('http') ? list.metadata.gallery[0] : null) ||
-              (category.imageUrl && category.imageUrl.startsWith('http') && !(isStudio || isWorkspace) ? category.imageUrl : (category.imageUrl && category.imageUrl.startsWith('http') && !category.imageUrl.includes('photo-1545205597-3d9d02c29597') ? category.imageUrl : null)) ||
-              (isWorkspace
+              (category.imageUrl && category.imageUrl.startsWith('http') && !(isStudio || isWorkspace || isRentalListing) ? category.imageUrl : (category.imageUrl && category.imageUrl.startsWith('http') && !category.imageUrl.includes('photo-1545205597-3d9d02c29597') ? category.imageUrl : null)) ||
+              (isRentalListing
+                ? 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=800&auto=format&fit=crop&q=80'
+                : isWorkspace
                 ? 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80'
                 : isStudio
                   ? 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=800&auto=format&fit=crop&q=80'
@@ -1250,6 +1253,44 @@ export default function ServiceListingsPage() {
                             <span className="px-2 py-0.5 bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-bold rounded">Spares Extra</span>
                           )}
                         </>
+                      ) : (list as any).rentalMeta ? (
+                        <>
+                          {Number((list as any).rentalMeta.stockUnits) > 0 && (
+                            <span className="px-2 py-0.5 bg-slate-900 text-white text-[10px] font-bold rounded">
+                              {(list as any).rentalMeta.stockUnits} In Stock
+                            </span>
+                          )}
+                          {Number((list as any).rentalMeta.securityDeposit) >= 0 && (
+                            <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold rounded">
+                              Deposit ₹{Number((list as any).rentalMeta.securityDeposit).toLocaleString('en-IN')}
+                            </span>
+                          )}
+                          {Number((list as any).rentalMeta.hourlyRate) > 0 && (
+                            <span className="px-2 py-0.5 bg-[#ff6325]/10 text-[#ff6325] text-[10px] font-bold rounded">
+                              ₹{(list as any).rentalMeta.hourlyRate}/hr
+                            </span>
+                          )}
+                          {(list as any).rentalMeta.engineCc && ((list as any).rentalMeta.rentalKind === 'sports-bike' || (list as any).rentalMeta.rentalKind === 'vehicle') && (
+                            <span className="px-2 py-0.5 bg-sky-500/10 text-sky-700 text-[10px] font-bold rounded">
+                              {(list as any).rentalMeta.engineCc} • {(list as any).rentalMeta.kmLimitPerDay ?? 150} km/day
+                            </span>
+                          )}
+                          {(list as any).rentalMeta.cycleType && (list as any).rentalMeta.rentalKind === 'cycle' && (
+                            <span className="px-2 py-0.5 bg-sky-500/10 text-sky-700 text-[10px] font-bold rounded">
+                              {(list as any).rentalMeta.cycleType} • {(list as any).rentalMeta.gearCount || '21-Speed'}
+                            </span>
+                          )}
+                          {(list as any).rentalMeta.cameraMount && (list as any).rentalMeta.rentalKind === 'camera' && (
+                            <span className="px-2 py-0.5 bg-sky-500/10 text-sky-700 text-[10px] font-bold rounded">
+                              {(list as any).rentalMeta.cameraMount}
+                            </span>
+                          )}
+                          {(list as any).rentalMeta.audioWattage && (list as any).rentalMeta.rentalKind === 'sound-system' && (
+                            <span className="px-2 py-0.5 bg-sky-500/10 text-sky-700 text-[10px] font-bold rounded">
+                              {(list as any).rentalMeta.audioWattage}
+                            </span>
+                          )}
+                        </>
                       ) : (
                         <>
                           {list.isTimingEnabled && <span className="px-2 py-0.5 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] font-bold rounded">Timing</span>}
@@ -1299,7 +1340,7 @@ export default function ServiceListingsPage() {
                     )}
 
                     <span className="font-bold text-slate-500 dark:text-slate-400 group-hover:text-[#ff6325] transition-colors text-xs flex items-center gap-1 ml-auto">
-                      {isHomeService ? 'Edit Service' : isStudio ? 'Edit Floor' : isWorkspace ? 'Edit Space' : 'Edit Unit'} &rarr;
+                      {isHomeService ? 'Edit Service' : isStudio ? 'Edit Floor' : isWorkspace ? 'Edit Space' : isRentalListing ? 'Edit Gear' : 'Edit Unit'} &rarr;
                     </span>
                   </div>
                 </div>

@@ -275,6 +275,7 @@ export interface RentalFormState {
   dailyRate: number;
   weekendRate: number;
   securityDeposit: number;
+  depositMode: 'per_unit' | 'per_booking';
   minDurationDays: number;
   maxDurationDays: number;
   lateFeePerHour: number;
@@ -285,6 +286,7 @@ export interface RentalFormState {
 
   // Handover, KYC & Tax
   handoverModes: ('hub_pickup' | 'delivery')[];
+  pickupTimeSlots: string[];
   deliveryFee: number;
   operatorAvailable: boolean;
   operatorFee: number;
@@ -333,6 +335,7 @@ export const useRentalFormStore = create<RentalFormState>((set) => ({
   dailyRate: 1499,
   weekendRate: 0,
   securityDeposit: 2000,
+  depositMode: 'per_unit',
   minDurationDays: 1,
   maxDurationDays: 14,
   lateFeePerHour: 150,
@@ -341,6 +344,7 @@ export const useRentalFormStore = create<RentalFormState>((set) => ({
   addons: [],
 
   handoverModes: ['hub_pickup', 'delivery'],
+  pickupTimeSlots: ['08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '02:00 PM', '04:00 PM', '06:00 PM', '08:00 PM'],
   deliveryFee: 250,
   operatorAvailable: false,
   operatorFee: 1200,
@@ -372,12 +376,14 @@ export const useRentalFormStore = create<RentalFormState>((set) => ({
       dailyRate: p.defaultDailyRate,
       weekendRate: 0,
       securityDeposit: p.defaultDeposit,
+      depositMode: kind === 'sound-system' || kind === 'event-equip' ? 'per_booking' : 'per_unit',
       minDurationDays: 1,
       maxDurationDays: 14,
       lateFeePerHour: Math.max(50, Math.round(p.defaultDailyRate * 0.1)),
       includedKit: [...p.defaultKit],
       addons: p.defaultAddons.map((a) => ({ ...a })),
       handoverModes: [...p.defaultHandover],
+      pickupTimeSlots: ['08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '02:00 PM', '04:00 PM', '06:00 PM', '08:00 PM'],
       deliveryFee: kind === 'event-equip' || kind === 'sound-system' ? 499 : 199,
       operatorAvailable: p.defaultOperatorAvailable,
       operatorFee: p.defaultOperatorFee,

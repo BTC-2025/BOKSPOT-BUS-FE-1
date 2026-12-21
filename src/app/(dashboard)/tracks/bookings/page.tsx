@@ -172,8 +172,10 @@ export default function BookingsPage() {
       }
     }
 
-    const isBookingTurf = bCategory.includes('turf') || bCategory.includes('football') || bCategory.includes('cricket') || bCategory.includes('pitch') || bCategory.includes('sport') ||
-      bServiceName.includes('turf') || bServiceName.includes('football') || bServiceName.includes('pitch');
+    const isBookingTurf = !b.metadata?.rentalBooking && !bCategory.includes('rental') && !bCategory.includes('bike') && (
+      bCategory.includes('turf') || bCategory.includes('football') || bCategory.includes('cricket') || bCategory.includes('pitch') || bCategory.includes('sport') ||
+      bServiceName.includes('turf') || bServiceName.includes('football') || bServiceName.includes('pitch')
+    );
 
     // Strict Branch Isolation
     const bBranchId = String(b.branchId || b.metadata?.branchId || '').trim();
@@ -1505,7 +1507,7 @@ export default function BookingsPage() {
                     }}
                     className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
                   >
-                    ✓ Release ₹{depositAmt.toLocaleString()} Deposit &amp; Complete Rental
+                    ✓ Release ₹{depositAmt.toLocaleString()}{' '}Deposit &amp; Complete Rental
                   </button>
                 </div>
                 );
@@ -2167,7 +2169,7 @@ export default function BookingsPage() {
                             📦 Rental Gear &amp; Handover Details
                           </span>
                           <span className="text-xs font-bold text-text-primary">
-                            {rb.qty || 1} Unit(s) • {rb.durationMode === 'hourly' ? `${rb.hours || 4} Hours` : `${rb.days || 1} Day(s)`} • {rb.handoverMode === 'delivery' ? 'Venue Delivery' : 'Hub Pickup'}
+                            {rb.qty || 1} Unit(s) • {rb.durationMode === 'hourly' ? `${rb.hours || 4} Hours` : `${rb.days || 1} Day(s)`}{rb.pickupTime ? ` • Pick-up ${rb.pickupTime}` : ''} • {rb.handoverMode === 'delivery' ? 'Venue Delivery' : 'Hub Pickup'}
                           </span>
                         </div>
                         {Number(rb.securityDeposit) > 0 && (
@@ -2189,7 +2191,7 @@ export default function BookingsPage() {
                             ✓ Customer KYC: {rb.kycDocNumber ? `ID #${rb.kycDocNumber}` : ''}{rb.kycDocNumber && rb.kycDocFileName ? ' • ' : ''}{rb.kycDocFileName ? `File: ${rb.kycDocFileName}` : ''}
                           </div>
                         )}
-                        {rb.selectedVariant && (
+                        {rb.rentalKind === 'cycle' && rb.selectedVariant && (
                           <div className="text-slate-700">
                             Variant: {rb.selectedVariant.cycleType} • {rb.selectedVariant.frameSize} • {rb.selectedVariant.gearCount}
                           </div>
