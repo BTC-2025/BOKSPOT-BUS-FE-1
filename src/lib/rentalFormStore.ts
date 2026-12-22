@@ -6,6 +6,8 @@ import { z } from 'zod';
 export type RentalKind =
   | 'cycle'
   | 'sports-bike'
+  | 'bike-rental'
+  | 'car-rental'
   | 'camera'
   | 'sound-system'
   | 'event-equip'
@@ -173,7 +175,7 @@ export const RENTAL_PRESETS: Record<RentalKind, RentalPresetConfig> = {
     defaultDeposit: 2500,
     defaultKyc: 'govt_id',
     defaultHandover: ['hub_pickup', 'delivery'],
-    defaultOperatorAvailable: true,
+    defaultOperatorAvailable: false,
     defaultOperatorFee: 1200,
     defaultKit: ['2 Active PA Speakers', '8-Channel Mixer', '2 Wireless Handheld Mics', 'Speaker Stands & XLR Cables'],
     defaultAddons: [
@@ -198,12 +200,64 @@ export const RENTAL_PRESETS: Record<RentalKind, RentalPresetConfig> = {
     defaultDeposit: 1500,
     defaultKyc: 'govt_id',
     defaultHandover: ['delivery', 'hub_pickup'],
-    defaultOperatorAvailable: true,
+    defaultOperatorAvailable: false,
     defaultOperatorFee: 1500,
     defaultKit: ['Cleaned & Sanitized Units', 'Protective Covers', 'Tie-Down Weights'],
     defaultAddons: [
       { id: 'addon-linen', name: 'White Stretch Chair Covers', price: 25, pricingType: 'per_day' },
       { id: 'addon-setup-crew', name: 'On-Site Setup & Teardown Crew', price: 1500, pricingType: 'flat' },
+    ],
+  },
+  'bike-rental': {
+    kind: 'bike-rental',
+    badge: 'BIKE & SCOOTER RENTAL',
+    headerTitle: 'Create Bike / Scooter Listing',
+    headerSubtitle: 'Gearless scooters, commuter bikes & city two-wheelers with helmet & KYC',
+    titlePlaceholder: 'e.g. Honda Activa 6G / Royal Enfield Classic 350',
+    brandPlaceholder: 'e.g. Honda • 110cc BS6 Gearless',
+    defaultTitle: 'Honda Activa 6G / Commuter Scooter',
+    defaultBrand: 'Honda • 110cc BS6',
+    defaultDescription: 'Well-serviced commuter scooter/bike with 1 ISI helmet, original RC & insurance copy.',
+    defaultStock: 8,
+    defaultMinOrderQty: 1,
+    defaultHourlyRate: 79,
+    defaultDailyRate: 499,
+    defaultDeposit: 1000,
+    defaultKyc: 'driving_license',
+    defaultHandover: ['hub_pickup', 'delivery'],
+    defaultOperatorAvailable: false,
+    defaultOperatorFee: 0,
+    defaultKit: ['1 ISI Certified Helmet', 'Original RC & Insurance Copy', 'First-Aid & Tool Kit'],
+    defaultAddons: [
+      { id: 'addon-pillion-helmet', name: 'Extra Pillion Helmet', price: 49, pricingType: 'per_day' },
+      { id: 'addon-phone-mount', name: 'Mobile Mount & USB Charger', price: 49, pricingType: 'per_day' },
+      { id: 'addon-rain-poncho', name: 'Waterproof Rain Poncho', price: 39, pricingType: 'flat' },
+    ],
+  },
+  'car-rental': {
+    kind: 'car-rental',
+    badge: 'SELF-DRIVE CAR RENTAL',
+    headerTitle: 'Create Self-Drive Car Listing',
+    headerSubtitle: 'Hatchbacks, sedans, SUVs & EVs with FASTag, KM limits & 4W DL verification',
+    titlePlaceholder: 'e.g. Hyundai Creta SX Automatic / Maruti Swift',
+    brandPlaceholder: 'e.g. Hyundai • 2025 Petrol Automatic',
+    defaultTitle: 'Hyundai Creta SX Automatic',
+    defaultBrand: 'Hyundai • 5-Seater SUV',
+    defaultDescription: 'Sanitized self-drive car with active FASTag, chilled AC, comprehensive insurance & 24x7 RSA.',
+    defaultStock: 3,
+    defaultMinOrderQty: 1,
+    defaultHourlyRate: 299,
+    defaultDailyRate: 2499,
+    defaultDeposit: 3000,
+    defaultKyc: 'driving_license',
+    defaultHandover: ['hub_pickup', 'delivery'],
+    defaultOperatorAvailable: false,
+    defaultOperatorFee: 1200,
+    defaultKit: ['Active FASTag', 'Original RC & Insurance', 'Spare Tyre & Jack', '24x7 Roadside Assistance'],
+    defaultAddons: [
+      { id: 'addon-child-seat', name: 'ISOFIX Child Baby Seat', price: 249, pricingType: 'per_day' },
+      { id: 'addon-unlimited-km', name: 'Unlimited KM Upgrade', price: 599, pricingType: 'per_day' },
+      { id: 'addon-roof-carrier', name: 'Roof Luggage Carrier', price: 299, pricingType: 'per_day' },
     ],
   },
   vehicle: {
@@ -235,11 +289,13 @@ export const RENTAL_PRESETS: Record<RentalKind, RentalPresetConfig> = {
 export function detectRentalKind(rawText: string): RentalKind {
   const s = (rawText || '').toLowerCase();
   if (s.includes('cycle') || s.includes('bicycle') || s.includes('city wheels') || s.includes('mtb')) return 'cycle';
-  if (s.includes('sports bike') || s.includes('sports-bike') || s.includes('superbike') || s.includes('bike')) return 'sports-bike';
+  if (s.includes('sports bike') || s.includes('sports-bike') || s.includes('superbike')) return 'sports-bike';
+  if (s.includes('car-rental') || s.includes('car rental') || s.includes('self-drive') || s.includes('self drive')) return 'car-rental';
+  if (s.includes('bike-rental') || s.includes('bike rental') || s.includes('scooter') || s.includes('two wheeler') || s.includes('bike')) return 'bike-rental';
   if (s.includes('camera') || s.includes('lens') || s.includes('dslr')) return 'camera';
   if (s.includes('sound') || s.includes('audio') || s.includes('speaker') || s.includes('dj')) return 'sound-system';
   if (s.includes('event') || s.includes('equip') || s.includes('chair') || s.includes('tent')) return 'event-equip';
-  return 'vehicle';
+  return 'car-rental';
 }
 
 export interface RentalFormState {
@@ -257,6 +313,12 @@ export interface RentalFormState {
   frameSize: string;
   gearCount: string;
   engineCc: string;
+  bikeType: string;
+  carBodyType: string;
+  transmission: string;
+  fuelType: string;
+  seatingCapacity: string;
+  fastagIncluded: boolean;
   kmLimitPerDay: number;
   extraKmRate: number;
   fuelPolicy: string;
@@ -318,6 +380,12 @@ export const useRentalFormStore = create<RentalFormState>((set) => ({
   frameSize: 'M (17")',
   gearCount: '21-Speed',
   engineCc: '648cc',
+  bikeType: 'Gearless Scooter',
+  carBodyType: 'SUV',
+  transmission: 'Automatic',
+  fuelType: 'Petrol',
+  seatingCapacity: '5-Seater',
+  fastagIncluded: true,
   kmLimitPerDay: 150,
   extraKmRate: 8,
   fuelPolicy: 'Full-to-Full',
@@ -384,7 +452,11 @@ export const useRentalFormStore = create<RentalFormState>((set) => ({
       addons: p.defaultAddons.map((a) => ({ ...a })),
       handoverModes: [...p.defaultHandover],
       pickupTimeSlots: ['08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '02:00 PM', '04:00 PM', '06:00 PM', '08:00 PM'],
-      deliveryFee: kind === 'event-equip' || kind === 'sound-system' ? 499 : 199,
+      deliveryFee: kind === 'event-equip' || kind === 'sound-system' || kind === 'car-rental' ? 499 : 199,
+      kmLimitPerDay: kind === 'car-rental' ? 250 : 150,
+      extraKmRate: kind === 'car-rental' ? 12 : 5,
+      fuelPolicy: kind === 'car-rental' ? 'Level-to-Level' : 'Full-to-Full',
+      engineCc: kind === 'bike-rental' ? '110cc' : '648cc',
       operatorAvailable: p.defaultOperatorAvailable,
       operatorFee: p.defaultOperatorFee,
       kycRequirement: p.defaultKyc,

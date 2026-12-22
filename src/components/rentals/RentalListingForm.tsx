@@ -1,12 +1,15 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bike,
   Camera,
+  Car,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Package,
   Plus,
   ShieldCheck,
@@ -33,11 +36,88 @@ import {
 const KIND_ICONS: Record<RentalKind, React.ReactNode> = {
   cycle: <Bike className="h-5 w-5" />,
   'sports-bike': <Bike className="h-5 w-5" />,
+  'bike-rental': <Bike className="h-5 w-5" />,
+  'car-rental': <Car className="h-5 w-5" />,
   camera: <Camera className="h-5 w-5" />,
   'sound-system': <Speaker className="h-5 w-5" />,
   'event-equip': <Package className="h-5 w-5" />,
   vehicle: <Truck className="h-5 w-5" />,
 };
+
+function ComboField({
+  label,
+  value,
+  onChange,
+  options,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (val: string) => void;
+  options: string[];
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <label className="mb-1 block text-xs font-bold text-slate-700">{label}</label>
+      <div className="relative">
+        <input
+          type="text"
+          value={value}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setOpen(true);
+          }}
+          placeholder={placeholder || `Select or type ${label.toLowerCase()}`}
+          className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-8 text-sm outline-none focus:border-[#ff6325]"
+        />
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#ff6325]"
+        >
+          <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+      {open && (
+        <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+          {options.map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => {
+                onChange(opt);
+                setOpen(false);
+              }}
+              className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors ${
+                value === opt
+                  ? 'bg-orange-50 font-bold text-[#ff6325]'
+                  : 'font-medium text-slate-700 hover:bg-orange-50/50 hover:text-[#ff6325]'
+              }`}
+            >
+              <span>{opt}</span>
+              {value === opt && <Check className="h-3.5 w-3.5 text-[#ff6325]" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function RentalListingForm({
   serviceId,
@@ -54,7 +134,9 @@ export default function RentalListingForm({
   const [saving, setSaving] = useState(false);
   const [manualKind, setManualKind] = useState(false);
   const [customKycInput, setCustomKycInput] = useState('');
-  const [newPickupSlot, setNewPickupSlot] = useState('');
+  const [slotHour, setSlotHour] = useState('07');
+  const [slotMinute, setSlotMinute] = useState('00');
+  const [slotPeriod, setSlotPeriod] = useState<'AM' | 'PM'>('AM');
   const [newKitItem, setNewKitItem] = useState('');
   const [newAddonName, setNewAddonName] = useState('');
   const [newAddonPrice, setNewAddonPrice] = useState(199);
@@ -109,8 +191,14 @@ export default function RentalListingForm({
         cycleType: m.cycleType || 'MTB',
         frameSize: m.frameSize || 'M (17")',
         gearCount: m.gearCount || '21-Speed',
-        engineCc: m.engineCc || '648cc',
-        kmLimitPerDay: Number(m.kmLimitPerDay ?? 150),
+        engineCc: m.engineCc || (k === 'bike-rental' ? '110cc' : '648cc'),
+        bikeType: m.bikeType || 'Gearless Scooter',
+        carBodyType: m.carBodyType || 'SUV',
+        transmission: m.transmission || 'Automatic',
+        fuelType: m.fuelType || 'Petrol',
+        seatingCapacity: m.seatingCapacity || '5-Seater',
+        fastagIncluded: Boolean(m.fastagIncluded ?? true),
+        kmLimitPerDay: Number(m.kmLimitPerDay ?? (k === 'car-rental' ? 250 : 150)),
         extraKmRate: Number(m.extraKmRate ?? 8),
         fuelPolicy: m.fuelPolicy || 'Full-to-Full',
         cameraMount: m.cameraMount || 'Sony E-Mount',
@@ -260,6 +348,12 @@ export default function RentalListingForm({
           gearCount: state.rentalKind === 'cycle' ? (state.cycleVariants[0]?.gearCount || state.gearCount) : undefined,
           cycleVariants: state.rentalKind === 'cycle' ? state.cycleVariants : undefined,
           engineCc: state.engineCc,
+          bikeType: state.rentalKind === 'bike-rental' ? state.bikeType : undefined,
+          carBodyType: state.rentalKind === 'car-rental' ? state.carBodyType : undefined,
+          transmission: state.rentalKind === 'car-rental' ? state.transmission : undefined,
+          fuelType: state.rentalKind === 'car-rental' ? state.fuelType : undefined,
+          seatingCapacity: state.rentalKind === 'car-rental' ? state.seatingCapacity : undefined,
+          fastagIncluded: state.rentalKind === 'car-rental' ? state.fastagIncluded : undefined,
           kmLimitPerDay: Number(state.kmLimitPerDay),
           extraKmRate: Number(state.extraKmRate),
           fuelPolicy: state.fuelPolicy,
@@ -445,6 +539,8 @@ export default function RentalListingForm({
               >
                 <option value="cycle">Cycle Rental</option>
                 <option value="sports-bike">Sports Bike Rental</option>
+                <option value="bike-rental">Bike Rental</option>
+                <option value="car-rental">Self-Drive Car Rental</option>
                 <option value="camera">Camera Rental</option>
                 <option value="sound-system">Sound System Rental</option>
                 <option value="event-equip">Event Equipment Rental</option>
@@ -544,15 +640,26 @@ export default function RentalListingForm({
               </div>
             )}
 
-            {(state.rentalKind === 'sports-bike' || state.rentalKind === 'vehicle') && (
+            {(state.rentalKind === 'sports-bike' || state.rentalKind === 'bike-rental' || state.rentalKind === 'vehicle') && (
               <div className="grid gap-3 sm:grid-cols-4">
+                {state.rentalKind === 'bike-rental' && (
+                  <ComboField
+                    label="Two-Wheeler Type"
+                    value={state.bikeType}
+                    onChange={(v) => state.setField('bikeType', v)}
+                    options={['Gearless Scooter', 'Commuter Bike', 'Cruiser / Touring', 'EV Scooter', 'Sports Commuter']}
+                    placeholder="Select or type (e.g. Scooter / Cruiser)"
+                  />
+                )}
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">Engine / Variant</label>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    {state.rentalKind === 'bike-rental' ? 'Engine / Range' : 'Engine / Variant'}
+                  </label>
                   <input
                     type="text"
                     value={state.engineCc}
                     onChange={(e) => state.setField('engineCc', e.target.value)}
-                    placeholder="e.g. 648cc"
+                    placeholder={state.rentalKind === 'bike-rental' ? 'e.g. 110cc / 100 km EV' : 'e.g. 648cc'}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
                   />
                 </div>
@@ -576,17 +683,94 @@ export default function RentalListingForm({
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">Fuel Policy</label>
-                  <select
+                <ComboField
+                  label="Fuel Policy"
+                  value={state.fuelPolicy}
+                  onChange={(v) => state.setField('fuelPolicy', v)}
+                  options={['Full-to-Full', 'Level-to-Level', 'EV Charged']}
+                  placeholder="Select or type fuel policy"
+                />
+              </div>
+            )}
+
+            {state.rentalKind === 'car-rental' && (
+              <div className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <ComboField
+                    label="Body Type"
+                    value={state.carBodyType}
+                    onChange={(v) => state.setField('carBodyType', v)}
+                    options={['Hatchback', 'Sedan', 'SUV', 'MUV / 7-Seater', 'EV', 'Luxury Sedan']}
+                    placeholder="Select or type body type"
+                  />
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">Transmission</label>
+                    <select
+                      value={state.transmission}
+                      onChange={(e) => state.setField('transmission', e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                    >
+                      <option value="Automatic">Automatic</option>
+                      <option value="Manual">Manual</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">Fuel Type</label>
+                    <select
+                      value={state.fuelType}
+                      onChange={(e) => state.setField('fuelType', e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                    >
+                      <option value="Petrol">Petrol</option>
+                      <option value="Diesel">Diesel</option>
+                      <option value="EV">EV</option>
+                      <option value="CNG">CNG</option>
+                    </select>
+                  </div>
+                  <ComboField
+                    label="Seating"
+                    value={state.seatingCapacity}
+                    onChange={(v) => state.setField('seatingCapacity', v)}
+                    options={['4-Seater', '5-Seater', '6-Seater', '7-Seater', '8-Seater']}
+                    placeholder="Select or type seating"
+                  />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-4 items-end">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">KM Limit / Day (0 = Unlimited)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={state.kmLimitPerDay}
+                      onChange={(e) => state.setField('kmLimitPerDay', Number(e.target.value))}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">Extra KM Fee (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={state.extraKmRate}
+                      onChange={(e) => state.setField('extraKmRate', Number(e.target.value))}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <ComboField
+                    label="Fuel Policy"
                     value={state.fuelPolicy}
-                    onChange={(e) => state.setField('fuelPolicy', e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                  >
-                    <option value="Full-to-Full">Full-to-Full</option>
-                    <option value="Same-to-Same">Same-to-Same</option>
-                    <option value="EV Charged">EV Charged</option>
-                  </select>
+                    onChange={(v) => state.setField('fuelPolicy', v)}
+                    options={['Level-to-Level (Without Fuel)', 'Full-to-Full', 'EV Charged']}
+                    placeholder="Select or type fuel policy"
+                  />
+                  <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={state.fastagIncluded}
+                      onChange={(e) => state.setField('fastagIncluded', e.target.checked)}
+                    />
+                    FASTag Active
+                  </label>
                 </div>
               </div>
             )}
@@ -699,6 +883,8 @@ export default function RentalListingForm({
                     camera: { label: 'Spec name (e.g. Video / Max ISO)', value: 'Value (e.g. 4K 120fps / 100-51200)' },
                     cycle: { label: 'Spec name (e.g. Wheel Size / Range)', value: 'Value (e.g. 29 inch / 60 km)' },
                     'sports-bike': { label: 'Spec name (e.g. Top Speed / Tank)', value: 'Value (e.g. 170 km/h / 13.7L)' },
+                    'bike-rental': { label: 'Spec name (e.g. Mileage / Boot Space)', value: 'Value (e.g. 48 kmpl / 22L Underseat)' },
+                    'car-rental': { label: 'Spec name (e.g. Airbags / Sunroof)', value: 'Value (e.g. 6 Airbags / Panoramic)' },
                     'sound-system': { label: 'Spec name (e.g. Mixer / Channels)', value: 'Value (e.g. 12-Ch Digital)' },
                     'event-equip': { label: 'Spec name (e.g. Power / Dimensions)', value: 'Value (e.g. 2000W / 10x10 ft)' },
                   };
@@ -1322,35 +1508,60 @@ export default function RentalListingForm({
                   </span>
                 ))}
               </div>
-              <div className="mt-2 flex gap-2">
-                <input
-                  type="text"
-                  value={newPickupSlot}
-                  onChange={(e) => setNewPickupSlot(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && newPickupSlot.trim()) {
-                      e.preventDefault();
-                      if (!state.pickupTimeSlots.includes(newPickupSlot.trim())) {
-                        state.setField('pickupTimeSlots', [...state.pickupTimeSlots, newPickupSlot.trim()]);
-                      }
-                      setNewPickupSlot('');
-                    }
-                  }}
-                  placeholder="Add custom time slot (e.g. 07:00 AM / 09:30 PM)"
-                  className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs outline-none focus:border-[#ff6325]"
-                />
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs">
+                  <Clock className="h-3.5 w-3.5 text-[#ff6325]" />
+                  <select
+                    aria-label="Pick-up hour"
+                    value={slotHour}
+                    onChange={(e) => setSlotHour(e.target.value)}
+                    className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer"
+                  >
+                    {['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-xs font-bold text-slate-400">:</span>
+                  <select
+                    aria-label="Pick-up minute"
+                    value={slotMinute}
+                    onChange={(e) => setSlotMinute(e.target.value)}
+                    className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer"
+                  >
+                    {['00', '15', '30', '45'].map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="ml-1 inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[10px] font-bold">
+                    {(['AM', 'PM'] as const).map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setSlotPeriod(p)}
+                        className={`rounded-md px-2 py-0.5 transition-all ${
+                          slotPeriod === p ? 'bg-white text-[#ff6325] shadow-2xs' : 'text-slate-500'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
-                    if (!newPickupSlot.trim()) return;
-                    if (!state.pickupTimeSlots.includes(newPickupSlot.trim())) {
-                      state.setField('pickupTimeSlots', [...state.pickupTimeSlots, newPickupSlot.trim()]);
+                    const formatted = `${slotHour}:${slotMinute} ${slotPeriod}`;
+                    if (!state.pickupTimeSlots.includes(formatted)) {
+                      state.setField('pickupTimeSlots', [...state.pickupTimeSlots, formatted]);
                     }
-                    setNewPickupSlot('');
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-[#ff6325]"
+                  className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-[#ff6325] transition-colors"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Add
+                  <Plus className="h-3.5 w-3.5" /> Add Slot
                 </button>
               </div>
             </div>

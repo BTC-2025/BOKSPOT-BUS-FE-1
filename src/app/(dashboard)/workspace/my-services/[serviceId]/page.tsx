@@ -938,6 +938,7 @@ export default function ServiceListingsPage() {
               (isRentalListing
                 ? (() => {
                     const rk = String((list as any).rentalMeta?.rentalKind || category.category || category.name || '').toLowerCase();
+                    if (rk.includes('car') || rk.includes('self-drive')) return 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=800&auto=format&fit=crop&q=80';
                     if (rk.includes('camera')) return 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=800&auto=format&fit=crop&q=80';
                     if (rk.includes('cycle')) return 'https://images.unsplash.com/photo-1485965120184-e220f721d03e?w=800&auto=format&fit=crop&q=80';
                     if (rk.includes('sound')) return 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80';
@@ -1272,14 +1273,19 @@ export default function ServiceListingsPage() {
                               Deposit ₹{Number((list as any).rentalMeta.securityDeposit).toLocaleString('en-IN')}
                             </span>
                           )}
-                          {Number((list as any).rentalMeta.hourlyRate) > 0 && (
+                          {(list as any).rentalMeta.billingMode === 'hourly_and_daily' && Number((list as any).rentalMeta.hourlyRate) > 0 && (
                             <span className="px-2 py-0.5 bg-[#ff6325]/10 text-[#ff6325] text-[10px] font-bold rounded">
                               ₹{(list as any).rentalMeta.hourlyRate}/hr
                             </span>
                           )}
-                          {(list as any).rentalMeta.engineCc && ((list as any).rentalMeta.rentalKind === 'sports-bike' || (list as any).rentalMeta.rentalKind === 'vehicle') && (
+                          {(list as any).rentalMeta.engineCc && ((list as any).rentalMeta.rentalKind === 'sports-bike' || (list as any).rentalMeta.rentalKind === 'bike-rental' || (list as any).rentalMeta.rentalKind === 'vehicle') && (
                             <span className="px-2 py-0.5 bg-sky-500/10 text-sky-700 text-[10px] font-bold rounded">
-                              {(list as any).rentalMeta.engineCc} • {(list as any).rentalMeta.kmLimitPerDay ?? 150} km/day
+                              {(list as any).rentalMeta.bikeType ? `${(list as any).rentalMeta.bikeType} • ` : ''}{(list as any).rentalMeta.engineCc} • {(list as any).rentalMeta.kmLimitPerDay ?? 150} km/day
+                            </span>
+                          )}
+                          {(list as any).rentalMeta.rentalKind === 'car-rental' && (
+                            <span className="px-2 py-0.5 bg-sky-500/10 text-sky-700 text-[10px] font-bold rounded">
+                              {(list as any).rentalMeta.transmission || 'Automatic'} • {(list as any).rentalMeta.fuelType || 'Petrol'} • {(list as any).rentalMeta.seatingCapacity || '5-Seater'}
                             </span>
                           )}
                           {(list as any).rentalMeta.cycleType && (list as any).rentalMeta.rentalKind === 'cycle' && (

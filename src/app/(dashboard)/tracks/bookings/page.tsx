@@ -1465,10 +1465,11 @@ export default function BookingsPage() {
                 const rKind = String(rb.rentalKind || '').toLowerCase();
                 const depositAmt = Number(rb.securityDeposit ?? 2000);
                 const isEquip = rKind === 'cycle' || rKind === 'camera' || rKind === 'sound-system' || rKind === 'event-equip';
-                const check1 = rKind === 'cycle' ? 'ID / Student KYC Verified' : isEquip ? 'Govt ID / KYC Verified' : 'Driving License Verified';
-                const check2 = rKind === 'cycle' ? 'Frame & Brakes Inspected' : isEquip ? 'Kit & Accessories Checked' : 'Odometer & Fuel Logged';
+                const isCar = rKind === 'car-rental' || rKind === 'vehicle';
+                const check1 = rKind === 'cycle' ? 'ID / Student KYC Verified' : isEquip ? 'Govt ID / KYC Verified' : isCar ? '4W Driving License & Age Verified' : '2W Driving License Verified';
+                const check2 = rKind === 'cycle' ? 'Frame & Brakes Inspected' : isEquip ? 'Kit & Accessories Checked' : isCar ? 'Odometer, Fuel & FASTag Logged' : 'Odometer & Fuel Logged';
                 const check3 = isEquip ? 'Gear Returned Without Damage' : 'Vehicle Returned Without Damage';
-                const check4 = rKind === 'cycle' ? 'Helmet & Kit Handed Back' : isEquip ? 'Cases / Cables / Add-ons Returned' : 'Helmet / Accessories Handed Back';
+                const check4 = rKind === 'cycle' ? 'Helmet & Kit Handed Back' : isEquip ? 'Cases / Cables / Add-ons Returned' : isCar ? 'Keys, RC & FASTag Returned' : 'Helmet / Accessories Handed Back';
                 return (
                 <div className="p-5 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-4">
                   <div className="flex items-center justify-between">
@@ -1562,7 +1563,7 @@ export default function BookingsPage() {
               )}
 
               {/* 4. TURNSTILE PASS SCANNER (CINEMA SCREENINGS & EVENTS) */}
-              {!isEventOrganizerBooking(selectedBooking) && !selectedBooking.metadata?.arenaName && !currentMerchant.category?.toLowerCase().includes('concert') && (currentMerchant.category?.toLowerCase().includes('movie') || currentMerchant.category?.toLowerCase().includes('cinema') || currentMerchant.category?.toLowerCase().includes('event') || selectedBooking.metadata?.isEntertainmentBooking || selectedBooking.metadata?.entertainmentBooking || selectedBooking.metadata?.passBooking) && (
+              {!selectedBooking.metadata?.rentalBooking && !isEventOrganizerBooking(selectedBooking) && !selectedBooking.metadata?.arenaName && !currentMerchant.category?.toLowerCase().includes('concert') && !currentMerchant.category?.toLowerCase().includes('rental') && (currentMerchant.category?.toLowerCase().includes('movie') || currentMerchant.category?.toLowerCase().includes('cinema') || currentMerchant.category?.toLowerCase().includes('event') || selectedBooking.metadata?.isEntertainmentBooking || selectedBooking.metadata?.entertainmentBooking || selectedBooking.metadata?.passBooking) && (
                 <div className="p-5 rounded-2xl bg-purple-500/10 border border-purple-500/25 space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-purple-400 font-extrabold text-sm">

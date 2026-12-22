@@ -113,8 +113,8 @@ export default function DashboardPage() {
   const isHealthcareBranch = /(doctor|clinic|dental|hospital|healthcare|opd|medical|physician)/i.test(branchMatchText) || mArchLower === 'healthcare';
   const isHomeCallBranch = /(electrician|plumber|cleaning|ac-service|ac-repair|technician|appliance|pest|carpenter|painting|babysitting|elder-care|home-service)/i.test(branchMatchText) || mArchLower === 'homecall' || mArchLower === 'home_call' || mArchLower === 'careservices' || mArchLower === 'trade';
   const isDiningBranch = /(restaurant|dining|cafe|restobar|bistro|fine-dining)/i.test(branchMatchText) || mArchLower === 'dining';
-  const isEventsBranch = /(movie|cinema|theatre|concert|event|exhibition|workshop|darshan|pooja|comedy|nightlife|screening)/i.test(branchMatchText) || mArchLower === 'passentry' || mArchLower === 'pass_entry' || mArchLower === 'events';
-  const isAssetRentalBranch = /(car-rental|bike-rental|sports-bike|cycle-rental|camera-rental|sound-system|event-equip|self-drive)/i.test(branchMatchText) || mArchLower === 'assetrental' || mArchLower === 'asset_rental' || mArchLower === 'rentals';
+  const isAssetRentalBranch = /(\brental\b|car[\s-]?rental|bike[\s-]?rental|sports[\s-]?bike|cycle[\s-]?rental|camera[\s-]?rental|sound[\s-]?system|event[\s-]?equip|self[\s-]?drive)/i.test(branchMatchText) || mArchLower === 'assetrental' || mArchLower === 'asset_rental' || mArchLower === 'rentals';
+  const isEventsBranch = !isAssetRentalBranch && (/(movie|cinema|theatre|concert|event|exhibition|workshop|darshan|pooja|comedy|nightlife|screening)/i.test(branchMatchText) || mArchLower === 'passentry' || mArchLower === 'pass_entry' || mArchLower === 'events');
   const isHostelBranch = /(hostel|dorm|bunk|\bpg\b)/i.test(branchMatchText) || mArchLower === 'hostel';
   const isCampingBranch = /(camp|tent|glamp)/i.test(branchMatchText) || mArchLower === 'camping';
 
@@ -226,6 +226,14 @@ export default function DashboardPage() {
       walkInDesc: 'Instant offline work order dispatch for phone requests or doorstep technician visits.',
       walkInBtn: 'Create Work Order', scanBtn: 'Verify Job OTP', editBtn: 'Edit Service Rates',
     };
+    if (isAssetRentalBranch) return {
+      unitType: 'Vehicle / Gear', kpiBookings: 'RENTAL ORDERS', kpiCustomers: 'RENTERS',
+      queueTitle: 'Live Queue & Gear Dispatches', queueCol2: 'Vehicle / Equipment',
+      invTitle: 'Live Fleet & Gear Depot', invSubtitle: 'Vehicles, Cameras & Gear Availability',
+      emptyTitle: 'No active fleet or gear assets yet', emptyDesc: 'Add your vehicles, cameras, or rental gear in My Services', emptyBtn: '+ Add Fleet Asset',
+      walkInDesc: 'Instant offline key handover and rental agreement dispatch for walk-in renters.',
+      walkInBtn: 'Dispatch Walk-in Rental', scanBtn: 'Scan Vehicle / Gear Tag', editBtn: 'Edit Fleet & Tariff Rates',
+    };
     const catLower = `${currentMerchant?.category || ''} ${activeBranch?.category || ''}`.toLowerCase();
     const isGamingBranch = ['gaming', 'esports', 'vr', 'snooker', 'bowling'].some((k) => catLower.includes(k));
     const isWorkshopBranch = ['workshop', 'class', 'masterclass', 'pottery'].some((k) => catLower.includes(k));
@@ -280,8 +288,8 @@ export default function DashboardPage() {
       walkInBtn: 'Issue Walk-in Pass', scanBtn: 'Scan Ticket QR / Barcode', editBtn: 'Edit Shows & Pass Tiers',
     };
     if (isAssetRentalBranch) return {
-      unitType: 'Vehicle / Gear', kpiBookings: 'RENTAL TRIPS', kpiCustomers: 'RENTERS',
-      queueTitle: 'Live Queue & Asset Dispatches', queueCol2: 'Vehicle / Equipment',
+      unitType: 'Vehicle / Gear', kpiBookings: 'RENTAL ORDERS', kpiCustomers: 'RENTERS',
+      queueTitle: 'Live Queue & Gear Dispatches', queueCol2: 'Vehicle / Equipment',
       invTitle: 'Live Fleet & Gear Depot', invSubtitle: 'Vehicles, Cameras & Gear Availability',
       emptyTitle: 'No active fleet or gear assets yet', emptyDesc: 'Add your vehicles, cameras, or rental gear in My Services', emptyBtn: '+ Add Fleet Asset',
       walkInDesc: 'Instant offline key handover and rental agreement dispatch for walk-in renters.',
@@ -550,6 +558,7 @@ export default function DashboardPage() {
   });
 
   const getBookingType = (serviceName: string, fallback?: string) => {
+    if (isAssetRentalBranch) return 'Rental Gear';
     const name = `${serviceName || ''} ${fallback || ''}`.toLowerCase();
     if (name.includes('babysit') || name.includes('sitter') || name.includes('nanny') || name.includes('childcare') || name.includes('infant') || name.includes('toddler')) return 'Babysitting Care';
     if (name.includes('elder')) return 'Elder Care';
