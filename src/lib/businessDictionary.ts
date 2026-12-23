@@ -970,6 +970,24 @@ export const getArchetypeConfig = (archetypeOrCategory?: string): ArchetypeConfi
       staffRosterLabel: 'Seva & Gate Roster',
     };
   }
+  // Cab / Taxi Booking specific override (before AssetRental)
+  if (!lower.includes('rental') && /\b(cab|cabs|taxi)\b/i.test(lower)) {
+    return {
+      ...businessDictionary['AssetRental'],
+      bookingTitle: 'Cab Trips',
+      servicesTitle: 'Cab Fleet & Packages',
+      servicesDesc: 'Manage sedans, SUVs, airport transfers, local hourly packages & outstation tariffs.',
+      staffTitle: 'Chauffeur & Driver Roster',
+      kpiTotalBookings: 'Cab Trips',
+      quickActionNew: 'Dispatch Walk-in Cab',
+      liveWidgetTitle: 'Live Fleet & Chauffeur Board',
+      customerDirLabel: 'Passenger Directory',
+      staffRosterLabel: 'Staff & Dispatcher Access',
+      staffRoleLabel: 'Chauffeur / Driver',
+      drawerHeader: 'Cab Dispatch Details',
+      assignedStaffLabel: 'Assigned Chauffeur',
+    };
+  }
   // Asset Rental check (before Events so "Event Equipment Rental" never matches PassEntry)
   if (lower.includes('rental') || lower.includes('bike') || lower.includes('cycle') || lower.includes('camera') || lower.includes('sound') || lower.includes('car-rent') || lower.includes('equipment-rent') || lower.includes('gear')) {
     return businessDictionary['AssetRental'];

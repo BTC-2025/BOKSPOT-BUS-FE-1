@@ -6,7 +6,7 @@ import { getArchetypeFromCategory } from '@/lib/archetypes';
 import { 
   Search, Clock, CheckCircle2, ChevronRight, X, Phone, 
   Activity, FileText, Pill, Stethoscope, ChevronDown, User, HeartPulse, ActivitySquare, TestTube2, AlertCircle, FileDigit, MonitorPlay, Zap, ShieldAlert, Flag, Tag,
-  Scissors, MapPin, Sparkles, Users as UsersIcon, DollarSign
+  Scissors, MapPin, Sparkles, Users as UsersIcon, DollarSign, Car
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
@@ -19,6 +19,24 @@ export default function BookingsPage() {
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   
   const [matchNotesInput, setMatchNotesInput] = useState('');
+  const [cabOtpInput, setCabOtpInput] = useState('');
+  const [cabOtpVerifiedMap, setCabOtpVerifiedMap] = useState<Record<string, boolean>>({});
+  const [cabDriverName, setCabDriverName] = useState('');
+  const [cabDriverPhone, setCabDriverPhone] = useState('');
+  const [cabVehicleNumber, setCabVehicleNumber] = useState('');
+  const [cabSavingDriver, setCabSavingDriver] = useState(false);
+  const [savedCabFleet, setSavedCabFleet] = useState<Array<{ id: string; driverName: string; driverPhone: string; vehicleNumber: string }>>([]);
+
+  useEffect(() => {
+    try {
+      const key = `bokspot_cab_fleet_${currentMerchant?.id || 'default'}`;
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setSavedCabFleet(parsed);
+      }
+    } catch {}
+  }, [currentMerchant?.id]);
   const [liveBookings, setLiveBookings] = useState<any[]>([]);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [newBookingAlert, setNewBookingAlert] = useState<{ id: string; name: string; type: string } | null>(null);
@@ -1459,6 +1477,409 @@ export default function BookingsPage() {
                 </div>
               )}
 
+              {/* 2A. CAB & TAXI DISPATCH CHECKLIST */}
+              {Boolean((selectedBooking.metadata as any)?.cabBooking) && (
+                <div className="p-5 rounded-2xl bg-sky-500/5 border border-sky-500/20 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-sky-600 font-extrabold text-sm">
+                      <Car size={16} />
+                      <span>Chauffeur &amp; Cab Trip Dispatch Checklist</span>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-700 font-black text-[10px] border border-sky-500/20">
+                      {(selectedBooking.metadata as any).cabBooking.tripLabel || 'Scheduled Cab'}
+                    </span>
+                  </div>
+                  {/* Assign Chauffeur & Vehicle Number */}
+                  {(() => {
+                    const cbMeta = (selectedBooking.metadata as any)?.cabBooking || {};
+                    const assigned = cbMeta.assignedDriver;
+                    const normPlate = (v: string) => v.replace(/\s+/g, '').toUpperCase();
+                    const normPhone = (p: string) => p.replace(/\D/g, '').slice(-10);
+
+                    const findActiveConflict = (dPhone: string, vNum: string) => {
+                      const targetPlate = normPlate(vNum);
+                      const targetPhone = normPhone(dPhone);
+                      return allMergedBookings.find((b: any) => {
+                        if (!b || b.id === selectedBooking.id) return false;
+                        const st = String(b.status || '').toUpperCase();
+                        if (st === 'COMPLETED' || st === 'CANCELLED' || st === 'NO_SHOW') return false;
+                        const other = b.metadata?.cabBooking?.assignedDriver;
+                        if (!other) return false;
+                        const samePlate = targetPlate && normPlate(String(other.vehicleNumber || '')) === targetPlate;
+                        const samePhone = targetPhone && normPhone(String(other.driverPhone || '')) === targetPhone;
+                        return Boolean(samePlate || samePhone);
+                      });
+                    };
+
+                    const persistFleetRoster = (nextList: Array<{ id: string; driverName: string; driverPhone: string; vehicleNumber: string }>) => {
+                      setSavedCabFleet(nextList);
+                      try {
+                        const key = `bokspot_cab_fleet_${currentMerchant?.id || 'default'}`;
+                        window.localStorage.setItem(key, JSON.stringify(nextList));
+                      } catch {}
+                    };
+
+                    const assignCabDriver = async (dName: string, dPhone: string, vNum: string) => {
+                      const conflict = findActiveConflict(dPhone, vNum);
+                      if (conflict) {
+                        const ref = conflict.bookingRef || String(conflict.id || '').slice(0, 8);
+                        alert(
+                          `Conflict! ${dName} (${vNum}) is already on an active trip for ${conflict.customerName || 'another passenger'} (#${ref}). Complete or cancel that trip before re-assigning.`
+                        );
+                        return;
+                      }
+                      setCabSavingDriver(true);
+                      const updatedMeta = {
+                        ...(selectedBooking.metadata || {}),
+                        cabBooking: {
+                          ...cbMeta,
+                          assignedDriver: {
+                            driverName: dName,
+                            driverPhone: dPhone,
+                            vehicleNumber: vNum,
+                            assignedAt: new Date().toISOString(),
+                          },
+                        },
+                      };
+                      const updated = { ...selectedBooking, metadata: updatedMeta };
+                      setLiveBookings((prev) => prev.map((item) => (item.id === selectedBooking.id ? updated : item)));
+                      useVendorStore.setState((state) => ({
+                        bookings: state.bookings.map((item) => (item.id === selectedBooking.id ? updated : item)),
+                      }));
+                      try {
+                        const r = await fetch('/api/v1/bookings/sync', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify(updated),
+                        });
+                        if (!r.ok) {
+                          await fetch('http://localhost:9000/api/v1/bookings/sync', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(updated),
+                          });
+                        }
+                      } catch {}
+                      // Auto-save to merchant's reusable Fleet & Chauffeur Roster
+                      const existsIdx = savedCabFleet.findIndex(
+                        (f) => normPlate(f.vehicleNumber) === normPlate(vNum) && normPhone(f.driverPhone) === normPhone(dPhone)
+                      );
+                      if (existsIdx === -1) {
+                        persistFleetRoster([
+                          { id: `cab-${Date.now()}`, driverName: dName, driverPhone: dPhone, vehicleNumber: vNum },
+                          ...savedCabFleet,
+                        ]);
+                      }
+                      setCabSavingDriver(false);
+                      setCabDriverName('');
+                      setCabDriverPhone('');
+                      setCabVehicleNumber('');
+                      alert(`Assigned ${dName} (${vNum})! Passenger can now view driver & cab details on their Track Pass.`);
+                    };
+
+                    // Merge saved roster with any previously assigned drivers in bookings so nothing is lost
+                    const mergedRosterMap = new Map<string, { id: string; driverName: string; driverPhone: string; vehicleNumber: string }>();
+                    savedCabFleet.forEach((f) => {
+                      mergedRosterMap.set(`${normPlate(f.vehicleNumber)}-${normPhone(f.driverPhone)}`, f);
+                    });
+                    allMergedBookings.forEach((b: any) => {
+                      const d = b?.metadata?.cabBooking?.assignedDriver;
+                      if (d?.driverName && d?.vehicleNumber) {
+                        const k = `${normPlate(d.vehicleNumber)}-${normPhone(d.driverPhone || '')}`;
+                        if (!mergedRosterMap.has(k)) {
+                          mergedRosterMap.set(k, {
+                            id: `hist-${k}`,
+                            driverName: d.driverName,
+                            driverPhone: d.driverPhone || '',
+                            vehicleNumber: String(d.vehicleNumber).toUpperCase(),
+                          });
+                        }
+                      }
+                    });
+                    const rosterList = Array.from(mergedRosterMap.values());
+
+                    return (
+                      <div className="rounded-xl border border-sky-500/25 bg-bg-secondary p-3.5 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-text-primary">
+                            Assign Chauffeur &amp; Cab Vehicle
+                          </span>
+                          {assigned?.driverName && (
+                            <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-black text-emerald-700">
+                              ✓ {assigned.driverName} • {assigned.driverPhone} • {assigned.vehicleNumber}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* 1-Click Saved Fleet & Chauffeur Roster with Live Trip Conflict Check */}
+                        {rosterList.length > 0 && (
+                          <div className="space-y-1.5">
+                            <span className="text-[11px] font-bold text-text-secondary">
+                              Quick-Select Saved Chauffeur &amp; Cab (1-Click):
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {rosterList.map((item) => {
+                                const busyBooking = findActiveConflict(item.driverPhone, item.vehicleNumber);
+                                const isCurrent =
+                                  assigned &&
+                                  normPlate(assigned.vehicleNumber || '') === normPlate(item.vehicleNumber) &&
+                                  normPhone(assigned.driverPhone || '') === normPhone(item.driverPhone);
+                                return (
+                                  <div
+                                    key={item.id}
+                                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-all ${
+                                      isCurrent
+                                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-800'
+                                        : busyBooking
+                                        ? 'border-rose-300 bg-rose-500/10 text-rose-700 opacity-75'
+                                        : 'border-border-brand bg-bg-primary text-text-primary hover:border-[#ff6325]'
+                                    }`}
+                                  >
+                                    <button
+                                      type="button"
+                                      disabled={cabSavingDriver || Boolean(busyBooking)}
+                                      onClick={() => assignCabDriver(item.driverName, item.driverPhone, item.vehicleNumber)}
+                                      className="inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+                                      title={
+                                        busyBooking
+                                          ? `Busy on active trip for ${busyBooking.customerName || 'passenger'}`
+                                          : 'Click to assign immediately'
+                                      }
+                                    >
+                                      <span>{busyBooking ? '🔴' : '🟢'}</span>
+                                      <span>{item.driverName}</span>
+                                      <span className="text-[10px] opacity-75">• {item.vehicleNumber}</span>
+                                      {busyBooking && (
+                                        <span className="rounded bg-rose-500/20 px-1 py-0.2 text-[9px] font-black uppercase">
+                                          On Trip
+                                        </span>
+                                      )}
+                                      {isCurrent && (
+                                        <span className="rounded bg-emerald-500/20 px-1 py-0.2 text-[9px] font-black uppercase">
+                                          Assigned
+                                        </span>
+                                      )}
+                                    </button>
+                                    {savedCabFleet.some((f) => f.id === item.id) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => persistFleetRoster(savedCabFleet.filter((f) => f.id !== item.id))}
+                                        className="ml-0.5 text-text-secondary hover:text-rose-600 cursor-pointer"
+                                        title="Remove from saved roster"
+                                      >
+                                        ×
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            value={cabDriverName}
+                            onChange={(e) => setCabDriverName(e.target.value)}
+                            placeholder={assigned?.driverName || 'Driver Name (e.g. Kumar S.)'}
+                            className="rounded-lg border border-border-brand bg-bg-primary px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-[#ff6325]"
+                          />
+                          <input
+                            type="tel"
+                            value={cabDriverPhone}
+                            onChange={(e) => setCabDriverPhone(e.target.value.replace(/[^\d+\s-]/g, ''))}
+                            placeholder={assigned?.driverPhone || 'Driver Mobile (e.g. 9876543210)'}
+                            className="rounded-lg border border-border-brand bg-bg-primary px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-[#ff6325]"
+                          />
+                          <input
+                            type="text"
+                            value={cabVehicleNumber}
+                            onChange={(e) => setCabVehicleNumber(e.target.value.toUpperCase())}
+                            placeholder={assigned?.vehicleNumber || 'Cab No. (e.g. TN 58 AB 1234)'}
+                            className="rounded-lg border border-border-brand bg-bg-primary px-2.5 py-1.5 text-xs font-semibold uppercase outline-none focus:border-[#ff6325]"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          disabled={cabSavingDriver}
+                          onClick={async () => {
+                            const dName = (cabDriverName || assigned?.driverName || '').trim();
+                            const dPhone = (cabDriverPhone || assigned?.driverPhone || '').trim();
+                            const vNum = (cabVehicleNumber || assigned?.vehicleNumber || '').trim().toUpperCase();
+                            if (!dName || !dPhone || !vNum) {
+                              alert('Please enter Driver Name, Driver Mobile, and Cab Vehicle Number.');
+                              return;
+                            }
+                            await assignCabDriver(dName, dPhone, vNum);
+                          }}
+                          className="rounded-lg bg-[#ff6325] px-3.5 py-1.5 text-xs font-black text-white hover:bg-[#e04e13] disabled:opacity-60 cursor-pointer"
+                        >
+                          {cabSavingDriver ? 'Assigning...' : assigned?.driverName ? 'Update Assigned Driver & Cab' : 'Assign & Save to Roster'}
+                        </button>
+                      </div>
+                    );
+                  })()}
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <label className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-secondary border border-border-brand cursor-pointer">
+                      <input type="checkbox" defaultChecked className="rounded accent-[#ff6325]" />
+                      <span className="text-text-primary font-medium">Chauffeur &amp; Cab Plate Assigned</span>
+                    </label>
+                    <label className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-secondary border border-border-brand cursor-pointer">
+                      <input type="checkbox" defaultChecked className="rounded accent-[#ff6325]" />
+                      <span className="text-text-primary font-medium">Pickup OTP / Start Odometer Logged</span>
+                    </label>
+                    <label className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-secondary border border-border-brand cursor-pointer">
+                      <input type="checkbox" className="rounded accent-[#ff6325]" />
+                      <span className="text-text-primary font-medium">Tolls &amp; Extra KM Settled</span>
+                    </label>
+                    <label className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-secondary border border-border-brand cursor-pointer">
+                      <input type="checkbox" className="rounded accent-[#ff6325]" />
+                      <span className="text-text-primary font-medium">Trip Completed Safely</span>
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3">
+                    <span className="text-xs font-bold text-text-primary">Passenger Ride Start OTP:</span>
+                    {cabOtpVerifiedMap[selectedBooking.id] || (selectedBooking.metadata as any)?.cabBooking?.otpVerified ? (
+                      <span className="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-black text-emerald-700">
+                        ✓ OTP Verified • Trip Started
+                      </span>
+                    ) : (
+                      <>
+                        <input
+                          type="text"
+                          maxLength={4}
+                          value={cabOtpInput}
+                          onChange={(e) => setCabOtpInput(e.target.value.replace(/\D/g, ''))}
+                          placeholder="Enter 4-digit OTP"
+                          className="w-36 rounded-lg border border-border-brand bg-bg-secondary px-2.5 py-1.5 text-xs font-bold outline-none focus:border-[#ff6325]"
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const cbMeta = (selectedBooking.metadata as any)?.cabBooking || {};
+                            if (!cbMeta.assignedDriver?.driverName) {
+                              alert('Please assign a Chauffeur & Cab Vehicle before starting the trip!');
+                              return;
+                            }
+                            const expected = String(cbMeta.rideOtp || '');
+                            if (expected && cabOtpInput.trim() !== expected) {
+                              alert('Invalid Ride Start OTP! Ask the passenger for their 4-digit OTP.');
+                              return;
+                            }
+                            setCabOtpVerifiedMap((prev) => ({ ...prev, [selectedBooking.id]: true }));
+                            setCabOtpInput('');
+                            const updated = {
+                              ...selectedBooking,
+                              status: 'CHECKED_IN',
+                              checkedInAt: new Date().toISOString(),
+                              metadata: {
+                                ...(selectedBooking.metadata || {}),
+                                cabBooking: {
+                                  ...cbMeta,
+                                  otpVerified: true,
+                                  tripStartedAt: new Date().toISOString(),
+                                },
+                              },
+                            };
+                            setLiveBookings((prev) => prev.map((item) => (item.id === selectedBooking.id ? updated : item)));
+                            useVendorStore.setState((state) => ({
+                              bookings: state.bookings.map((item) => (item.id === selectedBooking.id ? updated : item)),
+                            }));
+                            try {
+                              const r = await fetch('/api/v1/bookings/sync', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(updated),
+                              });
+                              if (!r.ok) {
+                                await fetch('http://localhost:9000/api/v1/bookings/sync', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify(updated),
+                                });
+                              }
+                            } catch {}
+                          }}
+                          className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-black text-white hover:bg-[#ff6325] cursor-pointer"
+                        >
+                          Verify &amp; Start Trip
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        completeBooking(selectedBooking.id);
+                        const updated = {
+                          ...selectedBooking,
+                          status: 'COMPLETED',
+                          completedAt: new Date().toISOString(),
+                        };
+                        setLiveBookings((prev) => prev.map((item) => (item.id === selectedBooking.id ? updated : item)));
+                        useVendorStore.setState((state) => ({
+                          bookings: state.bookings.map((item) => (item.id === selectedBooking.id ? updated : item)),
+                        }));
+                        try {
+                          const r = await fetch('/api/v1/bookings/sync', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(updated),
+                          });
+                          if (!r.ok) {
+                            await fetch('http://localhost:9000/api/v1/bookings/sync', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify(updated),
+                            });
+                          }
+                        } catch {}
+                        alert('Cab trip completed! Fleet & driver are now released for new bookings.');
+                      }}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider cursor-pointer transition-colors"
+                    >
+                      ✓ COMPLETE CAB TRIP &amp; CLOSE
+                    </button>
+                    {selectedBooking.status !== 'COMPLETED' && selectedBooking.status !== 'NO_SHOW' && selectedBooking.status !== 'CANCELLED' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!confirm('Mark this cab booking as NO-SHOW / CANCELLED? This will release the assigned driver and cab.')) return;
+                          const updated = {
+                            ...selectedBooking,
+                            status: 'NO_SHOW',
+                            noShowAt: new Date().toISOString(),
+                          };
+                          setLiveBookings((prev) => prev.map((item) => (item.id === selectedBooking.id ? updated : item)));
+                          useVendorStore.setState((state) => ({
+                            bookings: state.bookings.map((item) => (item.id === selectedBooking.id ? updated : item)),
+                          }));
+                          try {
+                            const r = await fetch('/api/v1/bookings/sync', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify(updated),
+                            });
+                            if (!r.ok) {
+                              await fetch('http://localhost:9000/api/v1/bookings/sync', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(updated),
+                              });
+                            }
+                          } catch {}
+                        }}
+                        className="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 font-black text-xs uppercase tracking-wider border border-rose-500/30 cursor-pointer transition-colors"
+                      >
+                        ✕ No-Show
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* 2. VEHICLE & ASSET RENTAL HANDOVER & DEPOSIT TAB */}
               {(/\b(rental|bike|bikes|car|cars|vehicle)\b/i.test(currentMerchant.category || '') || selectedBooking.metadata?.rentalBooking) && (() => {
                 const rb = (selectedBooking.metadata as any)?.rentalBooking || {};
@@ -2159,6 +2580,47 @@ export default function BookingsPage() {
                     ? selectedBooking.selectedAddons
                     : st.addonGear?.name ? [st.addonGear] : [];
                 const exhMeta = selectedBooking.metadata as any;
+                if (exhMeta?.cabBooking) {
+                  const cb = exhMeta.cabBooking;
+                  const cAddons: any[] = Array.isArray(exhMeta.addons) ? exhMeta.addons : [];
+                  return (
+                    <div className="p-5 rounded-2xl bg-sky-500/5 border border-sky-500/20 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-sm font-black text-sky-700 block">
+                            🚖 Cab Route &amp; Trip Details
+                          </span>
+                          <span className="text-xs font-bold text-text-primary">
+                            {cb.tripLabel} • {cb.cabTier} ({cb.seats} Seats) • Pick-up {cb.pickupTime}
+                          </span>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-700">
+                          Chauffeur Included • ₹0 Deposit
+                        </span>
+                      </div>
+                      <div className="text-xs text-text-secondary space-y-1">
+                        <div><span className="font-bold text-text-primary">Pickup: </span>{cb.pickupAddress}</div>
+                        <div><span className="font-bold text-text-primary">Drop: </span>{cb.dropAddress}</div>
+                        {cb.flightNumber && <div><span className="font-bold text-text-primary">Flight No: </span>{cb.flightNumber}</div>}
+                        {cb.packageLabel && <div><span className="font-bold text-text-primary">Package: </span>{cb.packageLabel}</div>}
+                        {cb.assignedDriver?.driverName && (
+                          <div className="text-emerald-700 font-bold">
+                            🚖 Assigned Chauffeur: {cb.assignedDriver.driverName} ({cb.assignedDriver.driverPhone}) • Cab No: {cb.assignedDriver.vehicleNumber}
+                          </div>
+                        )}
+                      </div>
+                      {cAddons.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {cAddons.map((ad: any, idx: number) => (
+                            <span key={idx} className="px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-700 text-[11px] font-bold">
+                              + {ad.name} (₹{ad.price})
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 if (exhMeta?.rentalBooking) {
                   const rb = exhMeta.rentalBooking;
                   const rAddons: any[] = Array.isArray(exhMeta.addons) ? exhMeta.addons : [];

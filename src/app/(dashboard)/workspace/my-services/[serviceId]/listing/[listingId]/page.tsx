@@ -16,6 +16,7 @@ import EventFestivalListingForm from '@/components/events/EventFestivalListingFo
 import TheatreShowListingForm from '@/components/theatre/TheatreShowListingForm';
 import ConcertListingForm from '@/components/concerts/ConcertListingForm';
 import RentalListingForm from '@/components/rentals/RentalListingForm';
+import CabListingForm from '@/components/cabs/CabListingForm';
 
 export default function ListingEditorPage() {
   const router = useRouter();
@@ -180,6 +181,22 @@ export default function ListingEditorPage() {
 
   const svcLower = (currentSvc?.name || '').toLowerCase();
   const merchCatLower = (currentMerchant?.category || '').toLowerCase();
+  const isCabService =
+    mounted &&
+    !svcLower.includes('rental') &&
+    !merchCatLower.includes('rental') &&
+    (/\b(cab|cabs|taxi)\b/i.test(svcLower) || /\b(cab|cabs|taxi)\b/i.test(merchCatLower));
+
+  if (isCabService) {
+    return (
+      <CabListingForm
+        serviceId={serviceId}
+        listingId={params.listingId as string}
+        onClose={() => router.push(`/workspace/my-services/${serviceId}`)}
+      />
+    );
+  }
+
   const isRentalService =
     mounted &&
     (svcLower.includes('rental') ||

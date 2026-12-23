@@ -914,7 +914,8 @@ export default function ServiceListingsPage() {
               (category.category || '').toLowerCase().includes('restaurant') ||
               Boolean(category.metadata?.isDining);
             const isRentalListing = Boolean((list as any).rentalMeta) || /rental|cycle|sports[\s-]?bike|camera|sound|event[\s-]?equip/i.test(`${category.name || ''} ${category.category || ''}`);
-            const isTurfListing = !isRentalListing && ((category.name || '').toLowerCase().includes('turf') ||
+            const isCabListing = Boolean((list as any).cabMeta) || (!isRentalListing && /\b(cab|cabs|taxi)\b/i.test(`${category.name || ''} ${category.category || ''}`));
+            const isTurfListing = !isRentalListing && !isCabListing && ((category.name || '').toLowerCase().includes('turf') ||
               (category.name || '').toLowerCase().includes('football') ||
               (category.name || '').toLowerCase().includes('cricket') ||
               (category.name || '').toLowerCase().includes('badminton') ||
@@ -934,8 +935,10 @@ export default function ServiceListingsPage() {
               ((list as any).images && Array.isArray((list as any).images) && ((list as any).images[0]?.startsWith('http') || (list as any).images[0]?.startsWith('data:')) ? (list as any).images[0] : null) ||
               (list.metadata?.imageUrl?.startsWith('http') ? list.metadata.imageUrl : null) ||
               (list.metadata?.gallery && Array.isArray(list.metadata.gallery) && list.metadata.gallery[0]?.startsWith('http') ? list.metadata.gallery[0] : null) ||
-              (category.imageUrl && category.imageUrl.startsWith('http') && !(isStudio || isWorkspace || isRentalListing) ? category.imageUrl : (category.imageUrl && category.imageUrl.startsWith('http') && !category.imageUrl.includes('photo-1545205597-3d9d02c29597') ? category.imageUrl : null)) ||
-              (isRentalListing
+              (category.imageUrl && category.imageUrl.startsWith('http') && !(isStudio || isWorkspace || isRentalListing || isCabListing) ? category.imageUrl : (category.imageUrl && category.imageUrl.startsWith('http') && !category.imageUrl.includes('photo-1545205597-3d9d02c29597') ? category.imageUrl : null)) ||
+              (isCabListing
+                ? 'https://images.unsplash.com/photo-1549317661-bd82c8ce072d?w=800&auto=format&fit=crop&q=80'
+                : isRentalListing
                 ? (() => {
                     const rk = String((list as any).rentalMeta?.rentalKind || category.category || category.name || '').toLowerCase();
                     if (rk.includes('car') || rk.includes('self-drive')) return 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=800&auto=format&fit=crop&q=80';
@@ -1260,6 +1263,18 @@ export default function ServiceListingsPage() {
                           {(list.metadata as any)?.materials === 'CHARGED_SEPARATELY' && (
                             <span className="px-2 py-0.5 bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-bold rounded">Spares Extra</span>
                           )}
+                        </>
+                      ) : (list as any).cabMeta ? (
+                        <>
+                          <span className="px-2 py-0.5 bg-slate-900 text-white text-[10px] font-bold rounded">
+                            {(list as any).cabMeta.cabTier || 'Sedan'}
+                          </span>
+                          <span className="px-2 py-0.5 bg-sky-500/10 text-sky-700 text-[10px] font-bold rounded">
+                            {(list as any).cabMeta.seats || 4} Seats • {(list as any).cabMeta.acEnabled ? 'AC' : 'Non-AC'}
+                          </span>
+                          <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-700 text-[10px] font-bold rounded">
+                            {(list as any).cabMeta.fleetCount || 1} Cabs Ready
+                          </span>
                         </>
                       ) : (list as any).rentalMeta ? (
                         <>

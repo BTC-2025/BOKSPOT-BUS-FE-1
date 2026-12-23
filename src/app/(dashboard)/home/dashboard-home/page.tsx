@@ -113,6 +113,7 @@ export default function DashboardPage() {
   const isHealthcareBranch = /(doctor|clinic|dental|hospital|healthcare|opd|medical|physician)/i.test(branchMatchText) || mArchLower === 'healthcare';
   const isHomeCallBranch = /(electrician|plumber|cleaning|ac-service|ac-repair|technician|appliance|pest|carpenter|painting|babysitting|elder-care|home-service)/i.test(branchMatchText) || mArchLower === 'homecall' || mArchLower === 'home_call' || mArchLower === 'careservices' || mArchLower === 'trade';
   const isDiningBranch = /(restaurant|dining|cafe|restobar|bistro|fine-dining)/i.test(branchMatchText) || mArchLower === 'dining';
+  const isCabBranch = !/rental/i.test(branchMatchText) && /\b(cab|cabs|taxi)\b/i.test(branchMatchText);
   const isAssetRentalBranch = /(\brental\b|car[\s-]?rental|bike[\s-]?rental|sports[\s-]?bike|cycle[\s-]?rental|camera[\s-]?rental|sound[\s-]?system|event[\s-]?equip|self[\s-]?drive)/i.test(branchMatchText) || mArchLower === 'assetrental' || mArchLower === 'asset_rental' || mArchLower === 'rentals';
   const isEventsBranch = !isAssetRentalBranch && (/(movie|cinema|theatre|concert|event|exhibition|workshop|darshan|pooja|comedy|nightlife|screening)/i.test(branchMatchText) || mArchLower === 'passentry' || mArchLower === 'pass_entry' || mArchLower === 'events');
   const isHostelBranch = /(hostel|dorm|bunk|\bpg\b)/i.test(branchMatchText) || mArchLower === 'hostel';
@@ -226,6 +227,14 @@ export default function DashboardPage() {
       walkInDesc: 'Instant offline work order dispatch for phone requests or doorstep technician visits.',
       walkInBtn: 'Create Work Order', scanBtn: 'Verify Job OTP', editBtn: 'Edit Service Rates',
     };
+    if (isCabBranch) return {
+      unitType: 'Cab / Fleet', kpiBookings: 'CAB BOOKINGS', kpiCustomers: 'PASSENGERS',
+      queueTitle: 'Live Queue & Cab Dispatches', queueCol2: 'Cab / Trip Route',
+      invTitle: 'Live Fleet & Chauffeur Board', invSubtitle: 'Sedans, SUVs & Outstation Cabs Availability',
+      emptyTitle: 'No active cab packages yet', emptyDesc: 'Add your cab tiers, local hourly & airport packages in My Services', emptyBtn: '+ Add Cab',
+      walkInDesc: 'Instant offline cab & chauffeur dispatch for phone bookings or walk-in passengers.',
+      walkInBtn: 'Dispatch Walk-in Cab', scanBtn: 'Verify Cab Trip QR', editBtn: 'Edit Fleet & Fare Tariffs',
+    };
     if (isAssetRentalBranch) return {
       unitType: 'Vehicle / Gear', kpiBookings: 'RENTAL ORDERS', kpiCustomers: 'RENTERS',
       queueTitle: 'Live Queue & Gear Dispatches', queueCol2: 'Vehicle / Equipment',
@@ -286,6 +295,14 @@ export default function DashboardPage() {
       emptyTitle: 'No active shows or event passes yet', emptyDesc: 'Add your shows, workshops, or entry passes in My Services', emptyBtn: '+ Add Show / Pass',
       walkInDesc: 'Instant box-office ticket issue for walk-in attendees or gate pass verification.',
       walkInBtn: 'Issue Walk-in Pass', scanBtn: 'Scan Ticket QR / Barcode', editBtn: 'Edit Shows & Pass Tiers',
+    };
+    if (isCabBranch) return {
+      unitType: 'Cab / Fleet', kpiBookings: 'CAB BOOKINGS', kpiCustomers: 'PASSENGERS',
+      queueTitle: 'Live Queue & Cab Dispatches', queueCol2: 'Cab / Trip Route',
+      invTitle: 'Live Fleet & Chauffeur Board', invSubtitle: 'Sedans, SUVs & Outstation Cabs Availability',
+      emptyTitle: 'No active cab packages yet', emptyDesc: 'Add your cab tiers, local hourly & airport packages in My Services', emptyBtn: '+ Add Cab',
+      walkInDesc: 'Instant offline cab & chauffeur dispatch for phone bookings or walk-in passengers.',
+      walkInBtn: 'Dispatch Walk-in Cab', scanBtn: 'Verify Cab Trip QR', editBtn: 'Edit Fleet & Fare Tariffs',
     };
     if (isAssetRentalBranch) return {
       unitType: 'Vehicle / Gear', kpiBookings: 'RENTAL ORDERS', kpiCustomers: 'RENTERS',
@@ -558,6 +575,7 @@ export default function DashboardPage() {
   });
 
   const getBookingType = (serviceName: string, fallback?: string) => {
+    if (isCabBranch) return 'Cab Trip';
     if (isAssetRentalBranch) return 'Rental Gear';
     const name = `${serviceName || ''} ${fallback || ''}`.toLowerCase();
     if (name.includes('babysit') || name.includes('sitter') || name.includes('nanny') || name.includes('childcare') || name.includes('infant') || name.includes('toddler')) return 'Babysitting Care';
