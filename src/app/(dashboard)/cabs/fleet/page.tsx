@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Car, Plus, Trash2, Wrench, CheckCircle2, ShieldAlert, Search } from 'lucide-react';
 import { useVendorStore } from '@/lib/store';
 import { useCabOpsStore, CabVehicle, VehicleStatus } from '@/lib/cabOpsStore';
-import { loadCabPreferences, syncCabFleetToCatalogServices } from '@/lib/cabFleetSync';
+import { CabOwnerPreferences, fetchCabPreferencesFromBackend, getDefaultCabPreferences, syncCabFleetToCatalogServices } from '@/lib/cabFleetSync';
+import { getPlatformTierTariff } from '@/lib/cabPlatformRates';
 
 const CAB_TIERS = ['Mini', 'Sedan', 'SUV', 'MUV / Innova', 'Luxury Sedan', 'EV Cab', 'Traveller (12+ Seater)'];
 const FUEL_TYPES = ['Diesel / CNG', 'Petrol', 'Electric (EV)', 'Hybrid'];
@@ -15,6 +16,7 @@ export default function CabFleetPage() {
 
   const merchantId = currentMerchant?.id || 'default';
   const [liveBookings, setLiveBookings] = useState<any[]>([]);
+  const [prefs, setPrefs] = useState<CabOwnerPreferences>(() => getDefaultCabPreferences());
   const [search, setSearch] = useState('');
   const [tierFilter, setTierFilter] = useState<string>('ALL');
   const [showAdd, setShowAdd] = useState(false);
@@ -32,13 +34,15 @@ export default function CabFleetPage() {
 
   useEffect(() => {
     loadMerchantOps(merchantId);
+    fetchCabPreferencesFromBackend(merchantId).then((p) => setPrefs(p));
     const fetchSync = async () => {
       try {
         let res = await fetch(`/api/v1/bookings/sync?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) res = await fetch(`http://localhost:9000/api/v1/bookings/sync?t=${Date.now()}`, { cache: 'no-store' });
         if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data)) setLiveBookings(data);
+          const json = await res.json();
+          const list = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+          setLiveBookings(list);
         }
       } catch {}
     };
@@ -46,13 +50,37 @@ export default function CabFleetPage() {
   }, [merchantId, loadMerchantOps]);
 
   const ops = byMerchant[merchantId] || { vehicles: [], drivers: [] };
+  const autoSyncedRef = useRef(false);
+
+  useEffect(() => {
+    if (!autoSyncedRef.current && ops.vehicles.length > 0 && services.length > 0) {
+      autoSyncedRef.current = true;
+      fetchCabPreferencesFromBackend(merchantId).then((latestPrefs) => {
+        setPrefs(latestPrefs);
+        syncCabFleetToCatalogServices({
+          merchantId,
+          merchantName: currentMerchant?.merchantName,
+          merchantCity: currentMerchant?.city,
+          merchantCategory: currentMerchant?.category,
+          vehicles: ops.vehicles,
+          drivers: ops.drivers,
+          prefs: latestPrefs,
+          services,
+          updateService,
+        });
+      });
+    }
+  }, [merchantId, ops.vehicles, ops.drivers, services, currentMerchant?.merchantName, currentMerchant?.city, currentMerchant?.category, updateService]);
 
   const syncTierFleetCounts = (nextVehicles: CabVehicle[]) => {
     syncCabFleetToCatalogServices({
       merchantId,
+      merchantName: currentMerchant?.merchantName,
+      merchantCity: currentMerchant?.city,
       merchantCategory: currentMerchant?.category,
       vehicles: nextVehicles,
-      prefs: loadCabPreferences(merchantId),
+      drivers: ops.drivers,
+      prefs,
       services,
       updateService,
     });
@@ -194,7 +222,7 @@ export default function CabFleetPage() {
                 value={plateNumber}
                 onChange={(e) => setPlateNumber(e.target.value.toUpperCase())}
                 placeholder="e.g. TN 58 AB 1234"
-                className="w-full rounded-xl border border-border-brand bg-bg-primary px-3 py-2 text-xs font-bold uppercase outline-none focus:border-[#ff6325]"
+                className="w-full rounded-xl border border-border-brand bg-bg-primary px-3 py-2 text-xs font-bold uppercase placeholder:normal-case outline-none focus:border-[#ff6325]"
               />
             </div>
             <div>
@@ -211,7 +239,11 @@ export default function CabFleetPage() {
               <label className="block text-[11px] font-bold text-text-secondary mb-1">Cab Tier *</label>
               <select
                 value={cabTier}
-                onChange={(e) => setCabTier(e.target.value)}
+                onChange={(e) => {
+                  const nextTier = e.target.value;
+                  setCabTier(nextTier);
+                  setSeats(getPlatformTierTariff(nextTier).seats);
+                }}
                 className="w-full rounded-xl border border-border-brand bg-bg-primary px-3 py-2 text-xs font-bold outline-none focus:border-[#ff6325]"
               >
                 {CAB_TIERS.map((t) => (

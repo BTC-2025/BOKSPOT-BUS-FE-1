@@ -15,6 +15,7 @@ import {
 } from '@/lib/cabPlatformRates';
 import {
   CabOwnerPreferences,
+  fetchCabPreferencesFromBackend,
   loadCabPreferences,
   saveCabPreferences,
   syncCabFleetToCatalogServices,
@@ -30,18 +31,22 @@ export default function CabTariffsAndPrefsPage() {
 
   useEffect(() => {
     loadMerchantOps(merchantId);
-    setPrefs(loadCabPreferences(merchantId));
+    fetchCabPreferencesFromBackend(merchantId).then((p) => setPrefs(p));
   }, [merchantId, loadMerchantOps]);
 
   const vehicles = byMerchant[merchantId]?.vehicles || [];
+  const drivers = byMerchant[merchantId]?.drivers || [];
 
   const handleSavePrefs = (nextPrefs: CabOwnerPreferences) => {
     setPrefs(nextPrefs);
     saveCabPreferences(merchantId, nextPrefs);
     syncCabFleetToCatalogServices({
       merchantId,
+      merchantName: currentMerchant?.merchantName,
+      merchantCity: currentMerchant?.city,
       merchantCategory: currentMerchant?.category,
       vehicles,
+      drivers,
       prefs: nextPrefs,
       services,
       updateService,

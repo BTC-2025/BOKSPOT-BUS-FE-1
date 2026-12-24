@@ -963,7 +963,7 @@ export default function DashboardPage() {
                   </span>
                 )}
               </div>
-              <button onClick={() => router.push('/tracks/bookings')} className="text-xs font-bold text-[#ff6325] hover:opacity-80 flex items-center gap-1 transition-colors">
+              <button onClick={() => router.push(isCabBranch ? '/cabs/dispatch' : '/tracks/bookings')} className="text-xs font-bold text-[#ff6325] hover:opacity-80 flex items-center gap-1 transition-colors">
                 View All <ChevronRight size={14} />
               </button>
             </div>
@@ -1112,7 +1112,7 @@ export default function DashboardPage() {
                   <p className="text-[11px] text-slate-400 mt-1">
                     {dashLabels.emptyDesc}
                   </p>
-                  <button onClick={() => router.push('/workspace/my-services')} className="mt-3 px-3 py-1.5 rounded-xl bg-[#ff6325] hover:bg-[#e04e13] text-white text-[11px] font-bold shadow-sm transition-all cursor-pointer">
+                  <button onClick={() => router.push(isCabBranch ? '/cabs/fleet' : '/workspace/my-services')} className="mt-3 px-3 py-1.5 rounded-xl bg-[#ff6325] hover:bg-[#e04e13] text-white text-[11px] font-bold shadow-sm transition-all cursor-pointer">
                     {dashLabels.emptyBtn}
                   </button>
                 </div>
@@ -1165,7 +1165,7 @@ export default function DashboardPage() {
               </button>
 
               <button
-                onClick={() => router.push('/workspace/my-services')}
+                onClick={() => router.push(isCabBranch ? '/cabs/fleet' : '/workspace/my-services')}
                 className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-white/90 font-bold text-xs transition-all border border-white/10 cursor-pointer"
               >
                 <span>{dashLabels.editBtn}</span>

@@ -38,7 +38,8 @@ interface MerchantOpsData {
 
 interface CabOpsState {
   byMerchant: Record<string, MerchantOpsData>;
-  loadMerchantOps: (merchantId: string) => void;
+  loadingByMerchant: Record<string, boolean>;
+  loadMerchantOps: (merchantId: string) => Promise<void>;
   addVehicle: (merchantId: string, vehicle: Omit<CabVehicle, 'id' | 'merchantId' | 'createdAt'>) => CabVehicle;
   updateVehicleStatus: (merchantId: string, vehicleId: string, status: VehicleStatus) => void;
   deleteVehicle: (merchantId: string, vehicleId: string) => void;
@@ -48,123 +49,135 @@ interface CabOpsState {
   deleteDriver: (merchantId: string, driverId: string) => void;
 }
 
-const STORAGE_PREFIX = 'bokspot_cab_ops_v1_';
-
-function readStorage(merchantId: string): MerchantOpsData {
-  if (typeof window === 'undefined') return { vehicles: [], drivers: [] };
-  try {
-    const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${merchantId || 'default'}`);
-    if (!raw) return { vehicles: [], drivers: [] };
-    const parsed = JSON.parse(raw);
-    return {
-      vehicles: Array.isArray(parsed?.vehicles) ? parsed.vehicles : [],
-      drivers: Array.isArray(parsed?.drivers) ? parsed.drivers : [],
-    };
-  } catch {
-    return { vehicles: [], drivers: [] };
+const getApiBase = () => {
+  if (typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
+    return process.env.NEXT_PUBLIC_API_URL || 'https://bokspot-be.onrender.com/api/v1';
   }
-}
+  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9000/api/v1';
+};
 
-function writeStorage(merchantId: string, data: MerchantOpsData) {
-  if (typeof window === 'undefined') return;
+async function pushCabOpsToBackend(merchantId: string, data: Partial<MerchantOpsData>) {
+  if (!merchantId || merchantId === 'default') return;
   try {
-    window.localStorage.setItem(`${STORAGE_PREFIX}${merchantId || 'default'}`, JSON.stringify(data));
-  } catch {}
+    await fetch(`${getApiBase()}/merchants/${merchantId}/cab-ops`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+  } catch (err) {
+    console.error('Failed to sync cab ops to backend:', err);
+  }
 }
 
 export const useCabOpsStore = create<CabOpsState>((set, get) => ({
   byMerchant: {},
+  loadingByMerchant: {},
 
-  loadMerchantOps: (merchantId) => {
-    const key = merchantId || 'default';
-    const data = readStorage(key);
-    set((s) => ({ byMerchant: { ...s.byMerchant, [key]: data } }));
+  loadMerchantOps: async (merchantId) => {
+    if (!merchantId || merchantId === 'default') return;
+    set((s) => ({ loadingByMerchant: { ...s.loadingByMerchant, [merchantId]: true } }));
+    try {
+      const res = await fetch(`${getApiBase()}/merchants/${merchantId}/cab-ops?t=${Date.now()}`, {
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const data = json?.data ?? json;
+        set((s) => ({
+          byMerchant: {
+            ...s.byMerchant,
+            [merchantId]: {
+              vehicles: Array.isArray(data?.vehicles) ? data.vehicles : [],
+              drivers: Array.isArray(data?.drivers) ? data.drivers : [],
+            },
+          },
+          loadingByMerchant: { ...s.loadingByMerchant, [merchantId]: false },
+        }));
+        return;
+      }
+    } catch (err) {
+      console.error('Failed to load cab ops from backend:', err);
+    }
+    set((s) => ({ loadingByMerchant: { ...s.loadingByMerchant, [merchantId]: false } }));
   },
 
   addVehicle: (merchantId, v) => {
-    const key = merchantId || 'default';
-    const current = get().byMerchant[key] || readStorage(key);
+    const current = get().byMerchant[merchantId] || { vehicles: [], drivers: [] };
     const created: CabVehicle = {
       ...v,
       id: `veh-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      merchantId: key,
+      merchantId,
       plateNumber: v.plateNumber.trim().toUpperCase(),
       createdAt: new Date().toISOString(),
     };
     const next: MerchantOpsData = { ...current, vehicles: [created, ...current.vehicles] };
-    writeStorage(key, next);
-    set((s) => ({ byMerchant: { ...s.byMerchant, [key]: next } }));
+    set((s) => ({ byMerchant: { ...s.byMerchant, [merchantId]: next } }));
+    void pushCabOpsToBackend(merchantId, { vehicles: next.vehicles });
     return created;
   },
 
   updateVehicleStatus: (merchantId, vehicleId, status) => {
-    const key = merchantId || 'default';
-    const current = get().byMerchant[key] || readStorage(key);
+    const current = get().byMerchant[merchantId] || { vehicles: [], drivers: [] };
     const next: MerchantOpsData = {
       ...current,
       vehicles: current.vehicles.map((v) => (v.id === vehicleId ? { ...v, status } : v)),
     };
-    writeStorage(key, next);
-    set((s) => ({ byMerchant: { ...s.byMerchant, [key]: next } }));
+    set((s) => ({ byMerchant: { ...s.byMerchant, [merchantId]: next } }));
+    void pushCabOpsToBackend(merchantId, { vehicles: next.vehicles });
   },
 
   deleteVehicle: (merchantId, vehicleId) => {
-    const key = merchantId || 'default';
-    const current = get().byMerchant[key] || readStorage(key);
+    const current = get().byMerchant[merchantId] || { vehicles: [], drivers: [] };
     const next: MerchantOpsData = {
       vehicles: current.vehicles.filter((v) => v.id !== vehicleId),
       drivers: current.drivers.map((d) => (d.assignedVehicleId === vehicleId ? { ...d, assignedVehicleId: undefined } : d)),
     };
-    writeStorage(key, next);
-    set((s) => ({ byMerchant: { ...s.byMerchant, [key]: next } }));
+    set((s) => ({ byMerchant: { ...s.byMerchant, [merchantId]: next } }));
+    void pushCabOpsToBackend(merchantId, { vehicles: next.vehicles, drivers: next.drivers });
   },
 
   addDriver: (merchantId, d) => {
-    const key = merchantId || 'default';
-    const current = get().byMerchant[key] || readStorage(key);
+    const current = get().byMerchant[merchantId] || { vehicles: [], drivers: [] };
     const created: CabDriver = {
       ...d,
       id: `drv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      merchantId: key,
+      merchantId,
       createdAt: new Date().toISOString(),
     };
     const next: MerchantOpsData = { ...current, drivers: [created, ...current.drivers] };
-    writeStorage(key, next);
-    set((s) => ({ byMerchant: { ...s.byMerchant, [key]: next } }));
+    set((s) => ({ byMerchant: { ...s.byMerchant, [merchantId]: next } }));
+    void pushCabOpsToBackend(merchantId, { drivers: next.drivers });
     return created;
   },
 
   updateDriverDuty: (merchantId, driverId, dutyStatus) => {
-    const key = merchantId || 'default';
-    const current = get().byMerchant[key] || readStorage(key);
+    const current = get().byMerchant[merchantId] || { vehicles: [], drivers: [] };
     const next: MerchantOpsData = {
       ...current,
       drivers: current.drivers.map((d) => (d.id === driverId ? { ...d, dutyStatus } : d)),
     };
-    writeStorage(key, next);
-    set((s) => ({ byMerchant: { ...s.byMerchant, [key]: next } }));
+    set((s) => ({ byMerchant: { ...s.byMerchant, [merchantId]: next } }));
+    void pushCabOpsToBackend(merchantId, { drivers: next.drivers });
   },
 
   linkDriverVehicle: (merchantId, driverId, vehicleId) => {
-    const key = merchantId || 'default';
-    const current = get().byMerchant[key] || readStorage(key);
+    const current = get().byMerchant[merchantId] || { vehicles: [], drivers: [] };
     const next: MerchantOpsData = {
       ...current,
       drivers: current.drivers.map((d) => (d.id === driverId ? { ...d, assignedVehicleId: vehicleId } : d)),
     };
-    writeStorage(key, next);
-    set((s) => ({ byMerchant: { ...s.byMerchant, [key]: next } }));
+    set((s) => ({ byMerchant: { ...s.byMerchant, [merchantId]: next } }));
+    void pushCabOpsToBackend(merchantId, { drivers: next.drivers });
   },
 
   deleteDriver: (merchantId, driverId) => {
-    const key = merchantId || 'default';
-    const current = get().byMerchant[key] || readStorage(key);
+    const current = get().byMerchant[merchantId] || { vehicles: [], drivers: [] };
     const next: MerchantOpsData = {
       ...current,
       drivers: current.drivers.filter((d) => d.id !== driverId),
     };
-    writeStorage(key, next);
-    set((s) => ({ byMerchant: { ...s.byMerchant, [key]: next } }));
+    set((s) => ({ byMerchant: { ...s.byMerchant, [merchantId]: next } }));
+    void pushCabOpsToBackend(merchantId, { drivers: next.drivers });
   },
 }));
 
@@ -172,4 +185,3 @@ export function isCabCategory(category?: string | null, archetype?: string | nul
   const s = `${category || ''} ${archetype || ''}`.toLowerCase();
   return /\b(cab|taxi|chauffeur|airport-transfer|airport transfer)\b/.test(s);
 }
-

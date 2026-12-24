@@ -29,6 +29,7 @@ const resolveBackendCategoryId = (
     /studio/i.test(combined) ? 'studio' :
     /(doctor|clinic)/i.test(combined) ? 'doctor' :
     /\b(salon|salons|spa|spas|wellness)\b/i.test(combined) ? 'salons' :
+    /\b(cab|cabs|taxi|chauffeur)\b/i.test(combined) ? 'cabs' :
     null;
 
   if (aliasSlug) {
@@ -2855,6 +2856,15 @@ export const useVendorStore = create<VendorStoreState>()(
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ...payload, serviceType: 'RENTAL' })
               });
+              if (res.ok) {
+                const createdJson = await res.json().catch(() => null);
+                const realId = createdJson?.data?.id || createdJson?.id;
+                if (realId && realId !== updated.id) {
+                  set((state) => ({
+                    services: state.services.map((s) => (s.id === updated.id ? { ...s, id: realId } : s)),
+                  }));
+                }
+              }
             }
           }
           if (!res.ok) {

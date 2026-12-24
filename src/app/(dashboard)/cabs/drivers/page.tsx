@@ -4,13 +4,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Users, Plus, Trash2, Phone, Car, Search, Power } from 'lucide-react';
 import { useVendorStore } from '@/lib/store';
 import { useCabOpsStore, CabDriver, DriverDutyStatus } from '@/lib/cabOpsStore';
+import { CabOwnerPreferences, fetchCabPreferencesFromBackend, getDefaultCabPreferences, syncCabFleetToCatalogServices } from '@/lib/cabFleetSync';
 
 export default function CabDriversPage() {
-  const { currentMerchant, bookings } = useVendorStore();
+  const { currentMerchant, bookings, services, updateService } = useVendorStore();
   const { byMerchant, loadMerchantOps, addDriver, updateDriverDuty, linkDriverVehicle, deleteDriver } = useCabOpsStore();
 
   const merchantId = currentMerchant?.id || 'default';
   const [liveBookings, setLiveBookings] = useState<any[]>([]);
+  const [prefs, setPrefs] = useState<CabOwnerPreferences>(() => getDefaultCabPreferences());
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
 
@@ -23,13 +25,15 @@ export default function CabDriversPage() {
 
   useEffect(() => {
     loadMerchantOps(merchantId);
+    fetchCabPreferencesFromBackend(merchantId).then((p) => setPrefs(p));
     const fetchSync = async () => {
       try {
         let res = await fetch(`/api/v1/bookings/sync?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) res = await fetch(`http://localhost:9000/api/v1/bookings/sync?t=${Date.now()}`, { cache: 'no-store' });
         if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data)) setLiveBookings(data);
+          const json = await res.json();
+          const list = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+          setLiveBookings(list);
         }
       } catch {}
     };
@@ -37,6 +41,20 @@ export default function CabDriversPage() {
   }, [merchantId, loadMerchantOps]);
 
   const ops = byMerchant[merchantId] || { vehicles: [], drivers: [] };
+
+  const syncDriversToCatalog = (nextDrivers: CabDriver[]) => {
+    syncCabFleetToCatalogServices({
+      merchantId,
+      merchantName: currentMerchant?.merchantName,
+      merchantCity: currentMerchant?.city,
+      merchantCategory: currentMerchant?.category,
+      vehicles: ops.vehicles,
+      drivers: nextDrivers,
+      prefs,
+      services,
+      updateService,
+    });
+  };
 
   const activePhonesOnTrip = useMemo(() => {
     const map = new Map<string, any>();
@@ -100,13 +118,14 @@ export default function CabDriversPage() {
       setError('A driver with this mobile number is already registered.');
       return;
     }
-    addDriver(merchantId, {
+    const created = addDriver(merchantId, {
       name: name.trim(),
       phone: phone.trim(),
       licenseNumber: licenseNumber.trim().toUpperCase(),
       assignedVehicleId: assignedVehicleId || undefined,
       dutyStatus: 'ONLINE',
     });
+    syncDriversToCatalog([created, ...ops.drivers]);
     setName('');
     setPhone('');
     setLicenseNumber('');
@@ -188,7 +207,7 @@ export default function CabDriversPage() {
                 value={licenseNumber}
                 onChange={(e) => setLicenseNumber(e.target.value.toUpperCase())}
                 placeholder="e.g. TN58 20210012345"
-                className="w-full rounded-xl border border-border-brand bg-bg-primary px-3 py-2 text-xs font-bold uppercase outline-none focus:border-[#ff6325]"
+                className="w-full rounded-xl border border-border-brand bg-bg-primary px-3 py-2 text-xs font-bold uppercase placeholder:normal-case outline-none focus:border-[#ff6325]"
               />
             </div>
             <div>
@@ -299,7 +318,11 @@ export default function CabDriversPage() {
                   <button
                     type="button"
                     disabled={eff === 'ON_TRIP'}
-                    onClick={() => updateDriverDuty(merchantId, d.id, d.dutyStatus === 'OFFLINE' ? 'ONLINE' : 'OFFLINE')}
+                    onClick={() => {
+                      const nextDuty: DriverDutyStatus = d.dutyStatus === 'OFFLINE' ? 'ONLINE' : 'OFFLINE';
+                      updateDriverDuty(merchantId, d.id, nextDuty);
+                      syncDriversToCatalog(ops.drivers.map((item) => (item.id === d.id ? { ...item, dutyStatus: nextDuty } : item)));
+                    }}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-border-brand bg-bg-primary px-2.5 py-1.5 text-[11px] font-bold text-text-primary hover:border-[#ff6325] disabled:opacity-40 cursor-pointer"
                   >
                     <Power size={13} className={d.dutyStatus === 'OFFLINE' ? 'text-emerald-600' : 'text-slate-500'} />
@@ -309,7 +332,10 @@ export default function CabDriversPage() {
                     type="button"
                     disabled={eff === 'ON_TRIP'}
                     onClick={() => {
-                      if (confirm(`Remove ${d.name} from roster?`)) deleteDriver(merchantId, d.id);
+                      if (confirm(`Remove ${d.name} from roster?`)) {
+                        deleteDriver(merchantId, d.id);
+                        syncDriversToCatalog(ops.drivers.filter((item) => item.id !== d.id));
+                      }
                     }}
                     className="rounded-lg p-1.5 text-text-secondary hover:text-rose-600 disabled:opacity-40 cursor-pointer"
                     title="Delete driver"
