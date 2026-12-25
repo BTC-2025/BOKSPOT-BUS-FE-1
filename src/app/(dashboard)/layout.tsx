@@ -18,6 +18,7 @@ import OnboardingWizard from './components/OnboardingWizard';
 import { getVerticalFromCategory } from '@/lib/categoryUtils';
 import { getArchetypeFromCategory } from '@/lib/archetypes';
 import { isCabCategory } from '@/lib/cabOpsStore';
+import { isShuttleCategory } from '@/lib/shuttleApi';
 
 const staticNavItems = [
   { href: '/home/verify-code', icon: QrCode, label: 'Verify Code' },
@@ -466,6 +467,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   ]; const getDynamicNavItems = () => {
     const isOwner = loginRole !== 'staff';
     const isCabMerchant = isCabCategory(currentMerchant?.category, currentMerchant?.archetype);
+    const isShuttleMerchant = isShuttleCategory(currentMerchant?.category);
     const accessLink = isOwner ? { href: '/workspace/staff-access', icon: Users, label: archetypeConfig.staffRosterLabel } : null;
 
     // HOME TAB (Dashboard & Quick Check-in)
@@ -476,10 +478,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       ];
     }
     // TRACKS TAB (Records & Patients)
-    else if (pathname.startsWith('/tracks/bookings') || pathname === '/tracks/customer-directory' || pathname.startsWith('/cabs/dispatch') || pathname.startsWith('/cabs/driver-app')) {
+    else if (pathname.startsWith('/tracks/bookings') || pathname === '/tracks/customer-directory' || pathname.startsWith('/cabs/dispatch') || pathname.startsWith('/cabs/driver-app') || pathname.startsWith('/shuttle/trips') || pathname.startsWith('/shuttle/manifest')) {
       const isEventOrganizerMerchant = currentMerchant?.archetype === 'Events' || currentMerchant?.category === 'Event Organizer Booking';
       const bookingNavLabel = isEventOrganizerMerchant ? 'Bookings' : archetypeConfig.bookingTitle;
       const rosterNavLabel = isEventOrganizerMerchant ? 'Customer Roster' : archetypeConfig.customerDirLabel;
+      if (isShuttleMerchant) {
+        return [
+          { href: '/shuttle/trips', icon: Navigation, label: 'Live Trips' },
+          { href: '/shuttle/manifest', icon: Users, label: 'Passenger Manifest' },
+          { href: '/tracks/customer-directory', icon: User, label: 'Passenger Directory' },
+        ];
+      }
       if (isCabMerchant) {
         return [
           { href: '/cabs/dispatch', icon: Car, label: 'Live Trips' },
@@ -547,6 +556,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           icon: Building2,
           label: archetypeConfig.gridNavLabel || 'Room Grid'
         });
+      }
+
+      if (isShuttleMerchant) {
+        const shuttleItems = [
+          { href: '/shuttle/routes', icon: Navigation, label: 'Routes & Timelines' },
+        ];
+        if (isOwner) {
+          shuttleItems.push({ href: '/workspace/staff-access', icon: Users, label: 'Drivers & Staff' });
+        }
+        return shuttleItems;
       }
 
       if (isCabMerchant) {
@@ -730,25 +749,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <span>Home</span>
               </Link>
               <Link
-                href={isCabCategory(currentMerchant?.category, currentMerchant?.archetype) ? '/cabs/fleet' : '/workspace/my-services'}
-                className={`px-3.5 py-1.5 rounded-full text-[13px] tracking-normal relative z-10 custom-nav-link select-none outline-none focus:outline-none transition-colors duration-150 ${(!['/home/dashboard-home', '/home/verify-code'].includes(pathname) && !pathname.startsWith('/tracks/bookings') && pathname !== '/tracks/customer-directory' && !pathname.startsWith('/cabs/dispatch') && !pathname.startsWith('/cabs/driver-app'))
+                href={isShuttleCategory(currentMerchant?.category) ? '/shuttle/routes' : isCabCategory(currentMerchant?.category, currentMerchant?.archetype) ? '/cabs/fleet' : '/workspace/my-services'}
+                className={`px-3.5 py-1.5 rounded-full text-[13px] tracking-normal relative z-10 custom-nav-link select-none outline-none focus:outline-none transition-colors duration-150 ${(!['/home/dashboard-home', '/home/verify-code'].includes(pathname) && !pathname.startsWith('/tracks/bookings') && pathname !== '/tracks/customer-directory' && !pathname.startsWith('/cabs/dispatch') && !pathname.startsWith('/cabs/driver-app') && !pathname.startsWith('/shuttle/trips') && !pathname.startsWith('/shuttle/manifest'))
                     ? 'custom-nav-link-active font-semibold !text-white'
                     : 'custom-nav-link-inactive font-medium !text-white/80 hover:!text-white active:!text-white'
                   }`}
               >
-                {(!['/home/dashboard-home', '/home/verify-code'].includes(pathname) && !pathname.startsWith('/tracks/bookings') && pathname !== '/tracks/customer-directory' && !pathname.startsWith('/cabs/dispatch') && !pathname.startsWith('/cabs/driver-app')) && (
+                {(!['/home/dashboard-home', '/home/verify-code'].includes(pathname) && !pathname.startsWith('/tracks/bookings') && pathname !== '/tracks/customer-directory' && !pathname.startsWith('/cabs/dispatch') && !pathname.startsWith('/cabs/driver-app') && !pathname.startsWith('/shuttle/trips') && !pathname.startsWith('/shuttle/manifest')) && (
                   <div className="absolute inset-0 rounded-full bg-white/26 shadow-[0_1px_4px_rgba(0,0,0,0.08)] -z-10 custom-nav-active-bg" />
                 )}
                 <span>Workspace</span>
               </Link>
               <Link
-                href={isCabCategory(currentMerchant?.category, currentMerchant?.archetype) ? '/cabs/dispatch' : '/tracks/bookings'}
-                className={`px-3.5 py-1.5 rounded-full text-[13px] tracking-normal relative z-10 custom-nav-link select-none outline-none focus:outline-none transition-colors duration-150 ${(pathname.startsWith('/tracks/bookings') || pathname === '/tracks/customer-directory' || pathname.startsWith('/cabs/dispatch') || pathname.startsWith('/cabs/driver-app'))
+                href={isShuttleCategory(currentMerchant?.category) ? '/shuttle/trips' : isCabCategory(currentMerchant?.category, currentMerchant?.archetype) ? '/cabs/dispatch' : '/tracks/bookings'}
+                className={`px-3.5 py-1.5 rounded-full text-[13px] tracking-normal relative z-10 custom-nav-link select-none outline-none focus:outline-none transition-colors duration-150 ${(pathname.startsWith('/tracks/bookings') || pathname === '/tracks/customer-directory' || pathname.startsWith('/cabs/dispatch') || pathname.startsWith('/cabs/driver-app') || pathname.startsWith('/shuttle/trips') || pathname.startsWith('/shuttle/manifest'))
                     ? 'custom-nav-link-active font-semibold !text-white'
                     : 'custom-nav-link-inactive font-medium !text-white/80 hover:!text-white active:!text-white'
                   }`}
               >
-                {(pathname.startsWith('/tracks/bookings') || pathname === '/tracks/customer-directory' || pathname.startsWith('/cabs/dispatch') || pathname.startsWith('/cabs/driver-app')) && (
+                {(pathname.startsWith('/tracks/bookings') || pathname === '/tracks/customer-directory' || pathname.startsWith('/cabs/dispatch') || pathname.startsWith('/cabs/driver-app') || pathname.startsWith('/shuttle/trips') || pathname.startsWith('/shuttle/manifest')) && (
                   <div className="absolute inset-0 rounded-full bg-white/26 shadow-[0_1px_4px_rgba(0,0,0,0.08)] -z-10 custom-nav-active-bg" />
                 )}
                 <span>Bookings</span>

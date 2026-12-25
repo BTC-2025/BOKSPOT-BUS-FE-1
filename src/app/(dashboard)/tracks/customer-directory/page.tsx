@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useVendorStore } from '@/lib/store';
 import { getArchetypeConfig } from '@/lib/businessDictionary';
 import { getArchetypeFromCategory } from '@/lib/archetypes';
+import { isShuttleCategory } from '@/lib/shuttleApi';
 import {
   Users, Search, Mail, Phone, Calendar, ArrowUpRight,
   DollarSign, BookOpen, Star, RefreshCw
@@ -27,8 +28,9 @@ export default function CustomersPage() {
   const baseConfig = getArchetypeConfig(currentMerchant?.category || currentMerchant?.archetype || 'Service');
   const archetypeConfig = { ...baseConfig, ...(currentMerchant?.customDictionary || {}) };
   const isEventOrganizerMerchant = currentMerchant?.archetype === 'Events' || currentMerchant?.category === 'Event Organizer Booking';
-  const dirLabel = isEventOrganizerMerchant ? 'Customer Roster' : archetypeConfig.customerDirLabel || 'Customer Directory';
-  const metricsHeader = isEventOrganizerMerchant ? 'BOOKINGS' : archetypeConfig.customerMetricsLabel || 'Sessions';
+  const isShuttleMerchant = isShuttleCategory(currentMerchant?.category);
+  const dirLabel = isShuttleMerchant ? 'Passenger Directory' : isEventOrganizerMerchant ? 'Customer Roster' : archetypeConfig.customerDirLabel || 'Customer Directory';
+  const metricsHeader = isShuttleMerchant ? 'RIDES' : isEventOrganizerMerchant ? 'BOOKINGS' : archetypeConfig.customerMetricsLabel || 'Sessions';
   const fmtVisitLabel = (dateStr: string) => {
     const d = dateStr ? new Date(dateStr) : null;
     const isFuture = d && !isNaN(d.getTime()) && d >= new Date();
@@ -222,7 +224,7 @@ export default function CustomersPage() {
           <div>
             <span className="text-[10px] text-text-secondary uppercase font-bold tracking-wider">Total Bookings</span>
             <h3 className="text-xl font-black text-text-primary">
-              {totalBookingsVal} {isEventOrganizerMerchant ? 'bookings' : archetypeConfig.customerMetricsLabel ? archetypeConfig.customerMetricsLabel.toLowerCase() : 'sessions'}
+              {totalBookingsVal} {isShuttleMerchant ? 'rides' : isEventOrganizerMerchant ? 'bookings' : archetypeConfig.customerMetricsLabel ? archetypeConfig.customerMetricsLabel.toLowerCase() : 'sessions'}
             </h3>
           </div>
         </div>

@@ -3,6 +3,7 @@
 import { useVendorStore, PRESET_MERCHANTS } from '@/lib/store';
 import { getArchetypeConfig } from '@/lib/businessDictionary';
 import { getArchetypeFromCategory } from '@/lib/archetypes';
+import { isShuttleCategory } from '@/lib/shuttleApi';
 import {
   Users, User, Activity, CheckCircle2, ChevronRight, Phone,
   Stethoscope, FileText, IndianRupee, Clock,
@@ -165,12 +166,21 @@ export default function DashboardPage() {
 
   // Active Category & Archetype aligned with active branch
   const activeBranchCategory = activeBranch.category || (isTurfBranch ? 'Football Turf' : isYogaBranch ? 'Yoga Shala & Meditation Batches' : isGymBranch ? 'Gym Floor & Membership Booking' : (currentMerchant.category || 'Resort Booking'));
+  const isShuttleBranch = isShuttleCategory(activeBranchCategory || currentMerchant?.category);
   const curArch = isTurfBranch ? 'RENTAL' : (getArchetypeFromCategory(activeBranchCategory) || 'ACCOMMODATION');
 
   const baseConfig = getArchetypeConfig(isTurfBranch ? 'FacilityHourly' : isYogaBranch ? 'Yoga' : isGymBranch ? 'Gym' : (activeBranchCategory || currentMerchant?.archetype || 'Service'));
   const archetypeConfig = { ...baseConfig, ...(currentMerchant?.customDictionary || {}) };
 
   const dashLabels = (() => {
+    if (isShuttleBranch) return {
+      unitType: 'Shuttle Route', kpiBookings: 'SEATS BOOKED', kpiCustomers: 'PASSENGERS',
+      queueTitle: 'Live Departures & Shuttle Bookings', queueCol2: 'Route & Boarding Stop',
+      invTitle: 'Active Shuttle Routes & Timelines', invSubtitle: 'Fixed Departures & Seat Capacity',
+      emptyTitle: 'No shuttle routes published yet', emptyDesc: 'Add your intercity carpool paths and fixed shuttle timelines in Routes & Timelines', emptyBtn: '+ Add Route & Timeline',
+      walkInDesc: 'Monitor live boarding, verify passenger Boarding OTPs, or manage fixed-timeline departures.',
+      walkInBtn: 'Open Live Trips & Boarding', scanBtn: 'Passenger Manifest & OTP Verify', editBtn: 'Manage Routes & Fixed Timelines',
+    };
     if (isTurfBranch) return {
       unitType: 'Pitch', kpiBookings: 'MATCHES', kpiCustomers: 'PLAYERS',
       queueTitle: 'Live Queue & Incoming Slots', queueCol2: 'Slot & Facility',
@@ -963,7 +973,7 @@ export default function DashboardPage() {
                   </span>
                 )}
               </div>
-              <button onClick={() => router.push(isCabBranch ? '/cabs/dispatch' : '/tracks/bookings')} className="text-xs font-bold text-[#ff6325] hover:opacity-80 flex items-center gap-1 transition-colors">
+              <button onClick={() => router.push(isShuttleBranch ? '/shuttle/trips' : isCabBranch ? '/cabs/dispatch' : '/tracks/bookings')} className="text-xs font-bold text-[#ff6325] hover:opacity-80 flex items-center gap-1 transition-colors">
                 View All <ChevronRight size={14} />
               </button>
             </div>
@@ -1112,7 +1122,7 @@ export default function DashboardPage() {
                   <p className="text-[11px] text-slate-400 mt-1">
                     {dashLabels.emptyDesc}
                   </p>
-                  <button onClick={() => router.push(isCabBranch ? '/cabs/fleet' : '/workspace/my-services')} className="mt-3 px-3 py-1.5 rounded-xl bg-[#ff6325] hover:bg-[#e04e13] text-white text-[11px] font-bold shadow-sm transition-all cursor-pointer">
+                  <button onClick={() => router.push(isShuttleBranch ? '/shuttle/routes' : isCabBranch ? '/cabs/fleet' : '/workspace/my-services')} className="mt-3 px-3 py-1.5 rounded-xl bg-[#ff6325] hover:bg-[#e04e13] text-white text-[11px] font-bold shadow-sm transition-all cursor-pointer">
                     {dashLabels.emptyBtn}
                   </button>
                 </div>
@@ -1145,7 +1155,7 @@ export default function DashboardPage() {
 
             <div className="space-y-2.5 relative z-10">
               <button
-                onClick={() => router.push('/tracks/calendar')}
+                onClick={() => router.push(isShuttleBranch ? '/shuttle/trips' : '/tracks/calendar')}
                 className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-[#ff6325] hover:bg-[#e04e13] text-white font-black text-xs transition-all shadow-lg shadow-[#ff6325]/30 cursor-pointer active:scale-95"
               >
                 <span className="flex items-center gap-2">
@@ -1155,7 +1165,7 @@ export default function DashboardPage() {
               </button>
 
               <button
-                onClick={() => router.push('/home/verify-code')}
+                onClick={() => router.push(isShuttleBranch ? '/shuttle/manifest' : '/home/verify-code')}
                 className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs transition-all border border-white/15 cursor-pointer active:scale-95"
               >
                 <span className="flex items-center gap-2">
@@ -1165,7 +1175,7 @@ export default function DashboardPage() {
               </button>
 
               <button
-                onClick={() => router.push(isCabBranch ? '/cabs/fleet' : '/workspace/my-services')}
+                onClick={() => router.push(isShuttleBranch ? '/shuttle/routes' : isCabBranch ? '/cabs/fleet' : '/workspace/my-services')}
                 className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-white/90 font-bold text-xs transition-all border border-white/10 cursor-pointer"
               >
                 <span>{dashLabels.editBtn}</span>
