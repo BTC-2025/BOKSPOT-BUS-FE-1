@@ -87,11 +87,8 @@ export default function AdminGatePage() {
       return;
     }
 
-    if (username.trim() === 'Admin' && password === 'Admin123') {
-      setSuccess('Super Admin access granted. Redirecting...');
-      setTimeout(() => {
-        window.location.href = '/admin';
-      }, 1000);
+    if (isAdminMode) {
+      window.location.href = '/admin/login';
       return;
     }
 
