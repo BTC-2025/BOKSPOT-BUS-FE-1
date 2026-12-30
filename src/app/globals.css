@@ -20,10 +20,13 @@
 }
 
 :root {
-  --primary: #ff6325;
+  --bokspot-orange: #ff6325;
+  --bokspot-navy: #0A3161;
+  --bokspot-subnav-bg: #EFF6FF;
+  --primary: var(--bokspot-orange);
   /* Bokspot Navy Blue from logo */
   --primary-dark: #072346;
-  --secondary: #ff6325;
+  --secondary: var(--bokspot-orange);
   /* Bokspot Bright Orange from logo */
   --secondary-dark: #e04e13;
   --accent: #ff6325;
@@ -1318,11 +1321,23 @@ body::-webkit-scrollbar,
 .vendor-navbar,
 .light .vendor-navbar,
 .dark .vendor-navbar {
-  background: #ff6325 !important;
+  background: var(--bokspot-orange) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.18) !important;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.14) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+.bokspot-superadmin-header {
+  background-color: var(--bokspot-orange) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.bokspot-superadmin-subnav {
+  background-color: var(--bokspot-subnav-bg) !important;
 }
 
 /* Branch Selector & Header Action Pills */

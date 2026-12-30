@@ -21,6 +21,11 @@ export interface AdminPrincipal {
   id: string;
   email: string;
   name: string;
+  phone?: string | null;
+  avatarUrl?: string | null;
+  status?: string;
+  lastLoginAt?: string | null;
+  sessionId?: string | null;
   roleCode: string;
   roleName: string;
   permissions: string[];
@@ -28,6 +33,46 @@ export interface AdminPrincipal {
   cityScopes: string[];
   mfaEnabled: boolean;
   tokenVersion?: number;
+}
+
+export interface AdminNotificationItem {
+  id: string;
+  recipientAdminId?: string | null;
+  type: string;
+  title: string;
+  message: string;
+  link?: string | null;
+  isRead: boolean;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export interface AdminSessionItem {
+  id: string;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  lastActiveAt: string;
+  createdAt: string;
+  isCurrent: boolean;
+}
+
+export interface AdminSearchResults {
+  query: string;
+  customers: Array<{ id: string; name: string; email: string; phone?: string | null; isActive: boolean }>;
+  businesses: Array<{ id: string; name: string; city: string; isVerified: boolean; isActive: boolean }>;
+  bookings: Array<{ id: string; bookingReference: string; status: string; totalAmount: number; currency: string }>;
+  tickets: Array<{ id: string; ticketCode: string; subject: string; status: string; priority: string }>;
+  admins: Array<{ id: string; name: string; email: string; status: string; role: { code: string } }>;
+  unavailable: string[];
+}
+
+export interface AdminSystemHealth {
+  status: 'online' | 'degraded' | 'offline';
+  database: 'up' | 'down';
+  dbLatencyMs: number | null;
+  redis: 'up' | 'down';
+  uptimeSeconds: number;
+  timestamp: string;
 }
 
 export interface AdminAccountItem {
@@ -171,19 +216,65 @@ export const adminApi = {
         method: 'POST',
         body: JSON.stringify({ email, password, ...(mfaCode ? { mfaCode } : {}) }),
       }),
+    previewInvite: (token: string) =>
+      adminFetch<{ email: string; name: string; roleCode: string; roleName: string; expiresAt: string }>(
+        `/admin/auth/invite-preview?token=${encodeURIComponent(token)}`,
+      ),
     acceptInvite: (token: string, password: string, name?: string) =>
       adminFetch<{ id: string; email: string; name: string; status: string }>('/admin/auth/accept-invite', {
         method: 'POST',
         body: JSON.stringify({ token, password, ...(name ? { name } : {}) }),
       }),
     me: () => adminFetch<AdminPrincipal>('/admin/auth/me'),
-    setupMfa: () => adminFetch<{ secret: string; otpauthUrl: string }>('/admin/auth/mfa/setup', { method: 'POST' }),
+    updateProfile: (payload: { name: string; phone?: string; avatarUrl?: string }) =>
+      adminFetch<Partial<AdminPrincipal>>('/admin/auth/profile', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    changePassword: (payload: { currentPassword: string; newPassword: string }) =>
+      adminFetch<{ accessToken: string; sessionId: string; message: string }>('/admin/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    setupMfa: () =>
+      adminFetch<{ secret: string; otpauthUrl: string; qrCodeDataUrl: string }>('/admin/auth/mfa/setup', {
+        method: 'POST',
+      }),
     verifyMfa: (code: string) =>
-      adminFetch<{ mfaEnabled: boolean }>('/admin/auth/mfa/verify', {
+      adminFetch<{ mfaEnabled: boolean; recoveryCodes?: string[] }>('/admin/auth/mfa/verify', {
         method: 'POST',
         body: JSON.stringify({ code }),
       }),
+    disableMfa: (password: string, code: string) =>
+      adminFetch<{ mfaEnabled: boolean }>('/admin/auth/mfa/disable', {
+        method: 'POST',
+        body: JSON.stringify({ password, code }),
+      }),
+    regenerateRecoveryCodes: (password: string, code: string) =>
+      adminFetch<{ recoveryCodes: string[] }>('/admin/auth/mfa/recovery-codes/regenerate', {
+        method: 'POST',
+        body: JSON.stringify({ password, code }),
+      }),
+    sessions: () => adminFetch<AdminSessionItem[]>('/admin/auth/sessions'),
+    revokeSession: (sessionId: string) =>
+      adminFetch<{ revoked: boolean; sessionId: string }>(
+        `/admin/auth/sessions/${encodeURIComponent(sessionId)}/revoke`,
+        { method: 'POST' },
+      ),
+    revokeOtherSessions: () =>
+      adminFetch<{ revokedCount: number }>('/admin/auth/sessions/revoke-others', { method: 'POST' }),
   },
+  notifications: {
+    list: (limit = 25) =>
+      adminFetch<{ items: AdminNotificationItem[]; unreadCount: number }>(
+        `/admin/notifications?limit=${limit}`,
+      ),
+    markRead: (id: string) =>
+      adminFetch(`/admin/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' }),
+    markAllRead: () => adminFetch('/admin/notifications/read-all', { method: 'PATCH' }),
+  },
+  search: (q: string) => adminFetch<AdminSearchResults>(`/admin/search?q=${encodeURIComponent(q)}`),
+  systemHealth: () => adminFetch<AdminSystemHealth>('/admin/system-health'),
   accounts: {
     list: () => adminFetch<AdminAccountItem[]>('/admin/accounts'),
     invite: (payload: {

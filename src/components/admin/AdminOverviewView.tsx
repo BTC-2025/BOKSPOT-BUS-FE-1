@@ -224,7 +224,10 @@ export default function AdminOverviewView({ mode, admin }: AdminOverviewViewProp
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-black text-[#0A3161]">Recent Support Tickets</h2>
             {hasAdminPermission(admin, 'tickets.read') && (
-              <Link href="/admin/tickets" className="text-xs font-black text-[#FF5201] hover:underline">
+              <Link
+                href={mode === 'superadmin' ? '/superadmin/tickets' : '/admin/tickets'}
+                className="text-xs font-black text-[#FF5201] hover:underline"
+              >
                 Open Queue →
               </Link>
             )}

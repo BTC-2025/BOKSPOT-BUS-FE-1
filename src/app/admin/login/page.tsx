@@ -36,6 +36,12 @@ export default function UnifiedAdminLoginPage() {
   const [inviteToken, setInviteToken] = useState('');
   const [inviteName, setInviteName] = useState('');
   const [invitePassword, setInvitePassword] = useState('');
+  const [invitePreview, setInvitePreview] = useState<{
+    email: string;
+    name: string;
+    roleCode: string;
+    roleName: string;
+  } | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -68,6 +74,33 @@ export default function UnifiedAdminLoginPage() {
         setCheckingSession(false);
       });
   }, [router]);
+
+  useEffect(() => {
+    const clean = inviteToken.trim();
+    if (mode !== 'invite' || clean.length < 10) {
+      setInvitePreview(null);
+      return;
+    }
+
+    let cancelled = false;
+    adminApi.auth
+      .previewInvite(clean)
+      .then((info) => {
+        if (cancelled) return;
+        setInvitePreview(info);
+        setEmail(info.email);
+        if (!inviteName.trim() && info.name) {
+          setInviteName(info.name);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setInvitePreview(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [inviteToken, mode]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,11 +141,24 @@ export default function UnifiedAdminLoginPage() {
 
     setLoading(true);
     try {
-      await adminApi.auth.acceptInvite(inviteToken.trim(), invitePassword, inviteName.trim() || undefined);
-      setSuccess('Account activated! Please sign in with your email and new password.');
-      setMode('login');
-      setInviteToken('');
-      setInvitePassword('');
+      const activated = await adminApi.auth.acceptInvite(
+        inviteToken.trim(),
+        invitePassword,
+        inviteName.trim() || undefined,
+      );
+      setEmail(activated.email);
+      try {
+        const loginRes = await adminApi.auth.login(activated.email, invitePassword);
+        setStoredAdminToken(loginRes.accessToken);
+        setSuccess(`Account activated! Signing in as ${loginRes.admin.roleName}...`);
+        router.replace(getAdminLandingRoute(loginRes.admin.roleCode));
+        return;
+      } catch {
+        setSuccess(`Account activated for ${activated.email}! Please sign in with your new password.`);
+        setMode('login');
+        setInviteToken('');
+        setInvitePassword('');
+      }
     } catch (err: any) {
       setError(err?.message || 'Failed to activate invite');
     } finally {
@@ -262,6 +308,15 @@ export default function UnifiedAdminLoginPage() {
             </form>
           ) : (
             <form onSubmit={handleAcceptInvite} className="space-y-4">
+              {invitePreview && (
+                <div className="rounded-2xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-[#0A3161]">
+                  <div className="font-black">Activating: {invitePreview.email}</div>
+                  <div className="text-[11px] font-semibold text-slate-600">
+                    Assigned Role: <span className="font-bold text-[#0A3161]">{invitePreview.roleName}</span> ({invitePreview.roleCode})
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
                   Invite Token

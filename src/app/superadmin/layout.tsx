@@ -7,12 +7,16 @@ import AdminShell from '@/components/admin/AdminShell';
 export default function SuperAdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <AdminGuard requireSuperAdmin>
-      {({ admin, logout }) => (
-        <AdminShell mode="superadmin" admin={admin} onLogout={logout}>
+      {({ admin, logout, refreshAdmin }) => (
+        <AdminShell
+          mode="superadmin"
+          admin={admin}
+          onLogout={logout}
+          onRefreshAdmin={refreshAdmin}
+        >
           {children}
         </AdminShell>
       )}
     </AdminGuard>
   );
 }
-

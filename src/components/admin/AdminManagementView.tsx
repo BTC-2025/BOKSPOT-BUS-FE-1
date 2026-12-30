@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Check,
   Copy,
@@ -21,8 +22,32 @@ import {
   AdminRoleItem,
 } from '@/lib/adminAuth';
 
+type ManagementTab = 'accounts' | 'invitations' | 'audit';
+const VALID_TABS = new Set<ManagementTab>(['accounts', 'invitations', 'audit']);
+
 export default function AdminManagementView() {
-  const [tab, setTab] = useState<'accounts' | 'roles' | 'audit'>('accounts');
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlTab = searchParams.get('tab');
+  const initialTab: ManagementTab =
+    urlTab && VALID_TABS.has(urlTab as ManagementTab) ? (urlTab as ManagementTab) : 'accounts';
+
+  const [tab, setTab] = useState<ManagementTab>(initialTab);
+
+  useEffect(() => {
+    if (urlTab === 'roles') {
+      router.replace('/superadmin/roles');
+      return;
+    }
+    const next: ManagementTab =
+      urlTab && VALID_TABS.has(urlTab as ManagementTab) ? (urlTab as ManagementTab) : 'accounts';
+    setTab(next);
+  }, [urlTab, router]);
+
+  const handleSelectTab = (nextTab: ManagementTab) => {
+    setTab(nextTab);
+    router.replace(`/superadmin/admins?tab=${nextTab}`, { scroll: false });
+  };
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -246,18 +271,21 @@ export default function AdminManagementView() {
       )}
 
       {/* Sub-Tabs */}
-      <div className="inline-flex rounded-2xl border border-slate-200 bg-white p-1 shadow-xs">
+      <div className="inline-flex flex-wrap rounded-2xl border border-slate-200 bg-white p-1 shadow-xs">
         {(
           [
             { id: 'accounts', label: `Admin Accounts (${admins.length})` },
-            { id: 'roles', label: `Roles & Permissions (${roles.length})` },
+            {
+              id: 'invitations',
+              label: `Invitations (${admins.filter((a) => a.status === 'INVITED').length})`,
+            },
             { id: 'audit', label: `Audit Logs (${auditLogs.length})` },
           ] as const
         ).map((t) => (
           <button
             key={t.id}
             type="button"
-            onClick={() => setTab(t.id)}
+            onClick={() => handleSelectTab(t.id)}
             className={`rounded-xl px-4 py-2 text-xs font-black transition-all cursor-pointer ${
               tab === t.id ? 'bg-[#0A3161] text-white' : 'text-slate-600 hover:text-[#0A3161]'
             }`}
@@ -366,67 +394,61 @@ export default function AdminManagementView() {
             </div>
           ))}
         </div>
-      ) : tab === 'roles' ? (
-        <div className="space-y-4">
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => setShowRoleModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A3161] px-4 py-2 text-xs font-black text-white hover:bg-[#FF5201] cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" /> Create Custom Role
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {roles.map((role) => {
-              const activeKeys = new Set(role.rolePermissions.map((rp) => rp.permission.key));
-              const isSuper = role.code === 'SUPER_ADMIN';
-              return (
-                <div key={role.id} className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-xs space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <Shield className="h-4 w-4 text-[#FF5201]" />
-                        <h3 className="text-sm font-black text-[#0A3161]">{role.name}</h3>
-                        <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-mono font-bold text-slate-600">
-                          {role.code}
-                        </span>
-                      </div>
-                      {role.description && <p className="text-[11px] text-slate-500 mt-0.5">{role.description}</p>}
+      ) : tab === 'invitations' ? (
+        <div className="rounded-3xl border border-slate-200/90 bg-white shadow-xs overflow-hidden divide-y divide-slate-100">
+          {admins.filter((a) => a.status === 'INVITED').length === 0 ? (
+            <div className="p-8 text-center space-y-3">
+              <p className="text-xs font-bold text-slate-500">
+                No pending admin invitations right now.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowInviteModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF5201] px-4 py-2 text-xs font-black text-white hover:bg-[#e04800] cursor-pointer"
+              >
+                <UserPlus className="h-3.5 w-3.5" /> Invite New Admin
+              </button>
+            </div>
+          ) : (
+            admins
+              .filter((a) => a.status === 'INVITED')
+              .map((item) => (
+                <div key={item.id} className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-black text-[#0A3161]">{item.name}</span>
+                      <span className="rounded-full bg-[#0A3161] px-2.5 py-0.5 text-[10px] font-black text-white">
+                        {item.role.code}
+                      </span>
+                      <span className="rounded-full px-2 py-0.5 text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200">
+                        INVITED
+                      </span>
                     </div>
-                    <span className="text-[11px] font-bold text-slate-400">
-                      {role._count?.accounts ?? 0} admins
-                    </span>
+                    <p className="text-xs text-slate-500">{item.email}</p>
                   </div>
-
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {permissions.map((perm) => {
-                      const has = isSuper || activeKeys.has(perm.key);
-                      return (
-                        <button
-                          key={perm.id}
-                          type="button"
-                          disabled={isSuper}
-                          onClick={() => handleToggleRolePermission(role, perm.key)}
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold border transition-all ${
-                            isSuper
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 cursor-default'
-                              : has
-                              ? 'border-[#FF5201] bg-orange-50 text-[#0A3161] cursor-pointer'
-                              : 'border-slate-200 bg-slate-50 text-slate-400 hover:border-slate-300 cursor-pointer'
-                          }`}
-                        >
-                          {has && <Check className="h-2.5 w-2.5 text-[#FF5201]" />}
-                          <span>{perm.key}</span>
-                        </button>
-                      );
-                    })}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScopeTarget(item);
+                        setScopeCategoriesInput(item.categoryScopes.join(', '));
+                        setScopeCitiesInput(item.cityScopes.join(', '));
+                      }}
+                      className="rounded-xl border border-slate-200 px-3 py-1.5 text-[11px] font-bold text-[#0A3161] hover:border-[#FF5201] cursor-pointer"
+                    >
+                      Edit Scopes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSuspendOrReactivate(item)}
+                      className="rounded-xl bg-rose-50 px-3 py-1.5 text-[11px] font-black text-rose-700 hover:bg-rose-100 cursor-pointer"
+                    >
+                      Revoke Invite
+                    </button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              ))
+          )}
         </div>
       ) : (
         <div className="rounded-3xl border border-slate-200/90 bg-white shadow-xs overflow-hidden divide-y divide-slate-100">

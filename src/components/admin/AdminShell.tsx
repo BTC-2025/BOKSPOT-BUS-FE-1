@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -15,18 +15,74 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { AdminPrincipal, hasAdminPermission } from '@/lib/adminAuth';
+import { adminFetch, AdminPrincipal, hasAdminPermission } from '@/lib/adminAuth';
+import SuperAdminHeader from './SuperAdminHeader';
+import SuperAdminSidebar from './SuperAdminSidebar';
 
 interface AdminShellProps {
   mode: 'superadmin' | 'admin';
   admin: AdminPrincipal;
   onLogout: () => void;
+  onRefreshAdmin?: () => Promise<void>;
   children: React.ReactNode;
 }
 
-export default function AdminShell({ mode, admin, onLogout, children }: AdminShellProps) {
+export default function AdminShell({
+  mode,
+  admin,
+  onLogout,
+  onRefreshAdmin,
+  children,
+}: AdminShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [openTicketCount, setOpenTicketCount] = useState<number | undefined>(undefined);
+  const [saCollapsed, setSaCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      setSaCollapsed(localStorage.getItem('bokspot_sa_sidebar_collapsed') === 'true');
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const handleToggleSaSidebar = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileOpen((prev) => !prev);
+      return;
+    }
+    setSaCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('bokspot_sa_sidebar_collapsed', String(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (mode !== 'superadmin' || !hasAdminPermission(admin, 'tickets.read')) {
+      setOpenTicketCount(undefined);
+      return;
+    }
+    let cancelled = false;
+    adminFetch<Array<{ status?: string }>>('/tickets')
+      .then((list) => {
+        if (cancelled || !Array.isArray(list)) return;
+        const open = list.filter((t) => t.status === 'OPEN').length;
+        setOpenTicketCount(open > 0 ? open : undefined);
+      })
+      .catch(() => {
+        if (!cancelled) setOpenTicketCount(undefined);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, admin]);
 
   const superAdminNav = [
     { href: '/superadmin', label: 'Super Admin Overview', icon: Activity, perm: null },
@@ -158,44 +214,69 @@ export default function AdminShell({ mode, admin, onLogout, children }: AdminShe
 
   return (
     <div className="min-h-screen bg-slate-50 text-[#0A3161] flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
-        {SidebarContent}
-      </aside>
+      {mode === 'superadmin' ? (
+        <Suspense fallback={null}>
+          <SuperAdminSidebar
+            admin={admin}
+            mobileOpen={mobileOpen}
+            onCloseMobile={() => setMobileOpen(false)}
+            badgeCounts={openTicketCount !== undefined ? { openTickets: openTicketCount } : undefined}
+            collapsed={saCollapsed}
+          />
+        </Suspense>
+      ) : (
+        <>
+          {/* Desktop Sidebar (Admin Mode Preserved) */}
+          <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
+            {SidebarContent}
+          </aside>
 
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-slate-950/40" onClick={() => setMobileOpen(false)} />
-          <div className="relative z-10 w-64 h-full">{SidebarContent}</div>
-        </div>
+          {/* Mobile Drawer (Admin Mode Preserved) */}
+          {mobileOpen && (
+            <div className="fixed inset-0 z-50 lg:hidden flex">
+              <div className="fixed inset-0 bg-slate-950/40" onClick={() => setMobileOpen(false)} />
+              <div className="relative z-10 w-64 h-full">{SidebarContent}</div>
+            </div>
+          )}
+        </>
       )}
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200/90 bg-white/95 backdrop-blur-sm px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="lg:hidden rounded-xl border border-slate-200 p-1.5 text-[#0A3161]"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-            <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              <span className="text-xs font-black text-[#0A3161]">
-                {mode === 'superadmin' ? 'BOKSPOT Super Admin Console' : 'BOKSPOT Admin Console'}
+        {mode === 'superadmin' ? (
+          <Suspense fallback={null}>
+            <SuperAdminHeader
+              admin={admin}
+              onLogout={onLogout}
+              onRefreshAdmin={onRefreshAdmin}
+              onToggleSidebar={handleToggleSaSidebar}
+            />
+          </Suspense>
+        ) : (
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between vendor-navbar px-4 sm:px-6">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="lg:hidden rounded-xl border border-white/30 bg-white/15 p-1.5 text-white hover:bg-white/25 transition-colors cursor-pointer"
+              >
+                <Menu className="h-4 w-4 text-white" />
+              </button>
+              <div className="flex items-center gap-2.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-300 ring-2 ring-white/40" />
+                <span className="text-sm font-black tracking-tight text-white">
+                  BOKSPOT Admin Console
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs">
+              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/15 px-3 py-1 text-[11px] font-bold text-white">
+                {admin.permissions.length} Permissions Active
               </span>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-[#0A3161]">
-              {admin.permissions.length} Permissions Active
-            </span>
-          </div>
-        </header>
+          </header>
+        )}
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>
       </div>

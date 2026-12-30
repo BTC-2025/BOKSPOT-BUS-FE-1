@@ -1,10 +1,12 @@
 'use client';
 
-import { useAdminSession } from '@/components/admin/AdminGuard';
-import AdminOverviewView from '@/components/admin/AdminOverviewView';
+import React, { Suspense } from 'react';
+import SuperAdminDashboardView from '@/components/superadmin/dashboard/SuperAdminDashboardView';
 
 export default function SuperAdminOverviewPage() {
-  const { admin } = useAdminSession();
-  return <AdminOverviewView mode="superadmin" admin={admin} />;
+  return (
+    <Suspense fallback={null}>
+      <SuperAdminDashboardView />
+    </Suspense>
+  );
 }
-
